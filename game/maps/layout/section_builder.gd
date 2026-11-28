@@ -61,6 +61,9 @@ func build(p_layout: MapLayoutScript, p_placed: Array[LayoutGeometryScript.Place
 	placed = p_placed
 	m_per_cm = p_m_per_cm
 	depth_m = p_depth_m
+	# Everything built here pauses with the game (and so does all it spawns under itself): MapFlow, the
+	# parent, always runs, and its children would inherit that.
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	for p: LayoutGeometryScript.Placed in placed:
 		if p.def.kind == "existing":
 			continue
