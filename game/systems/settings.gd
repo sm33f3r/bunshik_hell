@@ -18,6 +18,8 @@ var sfx_volume: float = 1.0
 var music_enabled: bool = true
 var sfx_enabled: bool = true
 var on_chain: bool = false
+## The language of translated text (localization/*.po). No menu entry yet; not saved.
+var language: String = "en"
 var last_error: String = ""
 
 
@@ -153,5 +155,6 @@ func load_settings() -> bool:
 
 
 func _ready() -> void:
+	TranslationServer.set_locale(language) # not the system's locale: the UI is English by default
 	load_settings()
 	apply_to_system()

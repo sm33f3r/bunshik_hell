@@ -259,7 +259,7 @@ func test_squirt_the_bottle_kite_it_under_the_spout_and_pour_three_times() -> vo
 	check(gs.call("has_flag", FLAG), "the flag")
 	check(gs.call("has_skill", "sauce_flick"), "the flick")
 	await frames(3)
-	check(flow.ui.toast_visible() and "새 기술" in flow.ui.toast_text(), "the new-skill toast: " + flow.ui.toast_text())
+	check(flow.ui.toast_visible() and "New skill: Sauce Flick" in flow.ui.toast_text(), "the new-skill toast: " + flow.ui.toast_text())
 	await frames(120)
 	check(r.visible, "a soggy heap stays")
 	await recover()

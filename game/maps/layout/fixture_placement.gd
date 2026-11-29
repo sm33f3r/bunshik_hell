@@ -5,7 +5,7 @@ extends Resource
 ## (like a 찜기), so it may reach into the character lane, and it is not solid. `params` is for what a later task adds (the water pour of Task 3c-i-b).
 
 @export var id: String = ""
-@export_enum("water_dispenser", "wall_door") var kind: String = "water_dispenser"
+@export_enum("water_dispenser", "wall_door", "heavy_object") var kind: String = "water_dispenser"
 @export var platform_id: String = ""
 ## Metres from the platform's left edge to its middle. Negative: from the right edge.
 @export var along_m: float = 2.0

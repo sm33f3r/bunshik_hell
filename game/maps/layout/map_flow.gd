@@ -371,7 +371,7 @@ func _perform_door() -> void:
 		_move_player_to(node.global_position + Vector3(0.0, player.body_half_height + 0.02, 0.0))
 	if ui != null:
 		ui.clear_hint()
-	if is_instance_valid(follower) and follower.alive:
+	if is_instance_valid(follower) and follower.alive and not follower.is_pinned():
 		follower.begin_transit()
 		follow_left = layout.ramen_follow_delay_s
 	else:
@@ -396,7 +396,7 @@ func _choose_follower(door_id: String) -> void:
 	for section_id: String in enabled_sections:
 		for node: Node3D in builder.enemies_of(section_id):
 			var ramen: RamenScript = node as RamenScript
-			if ramen == null or not ramen.alive or not ramen.same_lane_as(player.global_position.x) \
+			if ramen == null or not ramen.alive or ramen.is_pinned() or not ramen.same_lane_as(player.global_position.x) \
 					or absf(ramen.global_position.y - door_node.global_position.y) > 2.0:
 				continue
 			var away: float = absf(ramen.global_position.x - player.global_position.x)
@@ -433,7 +433,15 @@ func _on_spawned(node: Node3D) -> void:
 ## The first defeat's toast (its skill was unlocked by GameState.register_defeat).
 func _on_enemy_died(enemy: EnemyBaseScript) -> void:
 	if enemy.first_defeat and ui != null:
-		ui.show_toast(ActionGlyphsScript.fill(enemy.def.first_defeat_toast, "", using_pad))
+		ui.show_toast(first_defeat_text(enemy.def))
+
+
+## The toast in the current language, with the button name of its action after it.
+func first_defeat_text(def: EnemyDefScript) -> String:
+	var text: String = ActionGlyphsScript.fill(String(TranslationServer.translate(def.first_defeat_toast)), "", using_pad)
+	if def.first_defeat_toast_action != "":
+		text += " (%s)" % ActionGlyphsScript.glyph(def.first_defeat_toast_action, using_pad)
+	return text
 
 
 ## A 라면 whose first appearance has not been shown yet is on screen: play it.

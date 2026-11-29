@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnvSpecialDef" format=3]
+
+[ext_resource type="Script" path="res://systems/env_special_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "heavy_ttukbaegi"
+display_name = "뚝배기"
+kind = "heavy_object"
+natrium_cost = 1
+pin_time_s = 10.0
+pin_points = 8
+width_cm = 14.0
+height_cm = 8.0
+shape = "ttukbaegi"
+use_range_m = 2.0
+fall_gravity = 20.0
+tint = Color(0.24, 0.16, 0.12, 1)

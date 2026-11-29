@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnvSpecialDef" format=3]
+
+[ext_resource type="Script" path="res://systems/env_special_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "heavy_chopsticks"
+display_name = "Chopsticks"
+kind = "heavy_object"
+natrium_cost = 1
+pin_time_s = 3.0
+pin_points = 1
+width_cm = 11.0
+height_cm = 1.5
+shape = "chopsticks"
+use_range_m = 1.3
+fall_gravity = 20.0
+tint = Color(0.72, 0.6, 0.45, 1)

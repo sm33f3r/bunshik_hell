@@ -4,7 +4,9 @@ extends "res://enemies/noodle_dummy.gd"
 ## a warning (steam puff, strands coiling back), then the strands strike along the floor. Touching it
 ## hurts through the normal contact path. Attacks go through the reaction table's "noodle" row; water
 ## swells it a STAGE at a time (slower and bigger; a stage wears off), and the last pour makes it slump
-## into a soggy heap, dead. It never counts down and never leaves by itself. Numbers: RamenDef.
+## into a soggy heap, dead. A heavy object dropped on it pins it (it stays put and only reaches him close by);
+## when the pin ends the pinned part tears off and it gets away with fewer body points, smaller, or dies if
+## none are left. It only counts down when its def says so. Numbers: RamenDef.
 
 signal lash_warned
 signal lash_struck
@@ -12,6 +14,8 @@ signal lash_struck
 signal absorbed
 ## The swell stage changed (0 = back to normal).
 signal swell_changed(swell_stage: int)
+## The pin ended and it got away with this many body points.
+signal torn(points_left: int)
 
 const RamenDefScript := preload("res://enemies/ramen_def.gd")
 const PrologueSetScript := preload("res://prologue/prologue_set.gd")
@@ -50,7 +54,17 @@ var lash_dir: float = -1.0
 ## This lash has hurt him already.
 var lash_connected: bool = false
 var absorb_count: int = 0
+## Body points left this life (see RamenDef.body_points).
+var current_points: int = 0
+## What the object pinning it now will tear off.
+var pin_points_held: int = 0
+## How wide that object is (the torn part shows out from under it).
+var _pin_width_m: float = 0.0
+## Seconds it has left to live; -1 = not counting.
+var countdown_left: float = -1.0
 
+var _writhe: Node3D
+var _writhe_t: float = 0.0
 var _shape_node: CollisionShape3D
 var _puff: Node3D
 var _coils: Node3D
@@ -74,6 +88,10 @@ func setup() -> void:
 	absorb_count = 0
 	lash_cooldown = 0.0
 	_cancel_lash()
+	current_points = rdef().body_points if rdef() != null else 0
+	pin_points_held = 0
+	countdown_left = rdef().countdown_s(current_points) if rdef() != null else -1.0
+	_show_writhe(false)
 	super()
 	_apply_size()
 
@@ -85,12 +103,23 @@ func _scale_m() -> float:
 	return (world as WorldScaleScript).game_m_per_real_cm() if world != null else 0.1745
 
 
-## The body now (width, height), swell included.
+## How much of its full size is left (1.0 = whole).
+func size_factor() -> float:
+	return rdef().size_factor(current_points) if rdef() != null else 1.0
+
+
+## How far the strands reach now: shorter while pinned, and shorter the less of it is left.
+func lash_range() -> float:
+	var full: float = rdef().pinned_lash_range_m if pin_left > 0.0 else rdef().lash_range_m
+	return full * size_factor()
+
+
+## The body now (width, height), swell and torn-off points included.
 func body_size() -> Vector2:
 	var d: RamenDefScript = rdef()
 	if d == null:
 		return Vector2(1.0, 1.0)
-	return Vector2(d.width_cm, d.height_cm) * _scale_m() * d.scale_at(swell_stage)
+	return Vector2(d.width_cm, d.height_cm) * _scale_m() * d.scale_at(swell_stage) * size_factor()
 
 
 # --- Noticing him and walking -------------------------------------------------------------------------
@@ -155,6 +184,26 @@ func _ai(delta: float) -> void:
 	velocity.x = creep_velocity_x(target.global_position)
 
 
+## Pinned, it does not move; it still lashes at him when he comes close.
+func run_ai(delta: float) -> void:
+	tick_status(delta)
+	if not alive:
+		return
+	if pin_left <= 0.0:
+		_ai(delta)
+		return
+	velocity.x = 0.0
+	var target: Node3D = _player()
+	if target == null:
+		return
+	lash_cooldown = maxf(lash_cooldown - delta, 0.0)
+	if lash != Lash.READY:
+		_step_lash(delta, target)
+	elif lash_cooldown <= 0.0 and same_lane_as(target.global_position.x) and not _is_dead(target) \
+			and in_lash_reach(target):
+		_start_lash(target)
+
+
 func _is_dead(target: Node3D) -> bool:
 	return target.has_method("state_name") and target.call("state_name") == "dead"
 
@@ -166,7 +215,7 @@ func in_lash_reach(target: Node3D) -> bool:
 	var half: float = _half_height(target)
 	var feet: float = target.global_position.y - half
 	var mine: float = global_position.y
-	return absf(target.global_position.x - global_position.x) <= rdef().lash_range_m \
+	return absf(target.global_position.x - global_position.x) <= lash_range() \
 		and feet < mine + rdef().lash_height_m and target.global_position.y + half > mine - 0.2
 
 
@@ -231,7 +280,7 @@ func _show_telegraph(on: bool) -> void:
 func _show_strands(on: bool) -> void:
 	if _strands != null:
 		_strands.visible = on
-		_strands.scale.x = lash_dir
+		_strands.scale.x = lash_dir * lash_range() / maxf(rdef().lash_range_m, 0.01)
 
 
 # --- Water: the swell, stage by stage -----------------------------------------------------------------
@@ -251,8 +300,25 @@ func _start_swell() -> void:
 
 
 func tick_status(delta: float) -> void:
+	var was_pinned: bool = pin_left > 0.0
+	var counting: bool = countdown_left >= 0.0
 	super(delta)
-	if not alive or swell_stage <= 0:
+	if not alive:
+		return
+	if was_pinned and pin_left <= 0.0:
+		_tear()
+	elif pin_left > 0.0:
+		_step_writhe(delta)
+	if alive and counting and countdown_left >= 0.0: # not on the tick it started
+		countdown_left = maxf(countdown_left - delta, 0.0)
+		if countdown_left <= 0.0:
+			_perish()
+	if alive:
+		_step_wear(delta)
+
+
+func _step_wear(delta: float) -> void:
+	if swell_stage <= 0:
 		return
 	wear_left -= delta
 	if wear_left > 0.0:
@@ -261,6 +327,91 @@ func tick_status(delta: float) -> void:
 	wear_left = rdef().swell_wear_off_s if swell_stage > 0 else 0.0
 	_apply_size()
 	swell_changed.emit(swell_stage)
+
+
+# --- Pinned by a heavy object, then torn ---------------------------------------------------------------
+
+## A pin brings the object's points along. Already pinned: a second object does nothing to it.
+func _apply_reaction(reaction: String, damage: int, hit_dir: float, params: Dictionary = {}) -> void:
+	if reaction != ReactionTableScript.REACTION_PIN:
+		super(reaction, damage, hit_dir, params)
+		return
+	if pin_left > 0.0 or float(params.get("pin_s", 0.0)) <= 0.0:
+		return
+	pin_points_held = int(params.get("pin_points", 0))
+	_pin_width_m = float(params.get("pin_width_m", 0.0))
+	awake = true
+	_cancel_lash()
+	super(reaction, damage, hit_dir, params)
+	_show_writhe(true)
+
+
+## The pin is over: the pinned part stays on the floor, the rest gets away (or there is no rest).
+func _tear() -> void:
+	var points: int = pin_points_held
+	pin_points_held = 0
+	_show_writhe(false)
+	_cancel_lash()
+	if points <= 0:
+		return
+	if points >= current_points:
+		current_points = 0
+		_perish()
+		return
+	_leave_torn_piece(float(points) / float(maxi(rdef().body_points, 1)))
+	current_points -= points
+	var life: float = rdef().countdown_s(current_points)
+	if life >= 0.0: # a later tear never gives it more time than it had
+		countdown_left = life if countdown_left < 0.0 else minf(countdown_left, life)
+	_apply_size()
+	torn.emit(current_points)
+
+
+## The same death as the water's: the heap, the drop, the flag, the first-defeat skill.
+func _perish() -> void:
+	countdown_left = -1.0
+	hp = 0
+	_die(false, 1.0)
+
+
+## A limp heap of noodles, as big as what was torn off. No collider: nothing can touch it. Gone when
+## the section starts over.
+func _leave_torn_piece(fraction: float) -> void:
+	if not is_inside_tree() or get_parent() == null:
+		return
+	var full: Vector2 = Vector2(rdef().width_cm, rdef().height_cm) * _scale_m()
+	var width: float = maxf(full.x * clampf(0.4 + fraction, 0.5, 1.2), _pin_width_m * 1.5)
+	var thick: float = maxf(full.y * 0.08, 0.08)
+	var piece: Node3D = Node3D.new()
+	piece.name = "TornPiece"
+	piece.add_to_group("section_decor")
+	piece.add_to_group("torn_pieces")
+	get_parent().add_child(piece)
+	piece.global_position = Vector3(global_position.x, global_position.y, 0.0)
+	for i: int in 5:
+		var strand: MeshInstance3D = PrologueSetScript.add_mesh(piece, "Limp%d" % i,
+			PrologueSetScript.box_mesh(Vector3(width * (0.55 + 0.1 * float(i % 3)), thick, thick)),
+			NOODLE_COLOR.darkened(0.25 if i % 2 == 0 else 0.4),
+			Vector3(width * 0.14 * float(i - 2), thick * (0.5 + 0.4 * float(i % 2)), 0.18 * float((i % 3) - 1)))
+		strand.rotation.y = 0.3 * float((i % 3) - 1)
+
+
+func _show_writhe(on: bool) -> void:
+	_writhe_t = 0.0
+	if _writhe != null:
+		_writhe.visible = on
+		_writhe.scale = Vector3.ONE * size_factor()
+
+
+## The free strands thrash while it is held.
+func _step_writhe(delta: float) -> void:
+	_writhe_t += delta
+	if _writhe == null:
+		return
+	for i: int in _writhe.get_child_count():
+		var arm: Node3D = _writhe.get_child(i) as Node3D
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		arm.rotation.z = side * (0.35 + 0.45 * sin(_writhe_t * (9.0 + float(i)) + float(i) * 1.7))
 
 
 # --- Through a door -----------------------------------------------------------------------------------
@@ -297,7 +448,8 @@ func _play_death(_tip_over: bool, _hit_dir: float) -> bool:
 		return true
 	_stop_tweens()
 	_overlay.albedo_color = SOGGY_TINT
-	var swollen: float = rdef().scale_at(rdef().swell_stages)
+	_show_writhe(false)
+	var swollen: float = rdef().scale_at(rdef().swell_stages) * size_factor()
 	_visual.scale = Vector3.ONE * swollen
 	_tween = create_tween()
 	_tween.tween_property(_visual, "scale", Vector3(swollen * 1.25, swollen * 0.25, swollen), rdef().collapse_s) \
@@ -332,7 +484,14 @@ func _apply_size() -> void:
 func _refresh_visual() -> void:
 	super()
 	if _visual != null and alive and rdef() != null:
-		_visual.scale = Vector3.ONE * rdef().scale_at(swell_stage)
+		_visual.scale = _rest_scale()
+
+
+func _rest_scale() -> Vector3:
+	var out: Vector3 = Vector3.ONE * rdef().scale_at(swell_stage) * size_factor()
+	if pin_left > 0.0:
+		out.y *= PIN_SQUASH
+	return out
 
 
 ## A hit soaked up: the flash, plus a ring bursting out, a wobble and a tag, so it cannot be missed.
@@ -371,10 +530,10 @@ func _play_slurp() -> void:
 	grow.chain().tween_callback(burst.queue_free)
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
-	var base: float = rdef().scale_at(swell_stage)
+	var base: Vector3 = _rest_scale()
 	_visual.scale = Vector3(1.25, 0.75, 1.0) * base
 	_tween = create_tween()
-	_tween.tween_property(_visual, "scale", Vector3.ONE * base, ABSORB_S) \
+	_tween.tween_property(_visual, "scale", base, ABSORB_S) \
 		.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
@@ -402,6 +561,19 @@ func _build_body() -> void:
 		var loop: MeshInstance3D = PrologueSetScript.add_mesh(visual, "Loop%d" % i, torus,
 			NOODLE_COLOR if i % 2 == 0 else NOODLE_DARK, Vector3(loops[i].x * size.x, loops[i].y * size.y, loops[i].z * size.x))
 		loop.rotation = Vector3(PI * 0.5 - 0.5 + 0.35 * float(i % 3), 0.0, 0.45 * float((i % 5) - 2))
+	# Strands that thrash while it is pinned: two a side, each hinged at the clump.
+	_writhe = Node3D.new()
+	_writhe.name = "Writhe"
+	add_child(_writhe)
+	for i: int in 4:
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var arm: Node3D = Node3D.new()
+		arm.name = "Arm%d" % i
+		_writhe.add_child(arm)
+		arm.position = Vector3(side * size.x * 0.3, size.y * (0.15 + 0.12 * float(i)), 0.25)
+		PrologueSetScript.add_mesh(arm, "Strand", PrologueSetScript.box_mesh(Vector3(size.x * 0.7, 0.1, 0.1)),
+			NOODLE_COLOR, Vector3(side * size.x * 0.35, 0.0, 0.0))
+	_writhe.visible = false
 	_puff = Node3D.new()
 	_puff.name = "Puff"
 	add_child(_puff)

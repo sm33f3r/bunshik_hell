@@ -151,6 +151,11 @@ aim_down={
 ]
 }
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://localization/en.po", "res://localization/ko.po")
+locale/fallback="en"
+
 [layer_names]
 
 3d_physics/layer_1="world"

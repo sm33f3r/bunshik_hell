@@ -14,8 +14,11 @@ const DropEntryScript := preload("res://systems/drop_entry.gd")
 @export var hits_per_stage: int = 1
 ## Skill id unlocked the first time an enemy with this def id is defeated. Empty = none.
 @export var unlocks_skill_on_first_defeat: StringName = &""
-## The toast shown at that first defeat ({action_id} placeholders become button names). "" = none.
+## The toast shown at that first defeat: a translation key (localization/*.po) or plain text
+## ({action_id} placeholders become button names). "" = none.
 @export var first_defeat_toast: String = ""
+## An action whose button name follows the (translated) toast in brackets. "" = none.
+@export var first_defeat_toast_action: String = ""
 ## A story flag (GameState) every death of this enemy sets. "" = none.
 @export var sets_flag_on_death: String = ""
 ## Seconds a "swell" (water on a noodle) takes: the enemy grows and slows to a stop, then dies.

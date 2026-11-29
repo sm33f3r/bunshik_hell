@@ -108,7 +108,7 @@ func test_the_def_holds_the_numbers() -> void:
 	check(absf(d.creep_speed_mps / walk - 0.4) < 0.01, "about 40%% of his walk speed (%.2f of %.2f)" % [d.creep_speed_mps, walk])
 	check_eq(String(d.unlocks_skill_on_first_defeat), "sauce_flick", "the flick")
 	check_eq(d.sets_flag_on_death, FLAG, "the flag")
-	check(d.first_defeat_toast.contains("{sauce_attack}"), "a toast naming the button")
+	check_eq(d.first_defeat_toast_action, "sauce_attack", "a toast naming the button")
 	check(d.intro_cutscene is CutsceneDefScript, "a cutscene hook")
 	check_eq(d.intro_cutscene.duration_s, 7.0, "7 s")
 	check(d.intro_cutscene.id != "", "with an id")

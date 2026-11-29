@@ -20,6 +20,14 @@ const SIZE_LARGE: String = "large"
 @export var pin_small_s: float = 3.0
 @export var pin_medium_s: float = 6.0
 @export var pin_large_s: float = 10.0
+## Heavy objects dropped from above (items/heavy_object.gd): their own pin time (0 = by size, below) and how
+## many of a 라면's body points tear off when the pin ends.
+@export var pin_time_s: float = 0.0
+@export var pin_points: int = 0
+## ... their size in real centimetres (times the world scale) and which gray-box picture they get.
+@export var width_cm: float = 0.0
+@export var height_cm: float = 0.0
+@export var shape: String = ""
 ## Pour water: how far the water sheet runs along the floor (metres).
 @export var reach_m: float = 3.0
 ## Pour water: how long the sheet stays wet (seconds).
@@ -40,10 +48,12 @@ func is_heavy_object() -> bool:
 	return kind == KIND_HEAVY_OBJECT
 
 
-## Pin duration for this def's size. 0 for anything that is not a heavy object.
+## Pin duration: pin_time_s when it has one, else by size. 0 for anything that is not a heavy object.
 func pin_s() -> float:
 	if not is_heavy_object():
 		return 0.0
+	if pin_time_s > 0.0:
+		return pin_time_s
 	match size:
 		SIZE_MEDIUM:
 			return pin_medium_s

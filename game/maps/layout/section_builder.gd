@@ -8,7 +8,8 @@ extends Node3D
 ##     lane and the chair steps
 ##   FloorWall_<id>   StaticBody3D, a low wall at the left end of a floor lane (it keeps him on it)
 ##   EndWall_<section>   StaticBody3D, a tall wall at the end of a section (with a sign when it has a text)
-##   Fixture_<id>   Node3D in the group "fixtures": a prop he may use (the 정수기, a wall door), NOT solid
+##   Fixture_<id>   Node3D in the group "fixtures": a prop he may use (the 정수기, a wall door, a heavy object), NOT solid
+##   Shelf_<platform>   Node3D: the shelf on the back wall under the heavy objects of that floor (decor)
 ##   BackWall_<section>_<n>   Node3D: a room's back wall behind the lane (decor), open where its doors are
 
 const MapLayoutScript := preload("res://maps/layout/map_layout.gd")
@@ -22,6 +23,8 @@ const FixturePlacementScript := preload("res://maps/layout/fixture_placement.gd"
 const DoorPlacementScript := preload("res://maps/layout/door_placement.gd")
 const WallDoorScript := preload("res://maps/layout/wall_door.gd")
 const WaterDispenserScript := preload("res://items/water_dispenser.gd")
+const HeavyObjectScript := preload("res://items/heavy_object.gd")
+const HeavyObjectPlacementScript := preload("res://maps/layout/heavy_object_placement.gd")
 const BackWallDefScript := preload("res://maps/layout/back_wall_def.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
 ## An enemy or other spawned thing was just built.
@@ -39,6 +42,11 @@ const PLAIN_END_WALL_THICKNESS_M: float = 12.0
 const PLAIN_END_WALL_BELOW_M: float = 12.0
 ## A door's frame stands this far in front of its wall (real centimetres): level with the 정수기's panel.
 const DOOR_PROUD_CM: float = 1.0
+## A shelf stays this far behind the lane, sticks out this far past its end objects, and is this thick.
+const SHELF_CLEAR_M: float = 0.02
+const SHELF_END_M: float = 0.6
+const SHELF_THICKNESS_M: float = 0.25
+const SHELF_COLOR: Color = Color(0.42, 0.3, 0.2)
 
 var layout: MapLayoutScript
 var placed: Array[LayoutGeometryScript.Placed] = []
@@ -90,6 +98,7 @@ func build(p_layout: MapLayoutScript, p_placed: Array[LayoutGeometryScript.Place
 				fixture_nodes[fixture.id] = node
 		for i: int in section.back_walls.size():
 			_build_back_wall(section, section.back_walls[i], i)
+		_build_shelves(section)
 	for section: MapSectionScript in layout.sections:
 		if section.external or (section.end_wall_text == "" and section.end_wall_after == ""):
 			continue
@@ -128,6 +137,8 @@ func _build_fixture(fixture: FixturePlacementScript) -> Node3D:
 			node = WallDoorScript.new()
 		"water_dispenser":
 			node = WaterDispenserScript.new()
+		"heavy_object":
+			node = HeavyObjectScript.new()
 		_:
 			node = Node3D.new()
 	node.name = "Fixture_%s" % fixture.id
@@ -136,6 +147,9 @@ func _build_fixture(fixture: FixturePlacementScript) -> Node3D:
 	node.set_meta("fixture_kind", fixture.kind)
 	add_child(node)
 	node.global_position = LayoutGeometryScript.item_position(placed, fixture, layout, fixture.lift_m)
+	if fixture.kind == "heavy_object":
+		_build_heavy_object(node as HeavyObjectScript, fixture as HeavyObjectPlacementScript)
+		return node
 	var width: float = fixture.width_cm * m_per_cm
 	var height: float = fixture.height_cm * m_per_cm
 	var lane_depth: float = depth_m * 0.6
@@ -149,6 +163,49 @@ func _build_fixture(fixture: FixturePlacementScript) -> Node3D:
 			PrologueSetScript.add_mesh(node, "Box", PrologueSetScript.box_mesh(Vector3(width, height, lane_depth)),
 				fixture.color, Vector3(0.0, height * 0.5, 0.0))
 	return node
+
+
+## A heavy object: on a table (mount_cm 0) it stands in the lane; mounted, it rests on a shelf behind the lane.
+## Either way it drops to the floor lane under its x.
+func _build_heavy_object(node: HeavyObjectScript, item: HeavyObjectPlacementScript) -> void:
+	if item == null or item.def == null:
+		return
+	var stand_y: float = node.global_position.y
+	var shelf_depth: float = 0.0
+	if item.mount_cm > 0.0:
+		shelf_depth = _shelf_depth(item.platform_id)
+		node.global_position += Vector3(0.0, item.mount_cm * m_per_cm, -depth_m * 0.5 - SHELF_CLEAR_M - shelf_depth * 0.5)
+	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.floor_at(placed, node.global_position.x)
+	node.game_state = game_state
+	node.setup_drop(item.def, m_per_cm, stand_y, lane.top if lane != null else stand_y, shelf_depth)
+
+
+## From just behind the lane back to the floor's back wall.
+func _shelf_depth(platform_id: String) -> float:
+	var wall: BackWallDefScript = _back_wall_of(platform_id)
+	var gap: float = (wall.gap_cm if wall != null else BackWallDefScript.new().gap_cm) * m_per_cm
+	return maxf(gap - SHELF_CLEAR_M, 0.1)
+
+
+## One plank per floor, under all of its mounted objects of this section.
+func _build_shelves(section: MapSectionScript) -> void:
+	var spans: Dictionary = {} # platform id -> Vector3(left, right, top)
+	for fixture: FixturePlacementScript in section.fixtures:
+		if fixture.kind != "heavy_object" or fixture.mount_cm <= 0.0:
+			continue
+		var at: Vector3 = LayoutGeometryScript.item_position(placed, fixture, layout, fixture.mount_cm * m_per_cm)
+		var half: float = fixture.width_cm * m_per_cm * 0.5 + SHELF_END_M
+		var span: Vector3 = spans.get(fixture.platform_id, Vector3(INF, -INF, at.y))
+		spans[fixture.platform_id] = Vector3(minf(span.x, at.x - half), maxf(span.y, at.x + half), at.y)
+	for platform_id: String in spans:
+		var span: Vector3 = spans[platform_id]
+		var plank_depth: float = _shelf_depth(platform_id)
+		var node: Node3D = Node3D.new()
+		node.name = "Shelf_%s" % platform_id
+		add_child(node)
+		node.global_position = Vector3((span.x + span.y) * 0.5, span.z, -depth_m * 0.5 - SHELF_CLEAR_M - plank_depth * 0.5)
+		PrologueSetScript.add_mesh(node, "Plank", PrologueSetScript.box_mesh(Vector3(span.y - span.x, SHELF_THICKNESS_M, plank_depth)),
+			SHELF_COLOR, Vector3(0.0, -SHELF_THICKNESS_M * 0.5, 0.0))
 
 
 ## The 정수기: a unit hung on the back wall (behind the character lane), its spout reaching out over the

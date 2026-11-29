@@ -38,6 +38,21 @@ const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
 ## How long it takes to slump into the soggy heap.
 @export var collapse_s: float = 1.2
 
+@export_group("Pin and tear")
+## A heavy object that pins it tears its pin_points off these when the pin ends; none left = dead.
+## What is left is only this life's (never saved).
+@export var body_points: int = 10
+## It is drawn (and its lash reaches) points / body_points of full size, never less than this.
+@export var min_size_scale: float = 0.4
+## While pinned its strands only reach this far (times the same scale).
+@export var pinned_lash_range_m: float = 1.8
+
+@export_group("Countdown")
+## On: once it is down to countdown_max_points or fewer it only lives countdown_s_per_point x points.
+@export var countdown_enabled: bool = false
+@export var countdown_max_points: int = 5
+@export var countdown_s_per_point: float = 10.0
+
 @export_group("First appearance")
 ## Played the first time it is on screen (null = none).
 @export var intro_cutscene: CutsceneDefScript
@@ -48,6 +63,18 @@ func speed_at(swell_stage: int) -> float:
 	if swell_stage <= 0 or swell_speed.is_empty():
 		return 1.0
 	return swell_speed[mini(swell_stage, swell_speed.size()) - 1]
+
+
+## How big it is with this many body points left (1.0 = whole).
+func size_factor(points: int) -> float:
+	return clampf(float(points) / float(maxi(body_points, 1)), min_size_scale, 1.0)
+
+
+## Seconds it has left to live with this many points; -1 = no countdown.
+func countdown_s(points: int) -> float:
+	if not countdown_enabled or points <= 0 or points > countdown_max_points:
+		return -1.0
+	return countdown_s_per_point * float(points)
 
 
 func scale_at(swell_stage: int) -> float:

@@ -13,6 +13,13 @@
 [ext_resource type="Script" path="res://maps/layout/door_placement.gd" id="s_door"]
 [ext_resource type="Script" path="res://maps/layout/back_wall_def.gd" id="s_wall"]
 [ext_resource type="Script" path="res://maps/layout/marker_def.gd" id="s_mark"]
+[ext_resource type="Script" path="res://maps/layout/heavy_object_placement.gd" id="s_heavy"]
+[ext_resource type="Resource" path="res://data/env_specials/heavy_ttukbaegi.tres" id="h_ttukbaegi"]
+[ext_resource type="Resource" path="res://data/env_specials/heavy_pot.tres" id="h_pot"]
+[ext_resource type="Resource" path="res://data/env_specials/heavy_steel_bowl.tres" id="h_steel_bowl"]
+[ext_resource type="Resource" path="res://data/env_specials/heavy_ladle.tres" id="h_ladle"]
+[ext_resource type="Resource" path="res://data/env_specials/heavy_spoon.tres" id="h_spoon"]
+[ext_resource type="Resource" path="res://data/env_specials/heavy_chopsticks.tres" id="h_chopsticks"]
 [ext_resource type="PackedScene" path="res://enemies/mandu.tscn" id="sc_mandu"]
 [ext_resource type="PackedScene" path="res://enemies/danmuji.tscn" id="sc_danmuji"]
 [ext_resource type="PackedScene" path="res://enemies/gimbap_train.tscn" id="sc_train"]
@@ -1101,6 +1108,78 @@ mount_cm = 18.0
 params = {"pour_zone_width_m": 2.0, "sodium_cost": 1, "use_range_m": 3.0, "pour_s": 2.0}
 required_for_progress = true
 
+; Task 3c-i-c: heavy objects he drops with `special` onto the floor lane under them. Three on a shelf on the back
+; wall between the last chair step and the 정수기, three on the last dining table near its right edge (each falls
+; at its own x). Optional (water is the way through), so not required_for_progress.
+[sub_resource type="Resource" id="fx_ttukbaegi"]
+script = ExtResource("s_heavy")
+id = "heavy_ttukbaegi"
+kind = "heavy_object"
+platform_id = "kitchen_floor"
+from_id = "water_dispenser_1"
+along_m = -17.0
+mount_cm = 32.0
+width_cm = 14.0
+height_cm = 8.0
+def = ExtResource("h_ttukbaegi")
+
+[sub_resource type="Resource" id="fx_pot"]
+script = ExtResource("s_heavy")
+id = "heavy_pot"
+kind = "heavy_object"
+platform_id = "kitchen_floor"
+from_id = "water_dispenser_1"
+along_m = -12.5
+mount_cm = 32.0
+width_cm = 12.0
+height_cm = 8.0
+def = ExtResource("h_pot")
+
+[sub_resource type="Resource" id="fx_steel_bowl"]
+script = ExtResource("s_heavy")
+id = "heavy_steel_bowl"
+kind = "heavy_object"
+platform_id = "kitchen_floor"
+from_id = "water_dispenser_1"
+along_m = -8.0
+mount_cm = 32.0
+width_cm = 11.0
+height_cm = 5.0
+def = ExtResource("h_steel_bowl")
+
+[sub_resource type="Resource" id="fx_ladle"]
+script = ExtResource("s_heavy")
+id = "heavy_ladle"
+kind = "heavy_object"
+platform_id = "kf_t2"
+along_m = -1.1
+mount_cm = 0.0
+width_cm = 12.0
+height_cm = 3.0
+def = ExtResource("h_ladle")
+
+[sub_resource type="Resource" id="fx_spoon"]
+script = ExtResource("s_heavy")
+id = "heavy_spoon"
+kind = "heavy_object"
+platform_id = "kf_t2"
+along_m = -3.7
+mount_cm = 0.0
+width_cm = 10.0
+height_cm = 2.0
+def = ExtResource("h_spoon")
+
+[sub_resource type="Resource" id="fx_chopsticks"]
+script = ExtResource("s_heavy")
+id = "heavy_chopsticks"
+kind = "heavy_object"
+platform_id = "kf_t2"
+along_m = -6.3
+mount_cm = 0.0
+width_cm = 11.0
+height_cm = 1.5
+def = ExtResource("h_chopsticks")
+
 ; The kitchen door: on the back wall, in place of the wall there. A door for humans (Task 3c-i-a-fix5):
 ; 5 x the 정수기 unit (25 x 30 cm) = 125 x 150 cm = 21.82 x 26.18 m. Its top is above the camera's view.
 [sub_resource type="Resource" id="door_kitchen"]
@@ -1145,7 +1224,7 @@ id = "kitchen_front"
 platforms = Array[ExtResource("s_plat")]([SubResource("plat_kf_t1"), SubResource("plat_kf_t2"), SubResource("plat_kitchen_floor"), SubResource("plat_chair_kf_t2")])
 spawns = Array[ExtResource("s_spawn")]([SubResource("sp_bottle"), SubResource("sp_ramen")])
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_kitchen")])
-fixtures = Array[ExtResource("s_fix")]([SubResource("fx_dispenser"), SubResource("door_kitchen")])
+fixtures = Array[ExtResource("s_fix")]([SubResource("fx_dispenser"), SubResource("door_kitchen"), SubResource("fx_ttukbaegi"), SubResource("fx_pot"), SubResource("fx_steel_bowl"), SubResource("fx_ladle"), SubResource("fx_spoon"), SubResource("fx_chopsticks")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_kitchen_front")])
 markers = Array[ExtResource("s_mark")]([SubResource("mark_ramen_1")])
 end_wall_after = "kitchen_floor"
