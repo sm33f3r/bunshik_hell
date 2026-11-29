@@ -1105,7 +1105,7 @@ along_m = 20.0
 width_cm = 25.0
 height_cm = 30.0
 mount_cm = 18.0
-params = {"pour_zone_width_m": 2.0, "sodium_cost": 1, "use_range_m": 3.0, "pour_s": 2.0}
+params = {"pour_zone_width_m": 2.0, "sodium_cost": 1, "use_range_m": 7.0, "pour_s": 2.0}
 required_for_progress = true
 
 ; Task 3c-i-c: heavy objects he drops with `special` onto the floor lane under them. Three on a shelf on the back

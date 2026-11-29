@@ -267,7 +267,7 @@ func test_the_dispenser_never_runs_out_and_its_numbers_are_data() -> void:
 	var params: Dictionary = fixture.get("params")
 	check_eq(params.get("pour_zone_width_m"), 2.0, "zone")
 	check_eq(params.get("sodium_cost"), 1, "cost")
-	check_eq(params.get("use_range_m"), 3.0, "range")
+	check_eq(params.get("use_range_m"), 7.0, "range")
 	check_eq(params.get("pour_s"), 2.0, "pour time")
 
 

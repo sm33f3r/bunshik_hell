@@ -303,10 +303,10 @@ func test_with_nothing_under_the_spout_or_no_natrium_a_press_costs_and_does_noth
 	check(dispenser().pours == 0 and r.swell_stage == 0, "nothing")
 	# Out of reach of him: not a target of the button.
 	gs.set("sodium", 3)
-	await place(spout() - 4.0)
+	await place(spout() + 8.0)
 	await tap("special")
 	await frames(3)
-	check(gs.sodium == 3 and dispenser().pours == 0, "4 m from the spout is out of reach")
+	check(gs.sodium == 3 and dispenser().pours == 0, "8 m from the spout is out of reach")
 	# And with all of it in place, it pours, once per pour on the 라면.
 	await place(spout() - 2.5)
 	await tap("special")
@@ -322,6 +322,28 @@ func test_with_nothing_under_the_spout_or_no_natrium_a_press_costs_and_does_noth
 	await tap("special")
 	await frames(3)
 	check(dispenser().pours == 2 and r.swell_stage == 2, "it never runs out")
+
+
+## To the right of the spout: on the left, the steel bowl on the shelf is the nearer thing at 6 to 7 m.
+func test_he_pours_from_about_6_m_and_not_from_about_8_m() -> void:
+	await setup_fight()
+	var r: RamenScript = ramen()
+	r.lash_cooldown = 1000.0
+	gs.set("sodium", 3)
+	await place(spout() + 8.0)
+	put_ramen(spout())
+	await tap("special")
+	await frames(3)
+	check(player.get("special_target") == null, "8 m: nothing in reach")
+	check(gs.sodium == 3 and dispenser().pours == 0 and dispenser().no_targets == 0, "nothing happens")
+	check_eq(r.swell_stage, 0, "dry")
+	await place(spout() + 6.0)
+	put_ramen(spout())
+	await tap("special")
+	await frames(3)
+	check_eq(dispenser().pours, 1, "6 m: it pours " + describe())
+	check_eq(gs.sodium, 2, "1 나트륨")
+	check_eq(r.swell_stage, 1, "+1 swell stage")
 
 
 # --- d) The swell wears off ----------------------------------------------------------------------------
