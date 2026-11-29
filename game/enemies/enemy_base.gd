@@ -74,6 +74,8 @@ var swelling: bool = false
 var swell_left: float = 0.0
 ## The drops of the last death (also emitted as drops_rolled).
 var last_drops: Array[Dictionary] = []
+## The last death was the first defeat ever of this enemy id.
+var first_defeat: bool = false
 ## Who the latest attack came from: false for hits that are not the 떡's (her pick). Only the
 ## 떡's kills count toward an every-Nth-kill drop. A swell keeps the credit of the water.
 var credit_ddeok: bool = true
@@ -389,7 +391,8 @@ func _die(tip_over: bool, hit_dir: float) -> void:
 	swelling = false
 	swell_left = 0.0
 	if game_state != null and def != null:
-		game_state.register_defeat(def.id, String(def.unlocks_skill_on_first_defeat))
+		first_defeat = game_state.register_defeat(def.id, String(def.unlocks_skill_on_first_defeat))
+		game_state.set_flag(def.sets_flag_on_death)
 		_roll_and_spawn_drops()
 	died.emit()
 	if not is_inside_tree():

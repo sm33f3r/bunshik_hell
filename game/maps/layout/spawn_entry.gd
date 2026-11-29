@@ -20,6 +20,8 @@ const SpawnCandidateScript := preload("res://maps/layout/spawn_candidate.gd")
 @export var params: Dictionary = {}
 ## Free text: which beat or lane the entry belongs to, for tests and the debug HUD.
 @export var group: String = ""
+## Not spawned once this story flag is set (an enemy that is beaten only once). "" = always spawned.
+@export var skip_if_flag: String = ""
 
 @export_group("Respawn")
 ## The way on needs this thing (a 단무지 he bounces on or climbs). It always comes back at its start

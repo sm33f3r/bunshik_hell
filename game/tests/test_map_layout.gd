@@ -158,7 +158,7 @@ func test_everything_the_sections_name_exists() -> void:
 				continue # a spawn choice names its platforms per candidate spot (test_kitchen_front.gd)
 			check(LayoutGeometryScript.find(placed, spawn.platform_id) != null, "spawn on %s: no such platform" % spawn.platform_id)
 			check(spawn.scene != null, "spawn on %s has a scene" % spawn.platform_id)
-			var at: Vector3 = LayoutGeometryScript.spawn_position(placed, spawn)
+			var at: Vector3 = LayoutGeometryScript.spawn_position(placed, spawn, layout)
 			var p: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, spawn.platform_id)
 			check(at.x > p.left and at.x < p.right, "spawn on %s is on the platform" % spawn.platform_id)
 		for checkpoint in section.checkpoints:

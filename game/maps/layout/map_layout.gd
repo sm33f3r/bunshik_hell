@@ -20,6 +20,13 @@ const MapSectionScript := preload("res://maps/layout/map_section.gd")
 ## Story flags a door may wait for although no code sets them yet: a later task will (the progress
 ## graph reports any other flag nothing can set). Remove an entry once the code that sets it exists.
 @export var flags_provided_later: PackedStringArray = PackedStringArray()
+## false: a door's locked_until_flag is not enforced (every door opens). The lock code stays.
+@export var door_lock_enforced: bool = true
+## A 라면 that is after him comes through a wall door behind him: when it is alive, on his lane and
+## within ramen_follow_range_m as he goes through, it appears at the other door ramen_follow_delay_s later.
+@export var ramen_follows_through_door: bool = false
+@export var ramen_follow_range_m: float = 12.0
+@export var ramen_follow_delay_s: float = 1.5
 
 
 ## The fixture placed with this id; null when there is none.

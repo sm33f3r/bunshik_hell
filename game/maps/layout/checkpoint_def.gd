@@ -9,3 +9,5 @@ extends Resource
 @export var lift_m: float = 0.5
 ## Reaching this one counts as finishing the tutorial.
 @export var finishes_tutorial: bool = false
+## A story flag (GameState) without which standing here does nothing: not a respawn point yet.
+@export var requires_flag: String = ""

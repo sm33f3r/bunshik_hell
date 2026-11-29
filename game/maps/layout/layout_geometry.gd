@@ -266,11 +266,11 @@ static func checkpoint_position(placed: Array[Placed], checkpoint: CheckpointDef
 
 
 ## The feet position of a spawn (the enemy's origin is at its feet).
-static func spawn_position(placed: Array[Placed], entry: SpawnEntryScript) -> Vector3:
+static func spawn_position(placed: Array[Placed], entry: SpawnEntryScript, layout: MapLayoutScript = null) -> Vector3:
 	var p: Placed = find(placed, entry.platform_id)
 	if p == null:
 		return Vector3.ZERO
-	return Vector3(item_x(placed, entry), p.top + 0.02, 0.0)
+	return Vector3(item_x(placed, entry, layout), p.top + 0.02, 0.0)
 
 
 ## The world rectangle of a trigger: position = (left x, bottom y).

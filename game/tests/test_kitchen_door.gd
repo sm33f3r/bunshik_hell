@@ -248,9 +248,13 @@ func test_the_kitchen_section_passes_the_layout_lane_rules_and_progress_graph() 
 # --- The progress graph -----------------------------------------------------------------------------
 
 func test_the_graph_treats_the_door_as_an_edge_that_needs_its_flag() -> void:
-	var layout: MapLayoutScript = _layout()
-	var placed: Array[LayoutGeometryScript.Placed] = _placed()
+	# The map switches the enforcement off (3c-i-b); a copy with it on is what is tested here.
+	var layout: MapLayoutScript = _with(func(l: MapLayoutScript) -> void:
+		l.door_lock_enforced = true)
+	var placed: Array[LayoutGeometryScript.Placed] = _placed(layout)
 	var blocked: Array[String] = ProgressGraphScript.unreachable(layout, placed, _reach(), {})
+	check(ProgressGraphScript.reachable_platforms(_layout(), placed, blocked, [FLAG] as Array[String]).has("kitchen_room_floor"),
+		"not enforced: the flag does not matter")
 	check(ProgressGraphScript.reachable_platforms(layout, placed, blocked).has("kitchen_room_floor"), "flag on: the kitchen is reached")
 	check(not ProgressGraphScript.reachable_platforms(layout, placed, blocked, [FLAG] as Array[String]).has("kitchen_room_floor"), "flag off: it is not")
 	var shut: Array[String] = ProgressGraphScript.door_problems(layout, placed, _reach(), [] as Array[String], [FLAG] as Array[String])
@@ -258,14 +262,19 @@ func test_the_graph_treats_the_door_as_an_edge_that_needs_its_flag() -> void:
 
 
 func test_a_flag_nothing_can_set_is_a_clear_error_unless_it_is_listed_or_set_by_code() -> void:
-	check(_layout().flags_provided_later.has(FLAG), "allowlisted in the data for now")
+	check(not _layout().flags_provided_later.has(FLAG), "no longer allowlisted: the game sets it")
+	check(GameStateScript.FLAGS_SET_BY_GAME.has(FLAG), "code sets it")
+	check(ProgressGraphScript.door_problems(_layout(), _placed(), _reach()).is_empty(), "so the doors pass")
 	var bare: MapLayoutScript = _with(func(l: MapLayoutScript) -> void:
 		l.flags_provided_later = PackedStringArray())
-	var problems: Array[String] = ProgressGraphScript.door_problems(bare, _placed(bare), _reach())
+	var problems: Array[String] = ProgressGraphScript.door_problems(bare, _placed(bare), _reach(), [] as Array[String])
 	check(_mentions(problems, "no code path can ever set it") and _mentions(problems, FLAG), str(problems))
 	check(ProgressGraphScript.door_problems(bare, _placed(bare), _reach(), [FLAG] as Array[String]).is_empty(), "code that sets it is enough")
+	var door: Resource = _door("kitchen_door", bare)
+	door.set("locked_until_flag", "a_flag_nobody_sets")
 	check(_mentions(ProgressGraphScript.problems(bare, _placed(bare), _reach(), load(MapFlowScript.WHEEL_DEF_PATH)), "no code path"),
 		"and the map's one check reports it")
+	door.set("locked_until_flag", FLAG) # the sub-resource may be the cached one
 
 
 func test_the_door_checks_catch_bad_data() -> void:
@@ -288,17 +297,19 @@ func test_the_door_checks_catch_bad_data() -> void:
 
 # --- The flag ---------------------------------------------------------------------------------------
 
-func test_the_lock_flag_is_true_by_default_from_one_place() -> void:
+func test_the_lock_flag_is_off_by_default_from_one_place() -> void:
 	check_eq(_door().locked_until_flag, FLAG, "the data names the flag")
 	check_eq(_door("kitchen_arrival_door").locked_until_flag, "", "the way back is never locked")
-	check_eq(GameStateScript.FLAG_DEFAULTS.get(FLAG), true, "true until the 라면 exists")
+	check_eq(GameStateScript.FLAG_DEFAULTS.get(FLAG), false, "off until the 라면 is dead")
 	var gs: GameStateScript = _state()
-	check(gs.has_flag(FLAG), "a new game: set")
+	check(not gs.has_flag(FLAG), "a new game: not set")
 	check(not gs.has_flag("no_such_flag"), "an unknown flag is not")
-	gs.set_flag(FLAG, false)
-	check(not gs.has_flag(FLAG), "it can be set off")
+	gs.set_flag(FLAG)
+	check(gs.has_flag(FLAG), "it can be set")
 	gs.reset()
-	check(gs.has_flag(FLAG), "a new game starts over")
+	check(not gs.has_flag(FLAG), "a new game starts over")
+	gs.set_flag(FLAG)
+	gs.reset()
 	gs.debug_flag_overrides[FLAG] = false
 	check(not gs.has_flag(FLAG), "the debug override")
 	check(not gs.to_dict()["flags"].has(FLAG), "which is never saved")
@@ -309,18 +320,18 @@ func test_the_flag_survives_death_a_save_and_a_load_and_the_version_stays_1() ->
 	_nodes.append(s)
 	s.save_path = TEMP_DIR + "/slot.json"
 	var a: GameStateScript = _state()
-	a.set_flag(FLAG, false) # the value that differs from the default
+	a.set_flag(FLAG) # the value that differs from the default
 	a.set_flag("other", true)
 	a.take_damage(GameStateScript.MAX_HEARTS)
 	a.respawn()
-	check(not a.has_flag(FLAG) and a.has_flag("other"), "respawn keeps the flags")
+	check(a.has_flag(FLAG) and a.has_flag("other"), "respawn keeps the flags")
 	check(s.save_game(a), "saved: " + s.last_error)
 	check_eq(SaveSystemScript.SAVE_VERSION, 1, "save_version stays 1")
 	var b: GameStateScript = _state()
 	check(s.load_game(b), "loaded: " + s.last_error)
-	check(not b.has_flag(FLAG) and b.has_flag("other"), "and so does a save")
+	check(b.has_flag(FLAG) and b.has_flag("other"), "and so does a save")
 	b.from_dict({})
-	check(b.has_flag(FLAG), "an older save without the key: the default")
+	check(not b.has_flag(FLAG), "an older save without the key: the default")
 	b.from_dict({"flags": {FLAG: "no", "x": 1, "": true}})
 	check_eq(b.flags.size(), 0, "bad values are dropped")
 	DirAccess.remove_absolute(s.save_path)
@@ -335,7 +346,11 @@ func test_a_locked_door_shakes_and_shows_a_lock_and_an_open_one_asks_to_be_enter
 	var door: WallDoorScript = builder.door_nodes["kitchen_door"]
 	var asked: Array[String] = []
 	door.enter_requested.connect(func(id: String) -> void: asked.append(id))
-	check(not door.is_locked(), "open by default")
+	check(not door.lock_enforced, "the map data switches the lock off for now")
+	check(not door.is_locked() and not gs.has_flag(FLAG), "so it is open even with the flag off")
+	door.lock_enforced = true # the lock itself still works
+	gs.set_flag(FLAG)
+	check(not door.is_locked(), "open with the flag set")
 	check(door.try_enter(), "it asks")
 	check_eq(asked, ["kitchen_door"] as Array[String], "with its id")
 	gs.set_flag(FLAG, false)

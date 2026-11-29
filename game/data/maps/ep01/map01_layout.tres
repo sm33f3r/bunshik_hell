@@ -23,6 +23,7 @@
 [ext_resource type="PackedScene" path="res://items/natrium_pickup.tscn" id="sc_natrium"]
 [ext_resource type="PackedScene" path="res://items/sauce_drip.tscn" id="sc_drip"]
 [ext_resource type="PackedScene" path="res://items/ganjang_bottle.tscn" id="sc_bottle"]
+[ext_resource type="PackedScene" path="res://enemies/ramen.tscn" id="sc_ramen"]
 
 [sub_resource type="Resource" id="plat_prologue_exit_table"]
 script = ExtResource("s_plat")
@@ -987,7 +988,7 @@ jjigi = Array[ExtResource("s_jj")]([SubResource("jj_mid")])
 ; just right of it (Task 3c-i-a-fix4: entered with W), and the dining lane's end wall shortly after.
 ; Distances: the 정수기's spout 20 m past the last chair step; the door's left edge 1.5 m past the
 ; unit's right edge (unit 4.36 m wide, door 21.82 m: its middle is 14.59 m past the spout); the lane ends
-; 6 m past the door's RIGHT edge (16.91 m past its middle), so both jambs show; ramen_start_1 4 m past the spout.
+; 6 m past the door's RIGHT edge (16.91 m past its middle), so both jambs show; ramen_start_1 at the door's middle.
 ; The 간장 bottle has two candidate spots, under the last table; one is picked per new game.
 ; ---------------------------------------------------------------------------------------------------
 
@@ -1070,6 +1071,16 @@ candidates = Array[ExtResource("s_cand")]([SubResource("spot_under_left"), SubRe
 choice_width_cm = 3.5
 choice_height_cm = 8.0
 
+; The first 라면 (Task 3c-i-b): in the middle of the kitchen door (ramen_start_1), until it is beaten.
+[sub_resource type="Resource" id="sp_ramen"]
+script = ExtResource("s_spawn")
+platform_id = "kitchen_floor"
+scene = ExtResource("sc_ramen")
+from_id = "kitchen_door"
+along_m = 0.0
+group = "ramen"
+skip_if_flag = "ramen1_defeated"
+
 [sub_resource type="Resource" id="cp_kitchen"]
 script = ExtResource("s_cp")
 id = "kitchen_front_start"
@@ -1087,7 +1098,8 @@ along_m = 20.0
 width_cm = 25.0
 height_cm = 30.0
 mount_cm = 18.0
-params = {"pour_zone_width_m": 2.0, "sodium_cost": 1}
+params = {"pour_zone_width_m": 2.0, "sodium_cost": 1, "use_range_m": 3.0, "pour_s": 2.0}
+required_for_progress = true
 
 ; The kitchen door: on the back wall, in place of the wall there. A door for humans (Task 3c-i-a-fix5):
 ; 5 x the 정수기 unit (25 x 30 cm) = 125 x 150 cm = 21.82 x 26.18 m. Its top is above the camera's view.
@@ -1119,19 +1131,19 @@ along_m = -20.0
 height_cm = 165.0
 color = Color(0.680, 0.670, 0.640, 1)
 
-; Where the first 라면 will stand (Task 3c-i-b). Data only.
+; Where the first 라면 stands: the middle of the kitchen door (see sp_ramen).
 [sub_resource type="Resource" id="mark_ramen_1"]
 script = ExtResource("s_mark")
 id = "ramen_start_1"
 platform_id = "kitchen_floor"
-from_id = "water_dispenser_1"
-along_m = 4.0
+from_id = "kitchen_door"
+along_m = 0.0
 
 [sub_resource type="Resource" id="sec_kitchen_front"]
 script = ExtResource("s_section")
 id = "kitchen_front"
 platforms = Array[ExtResource("s_plat")]([SubResource("plat_kf_t1"), SubResource("plat_kf_t2"), SubResource("plat_kitchen_floor"), SubResource("plat_chair_kf_t2")])
-spawns = Array[ExtResource("s_spawn")]([SubResource("sp_bottle")])
+spawns = Array[ExtResource("s_spawn")]([SubResource("sp_bottle"), SubResource("sp_ramen")])
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_kitchen")])
 fixtures = Array[ExtResource("s_fix")]([SubResource("fx_dispenser"), SubResource("door_kitchen")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_kitchen_front")])
@@ -1188,6 +1200,7 @@ id = "kitchen_start"
 platform_id = "kitchen_room_floor"
 along_m = 14.0
 lift_m = 0.5
+requires_flag = "ramen1_defeated"
 
 [sub_resource type="Resource" id="sec_kitchen"]
 script = ExtResource("s_section")
@@ -1202,7 +1215,11 @@ end_wall_after = "kitchen_room_floor"
 [resource]
 script = ExtResource("s_layout")
 sections = Array[ExtResource("s_section")]([SubResource("sec_prologue"), SubResource("sec_tutorial"), SubResource("sec_dining"), SubResource("sec_dining_room"), SubResource("sec_kitchen_front"), SubResource("sec_kitchen")])
-flags_provided_later = PackedStringArray("ramen1_defeated")
+flags_provided_later = PackedStringArray()
+door_lock_enforced = false
+ramen_follows_through_door = true
+ramen_follow_range_m = 12.0
+ramen_follow_delay_s = 1.5
 prompt_accept_text = "튜토리얼 하기"
 prompt_cancel_text = "건너뛰기"
 fade_out_s = 0.35

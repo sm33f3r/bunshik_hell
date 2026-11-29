@@ -10,8 +10,11 @@ extends Node
 signal prompt_answered(do_tutorial: bool)
 signal checkpoint_reached(checkpoint_id: String)
 signal tutorial_finished
+## A cutscene (by its data id) began / ended. A real cutscene hooks on these.
+signal cutscene_started(cutscene_id: String)
+signal cutscene_finished(cutscene_id: String, skipped: bool)
 
-enum Phase { IDLE, PROMPT, FADE_OUT, FADE_IN }
+enum Phase { IDLE, PROMPT, FADE_OUT, FADE_IN, CUTSCENE }
 
 const GameStateScript := preload("res://systems/game_state.gd")
 const DdeokScript := preload("res://player/ddeok.gd")
@@ -32,6 +35,9 @@ const ActionGlyphsScript := preload("res://systems/action_glyphs.gd")
 const GameplayInputScript := preload("res://systems/gameplay_input.gd")
 const MovementTuningScript := preload("res://player/movement_tuning.gd")
 const EnemyDefScript := preload("res://enemies/enemy_def.gd")
+const EnemyBaseScript := preload("res://enemies/enemy_base.gd")
+const RamenScript := preload("res://enemies/ramen.gd")
+const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
 
 const LAYOUT_PATH: String = "res://data/maps/ep01/map01_layout.tres"
 const WHEEL_DEF_PATH: String = "res://data/enemies/danmuji.tres"
@@ -64,6 +70,14 @@ var enabled_sections: Array[String] = []
 var fall_y: float = -INF
 ## The tutorial was finished (reaching the last checkpoint of the optional section's way on).
 var tutorial_done: bool = false
+## The cutscene that is playing (null = none) and the seconds it has run.
+var cutscene: CutsceneDefScript = null
+var cutscene_time: float = 0.0
+## The 라면 coming through a door behind him (null = none) and the seconds until it arrives.
+var follower: RamenScript = null
+var follow_left: float = 0.0
+
+var _follow_to: String = ""
 
 var _zones: Array[Dictionary] = []
 var _checkpoints: Array[CheckpointDefScript] = []
@@ -98,6 +112,7 @@ func setup(p_player: DdeokScript, p_camera: Camera3D, p_game_state: GameStateScr
 	builder = SectionBuilderScript.new()
 	builder.name = "Layout"
 	builder.game_state = game_state
+	builder.spawned.connect(_on_spawned)
 	add_child(builder)
 	builder.build(layout, placed, m, data.dims().counter_depth_cm * m)
 	for door: WallDoorScript in builder.door_nodes.values():
@@ -157,6 +172,8 @@ func disable_section(section_id: String) -> void:
 func reset_sections() -> void:
 	if builder == null:
 		return
+	follower = null
+	builder.reset_fixtures()
 	if is_inside_tree():
 		get_tree().call_group("dropped_loot", "queue_free")
 		get_tree().call_group("section_decor", "queue_free")
@@ -340,6 +357,7 @@ func enter_door(door_id: String) -> void:
 	_fade_door = door.target_door_id
 	phase = Phase.FADE_OUT
 	_fade_t = 0.0
+	_choose_follower(door_id)
 
 
 ## Behind the black screen: the other side's section is on (what is already on stays as it is) and he
@@ -353,6 +371,116 @@ func _perform_door() -> void:
 		_move_player_to(node.global_position + Vector3(0.0, player.body_half_height + 0.02, 0.0))
 	if ui != null:
 		ui.clear_hint()
+	if is_instance_valid(follower) and follower.alive:
+		follower.begin_transit()
+		follow_left = layout.ramen_follow_delay_s
+	else:
+		follower = null
+
+
+# --- A 라면 that follows him through a door ----------------------------------------------------------
+
+## Who comes after him through this door: the nearest living 라면 on his floor within the data's range, as
+## he goes in. One still on its way is called back (he turned around before it got there).
+func _choose_follower(door_id: String) -> void:
+	if is_instance_valid(follower) and follower.in_transit:
+		follower.cancel_transit()
+	follower = null
+	if not layout.ramen_follows_through_door or builder == null:
+		return
+	var door_node: Node3D = builder.fixture_nodes.get(door_id)
+	if door_node == null:
+		return
+	_follow_to = _fade_door
+	var best: float = layout.ramen_follow_range_m
+	for section_id: String in enabled_sections:
+		for node: Node3D in builder.enemies_of(section_id):
+			var ramen: RamenScript = node as RamenScript
+			if ramen == null or not ramen.alive or not ramen.same_lane_as(player.global_position.x) \
+					or absf(ramen.global_position.y - door_node.global_position.y) > 2.0:
+				continue
+			var away: float = absf(ramen.global_position.x - player.global_position.x)
+			if away <= best:
+				best = away
+				follower = ramen
+
+
+func _step_follower(delta: float) -> void:
+	if follower == null:
+		return
+	if not is_instance_valid(follower) or not follower.alive:
+		follower = null
+		return
+	if not follower.in_transit:
+		return # chosen, and he is still going through
+	follow_left -= delta
+	if follow_left > 0.0:
+		return
+	var node: Node3D = builder.fixture_nodes.get(_follow_to)
+	if node != null:
+		follower.arrive(node.global_position + Vector3(0.0, 0.02, 0.0))
+	follower = null
+
+
+# --- First defeats and cutscenes --------------------------------------------------------------------
+
+func _on_spawned(node: Node3D) -> void:
+	var enemy: EnemyBaseScript = node as EnemyBaseScript
+	if enemy != null and enemy.def != null and enemy.def.first_defeat_toast != "":
+		enemy.died.connect(_on_enemy_died.bind(enemy))
+
+
+## The first defeat's toast (its skill was unlocked by GameState.register_defeat).
+func _on_enemy_died(enemy: EnemyBaseScript) -> void:
+	if enemy.first_defeat and ui != null:
+		ui.show_toast(ActionGlyphsScript.fill(enemy.def.first_defeat_toast, "", using_pad))
+
+
+## A 라면 whose first appearance has not been shown yet is on screen: play it.
+func _step_cutscene_trigger() -> void:
+	if builder == null or player.call("state_name") == "dead":
+		return
+	for section_id: String in enabled_sections:
+		for node: Node3D in builder.enemies_of(section_id):
+			var ramen: RamenScript = node as RamenScript
+			if ramen == null or not ramen.alive or ramen.rdef().intro_cutscene == null:
+				continue
+			var def: CutsceneDefScript = ramen.rdef().intro_cutscene
+			if game_state.seen_cutscenes.has(def.id) or not ramen.on_screen():
+				continue
+			if ramen.def.sets_flag_on_death != "" and game_state.has_flag(ramen.def.sets_flag_on_death):
+				continue
+			play_cutscene(def)
+			return
+
+
+## The game stands still (the tree is paused) until it is over or skipped.
+func play_cutscene(def: CutsceneDefScript) -> void:
+	cutscene = def
+	cutscene_time = 0.0
+	phase = Phase.CUTSCENE
+	if not game_state.seen_cutscenes.has(def.id):
+		game_state.seen_cutscenes.append(def.id)
+	if ui != null:
+		ui.clear_hint()
+		ui.show_cutscene(def.placeholder_label)
+	if is_inside_tree():
+		get_tree().paused = true
+	cutscene_started.emit(def.id)
+
+
+func _step_cutscene(delta: float) -> void:
+	cutscene_time += delta
+	var skipped: bool = cutscene_time >= cutscene.skip_guard_s and Input.is_action_just_pressed("ui_accept")
+	if not skipped and cutscene_time < cutscene.duration_s:
+		return
+	var id: String = cutscene.id
+	cutscene = null
+	phase = Phase.IDLE
+	if ui != null:
+		ui.hide_cutscene()
+	_release_pause() # the press that skipped it is not also a jump
+	cutscene_finished.emit(id, skipped)
 
 
 # --- Every physics tick -----------------------------------------------------------------------------
@@ -372,8 +500,16 @@ func _physics_process(delta: float) -> void:
 			return
 		Phase.FADE_IN:
 			_step_fade_in(delta)
+		Phase.CUTSCENE:
+			_step_cutscene(delta)
+			return
 	if get_tree().paused or enabled_sections.is_empty():
 		return
+	_step_follower(delta)
+	if phase == Phase.IDLE:
+		_step_cutscene_trigger()
+		if phase != Phase.IDLE:
+			return
 	_step_checkpoints()
 	_step_hints()
 	_step_respawns(delta)
@@ -464,6 +600,9 @@ func _step_checkpoints() -> void:
 	for i: int in range(current + 1, _checkpoints.size()):
 		var platform: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, _checkpoints[i].platform_id)
 		if platform == null:
+			continue
+		var needs: String = _checkpoints[i].requires_flag
+		if needs != "" and not game_state.has_flag(needs):
 			continue
 		var x: float = player.global_position.x
 		if x >= platform.left and x <= platform.right and absf(feet_y - platform.top) <= STAND_TOLERANCE_M:

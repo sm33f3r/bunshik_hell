@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://enemies/ramen.gd" id="1_script"]
+[ext_resource type="Resource" path="res://data/enemies/ramen_first.tres" id="2_def"]
+[ext_resource type="Resource" path="res://data/reaction_table.tres" id="3_table"]
+
+[node name="Ramen" type="CharacterBody3D"]
+script = ExtResource("1_script")
+def = ExtResource("2_def")
+reaction_table = ExtResource("3_table")

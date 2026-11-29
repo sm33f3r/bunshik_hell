@@ -13,6 +13,8 @@ var _hint_box: PanelContainer
 var _hint_label: Label
 var _toast_label: Label
 var _fade: ColorRect
+var _cutscene: ColorRect
+var _cutscene_label: Label
 var _hint_left: float = 0.0
 var _toast_left: float = 0.0
 
@@ -46,6 +48,17 @@ func _ready() -> void:
 	_toast_label.add_theme_constant_override("shadow_offset_y", 3)
 	_toast_label.visible = false
 	add_child(_toast_label)
+
+	_cutscene = ColorRect.new()
+	_cutscene.color = Color(0.22, 0.22, 0.24, 0.88)
+	_cutscene.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cutscene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cutscene.visible = false
+	add_child(_cutscene)
+	_cutscene_label = _make_label(_cutscene, 64)
+	_cutscene_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cutscene_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cutscene_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)
@@ -153,6 +166,25 @@ func toast_visible() -> bool:
 
 func toast_text() -> String:
 	return _toast_label.text if _toast_label != null else ""
+
+
+# --- The cutscene placeholder -------------------------------------------------------------------
+
+func show_cutscene(label: String) -> void:
+	_cutscene_label.text = label
+	_cutscene.visible = true
+
+
+func hide_cutscene() -> void:
+	_cutscene.visible = false
+
+
+func cutscene_visible() -> bool:
+	return _cutscene != null and _cutscene.visible
+
+
+func cutscene_text() -> String:
+	return _cutscene_label.text if _cutscene_label != null else ""
 
 
 # --- The fade -----------------------------------------------------------------------------------

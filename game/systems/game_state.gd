@@ -46,11 +46,10 @@ const RESPAWN_CHECKPOINT: String = "checkpoint"
 const RESPAWN_JJIGI: String = "jjigi"
 
 ## Story flags. FLAG_DEFAULTS is the ONE place that says what a flag is before anything has set it.
-## "ramen1_defeated" is true for now, so the kitchen door is open until the first 라면 exists:
-## Task 3c-i-b changes this to false (and adds the flag to FLAGS_SET_BY_GAME).
-const FLAG_DEFAULTS: Dictionary[String, bool] = {"ramen1_defeated": true}
-## The flags the game's code can set (see ProgressGraph.door_problems). None yet.
-const FLAGS_SET_BY_GAME: Array[String] = []
+## "ramen1_defeated": the first 라면 is dead (EnemyDef.sets_flag_on_death sets it).
+const FLAG_DEFAULTS: Dictionary[String, bool] = {"ramen1_defeated": false}
+## The flags the game's code can set (see ProgressGraph.door_problems).
+const FLAGS_SET_BY_GAME: Array[String] = ["ramen1_defeated"]
 ## DEBUG BUILDS ONLY: godot --path game -- --flag-off=ramen1_defeated reads that flag as not set (so
 ## its door is locked), whatever it is. Never saved.
 const FLAG_OFF_PREFIX: String = "--flag-off="
@@ -128,6 +127,8 @@ var debug_spawn_overrides: Dictionary[String, String] = {}
 ## Story flags that were set (id -> value); a flag not here has its FLAG_DEFAULTS value. They survive
 ## death and respawn. Saved (additive key; save_version stays 1).
 var flags: Dictionary[String, bool] = {}
+## Ids of the cutscenes already shown. Saved (additive key; save_version stays 1).
+var seen_cutscenes: Array[String] = []
 ## DEBUG / TESTS ONLY, never saved: flag id -> a value to read instead.
 var debug_flag_overrides: Dictionary[String, bool] = {}
 ## What he carried when he reached the current checkpoint or used the current 찜기 ({"sauce",
@@ -170,6 +171,7 @@ func reset() -> void:
 	debug_spawn_overrides = {}
 	flags = {}
 	debug_flag_overrides = {}
+	seen_cutscenes = []
 	_emit_all()
 
 
@@ -639,6 +641,7 @@ func to_dict() -> Dictionary:
 		"game_seed": game_seed,
 		"spawn_picks": spawn_picks.duplicate(),
 		"flags": flags.duplicate(),
+		"seen_cutscenes": seen_cutscenes.duplicate(),
 	}
 
 
@@ -729,6 +732,7 @@ func from_dict(data: Dictionary) -> void:
 		for flag_id: Variant in saved_flags:
 			if flag_id is String and flag_id != "" and saved_flags[flag_id] is bool:
 				flags[flag_id] = saved_flags[flag_id]
+	seen_cutscenes = _string_list(data.get("seen_cutscenes"))
 	# The sauce and 나트륨 he had when he used the 찜기 he respawns at. (A data checkpoint's is not saved.)
 	checkpoint_snapshot = {}
 	var saved_snapshot: Variant = data.get("respawn_snapshot")

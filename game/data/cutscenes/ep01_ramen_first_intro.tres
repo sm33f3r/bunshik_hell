@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CutsceneDef" format=3]
+
+[ext_resource type="Script" path="res://cutscenes/cutscene_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "ep01_ramen_first_intro"
+duration_s = 7.0
+skip_guard_s = 0.25
+placeholder_label = "[cutscene placeholder]"

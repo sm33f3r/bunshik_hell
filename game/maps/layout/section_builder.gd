@@ -21,8 +21,12 @@ const LaneRulesScript := preload("res://maps/layout/lane_rules.gd")
 const FixturePlacementScript := preload("res://maps/layout/fixture_placement.gd")
 const DoorPlacementScript := preload("res://maps/layout/door_placement.gd")
 const WallDoorScript := preload("res://maps/layout/wall_door.gd")
+const WaterDispenserScript := preload("res://items/water_dispenser.gd")
 const BackWallDefScript := preload("res://maps/layout/back_wall_def.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
+## An enemy or other spawned thing was just built.
+signal spawned(node: Node3D)
+
 const STEAMER_SCENE: PackedScene = preload("res://items/steamer.tscn")
 
 const WALL_HEIGHT_M: float = 40.0
@@ -118,7 +122,14 @@ func _build_jjigi(placement: Resource) -> Node3D:
 func _build_fixture(fixture: FixturePlacementScript) -> Node3D:
 	if LayoutGeometryScript.find(placed, fixture.platform_id) == null:
 		return null
-	var node: Node3D = WallDoorScript.new() if fixture.kind == "wall_door" else Node3D.new()
+	var node: Node3D
+	match fixture.kind:
+		"wall_door":
+			node = WallDoorScript.new()
+		"water_dispenser":
+			node = WaterDispenserScript.new()
+		_:
+			node = Node3D.new()
 	node.name = "Fixture_%s" % fixture.id
 	node.add_to_group("fixtures")
 	node.set_meta("fixture_id", fixture.id)
@@ -133,6 +144,7 @@ func _build_fixture(fixture: FixturePlacementScript) -> Node3D:
 			_build_wall_door(node as WallDoorScript, fixture as DoorPlacementScript)
 		"water_dispenser":
 			_build_water_dispenser(node, fixture, width, height)
+			(node as WaterDispenserScript).setup_pour(fixture, game_state, fixture.mount_cm * m_per_cm)
 		_:
 			PrologueSetScript.add_mesh(node, "Box", PrologueSetScript.box_mesh(Vector3(width, height, lane_depth)),
 				fixture.color, Vector3(0.0, height * 0.5, 0.0))
@@ -182,6 +194,7 @@ func _build_wall_door(node: WallDoorScript, door: DoorPlacementScript) -> void:
 	var wall: BackWallDefScript = _back_wall_of(door.platform_id)
 	var gap: float = (wall.gap_cm if wall != null else BackWallDefScript.new().gap_cm) * m_per_cm
 	node.game_state = game_state
+	node.lock_enforced = layout.door_lock_enforced
 	node.build(door, m_per_cm, -depth_m * 0.5 - gap, DOOR_PROUD_CM * m_per_cm, depth_m)
 	door_nodes[door.id] = node
 
@@ -368,6 +381,8 @@ func spawn_section(section_id: String) -> Array[Node3D]:
 		if entry.scene == null:
 			continue
 		index += 1
+		if entry.skip_if_flag != "" and game_state != null and game_state.has_flag(entry.skip_if_flag):
+			continue # beaten once and for all (it keeps its index, so the names do not move)
 		var node: Node3D = _make(resolve_entry(entry), section_id, index)
 		if node != null:
 			out.append(node)
@@ -400,12 +415,15 @@ func _make(entry: SpawnEntryScript, section_id: String, index: int) -> Node3D:
 		node.set(String(key), entry.params[key])
 	if node.has_method("set_cover"):
 		node.call("set_cover", cover_ranges())
+	if "lanes" in node:
+		node.set("lanes", floor_lanes())
 	add_child(node)
-	node.global_position = LayoutGeometryScript.spawn_position(placed, entry)
+	node.global_position = LayoutGeometryScript.spawn_position(placed, entry, layout)
 	node.set_meta("section_id", section_id)
 	node.set_meta("group", entry.group)
 	node.set_meta("entry", entry)
 	node.set_meta("entry_index", index)
+	spawned.emit(node)
 	return node
 
 
@@ -417,6 +435,30 @@ func cover_ranges() -> Array[Vector2]:
 		if p.def.kind != "floor" and p.def.kind != "existing":
 			out.append(Vector2(p.left, p.right))
 	return out
+
+
+## The floor lanes as x ranges, those that overlap joined into one (the dining lane runs on into the
+## kitchen front's).
+func floor_lanes() -> Array[Vector2]:
+	var ranges: Array[Vector2] = []
+	for p: LayoutGeometryScript.Placed in placed:
+		if p.def.kind == "floor":
+			ranges.append(Vector2(p.left, p.right))
+	ranges.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var out: Array[Vector2] = []
+	for r: Vector2 in ranges:
+		if not out.is_empty() and r.x <= out[-1].y:
+			out[-1] = Vector2(out[-1].x, maxf(out[-1].y, r.y))
+		else:
+			out.append(r)
+	return out
+
+
+## Every fixture that keeps state starts over (a new life).
+func reset_fixtures() -> void:
+	for node: Node3D in fixture_nodes.values():
+		if node.has_method("reset"):
+			node.call("reset")
 
 
 ## Puts one spawned thing back as it started (a 단무지 that ended up out of reach). Returns the new node.

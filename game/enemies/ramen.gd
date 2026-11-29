@@ -1,0 +1,432 @@
+extends "res://enemies/noodle_dummy.gd"
+## The 라면 (gray box: a clump of noodles). It waits at its spot until it is first on screen, then creeps
+## after the 떡 along its floor lane (the noodle dummy's creep), and lashes at him when he is in reach:
+## a warning (steam puff, strands coiling back), then the strands strike along the floor. Touching it
+## hurts through the normal contact path. Attacks go through the reaction table's "noodle" row; water
+## swells it a STAGE at a time (slower and bigger; a stage wears off), and the last pour makes it slump
+## into a soggy heap, dead. It never counts down and never leaves by itself. Numbers: RamenDef.
+
+signal lash_warned
+signal lash_struck
+## A hit it soaked up.
+signal absorbed
+## The swell stage changed (0 = back to normal).
+signal swell_changed(swell_stage: int)
+
+const RamenDefScript := preload("res://enemies/ramen_def.gd")
+const PrologueSetScript := preload("res://prologue/prologue_set.gd")
+const WorldScaleScript := preload("res://systems/world_scale.gd")
+
+enum Lash { READY, TELEGRAPH, STRIKE }
+
+const NOODLE_COLOR: Color = Color(0.95, 0.78, 0.3)
+const NOODLE_DARK: Color = Color(0.85, 0.62, 0.2)
+const STEAM_COLOR: Color = Color(1.0, 1.0, 1.0, 0.75)
+const SOGGY_TINT: Color = Color(0.45, 0.5, 0.55, 0.6)
+const ABSORB_COLOR: Color = Color(1.0, 0.95, 0.4, 0.9)
+const ABSORB_S: float = 0.5
+## Depth of its collision box (it lives in the character lane).
+const DEPTH_M: float = 0.8
+## He may be this far past the lane's ends and still count as being on it.
+const LANE_SLACK_M: float = 1.0
+
+## Game metres per real centimetre; -1 = read the world scale data.
+@export var m_per_cm: float = -1.0
+@export var start_dir: float = -1.0
+
+## The floor lanes of the map as x ranges (set by the section builder). Empty = no limit.
+var lanes: Array[Vector2] = []
+## It has been seen: from now on it comes after him.
+var awake: bool = false
+## Carried through a door: not there until it arrives.
+var in_transit: bool = false
+var swell_stage: int = 0
+var wear_left: float = 0.0
+var lash: Lash = Lash.READY
+var lash_timer: float = 0.0
+var lash_cooldown: float = 0.0
+## +1 right, -1 left: the way the current lash goes.
+var lash_dir: float = -1.0
+## This lash has hurt him already.
+var lash_connected: bool = false
+var absorb_count: int = 0
+
+var _shape_node: CollisionShape3D
+var _puff: Node3D
+var _coils: Node3D
+var _strands: Node3D
+
+
+func rdef() -> RamenDefScript:
+	return def as RamenDefScript
+
+
+func _ready() -> void:
+	_build_body()
+	super()
+
+
+func setup() -> void:
+	swell_stage = 0
+	wear_left = 0.0
+	awake = false
+	in_transit = false
+	absorb_count = 0
+	lash_cooldown = 0.0
+	_cancel_lash()
+	super()
+	_apply_size()
+
+
+func _scale_m() -> float:
+	if m_per_cm > 0.0:
+		return m_per_cm
+	var world: Resource = WorldScaleScript.load_default()
+	return (world as WorldScaleScript).game_m_per_real_cm() if world != null else 0.1745
+
+
+## The body now (width, height), swell included.
+func body_size() -> Vector2:
+	var d: RamenDefScript = rdef()
+	if d == null:
+		return Vector2(1.0, 1.0)
+	return Vector2(d.width_cm, d.height_cm) * _scale_m() * d.scale_at(swell_stage)
+
+
+# --- Noticing him and walking -------------------------------------------------------------------------
+
+## Is any of it in the camera's view, with him near enough?
+func on_screen() -> bool:
+	if not is_inside_tree() or in_transit:
+		return false
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var player: Node3D = _player()
+	if camera == null or player == null or rdef() == null:
+		return false
+	if absf(player.global_position.x - global_position.x) > rdef().notice_max_distance_m:
+		return false
+	var half: float = body_size().x * 0.5
+	for x: float in [-half, 0.0, half]:
+		if camera.is_position_in_frustum(global_position + Vector3(x, body_height * 0.5, 0.0)):
+			return true
+	return false
+
+
+func _player() -> Node3D:
+	return get_tree().get_first_node_in_group("player") as Node3D if is_inside_tree() else null
+
+
+## The lane it stands on, as an x range; the whole world when the map gave none.
+func current_lane() -> Vector2:
+	var x: float = global_position.x if is_inside_tree() else position.x
+	for lane: Vector2 in lanes:
+		if x >= lane.x - LANE_SLACK_M and x <= lane.y + LANE_SLACK_M:
+			return lane
+	return Vector2(-INF, INF)
+
+
+func same_lane_as(x: float) -> bool:
+	var lane: Vector2 = current_lane()
+	return x >= lane.x - LANE_SLACK_M and x <= lane.y + LANE_SLACK_M
+
+
+func speed_factor() -> float:
+	return rdef().speed_at(swell_stage) if rdef() != null else 1.0
+
+
+func _ai(delta: float) -> void:
+	velocity.x = 0.0
+	if not awake:
+		awake = on_screen()
+		if not awake:
+			return
+	var target: Node3D = _player()
+	if target == null:
+		return
+	lash_cooldown = maxf(lash_cooldown - delta, 0.0)
+	if lash != Lash.READY:
+		_step_lash(delta, target)
+		return
+	if not same_lane_as(target.global_position.x) or _is_dead(target):
+		return
+	if lash_cooldown <= 0.0 and in_lash_reach(target):
+		_start_lash(target)
+		return
+	velocity.x = creep_velocity_x(target.global_position)
+
+
+func _is_dead(target: Node3D) -> bool:
+	return target.has_method("state_name") and target.call("state_name") == "dead"
+
+
+# --- The lash -----------------------------------------------------------------------------------------
+
+## He is within range, either side, and low enough for the strands.
+func in_lash_reach(target: Node3D) -> bool:
+	var half: float = _half_height(target)
+	var feet: float = target.global_position.y - half
+	var mine: float = global_position.y
+	return absf(target.global_position.x - global_position.x) <= rdef().lash_range_m \
+		and feet < mine + rdef().lash_height_m and target.global_position.y + half > mine - 0.2
+
+
+## Is he where the strands go this time (the side it coiled toward)?
+func _lash_hits(target: Node3D) -> bool:
+	var dx: float = (target.global_position.x - global_position.x) * lash_dir
+	return in_lash_reach(target) and dx > -body_size().x * 0.5
+
+
+func _half_height(body: Node3D) -> float:
+	var value: Variant = body.get("body_half_height")
+	return float(value) if value != null else 0.32
+
+
+func _start_lash(target: Node3D) -> void:
+	lash = Lash.TELEGRAPH
+	lash_timer = rdef().lash_telegraph_s
+	lash_dir = signf(target.global_position.x - global_position.x)
+	if lash_dir == 0.0:
+		lash_dir = start_dir
+	lash_connected = false
+	_show_telegraph(true)
+	lash_warned.emit()
+
+
+func _step_lash(delta: float, target: Node3D) -> void:
+	lash_timer -= delta
+	if lash == Lash.TELEGRAPH:
+		if _puff != null:
+			var t: float = 1.0 - clampf(lash_timer / maxf(rdef().lash_telegraph_s, 0.01), 0.0, 1.0)
+			_puff.scale = Vector3.ONE * (0.5 + t)
+		if lash_timer > 0.0:
+			return
+		lash = Lash.STRIKE
+		lash_timer = rdef().lash_strike_s
+		_show_telegraph(false)
+		_show_strands(true)
+		lash_struck.emit()
+	if not lash_connected and _lash_hits(target):
+		lash_connected = bool(target.call("hurt", rdef().lash_damage_half_hearts, global_position.x))
+	if lash_timer <= 0.0:
+		_cancel_lash()
+		lash_cooldown = rdef().lash_cooldown_s
+
+
+func _cancel_lash() -> void:
+	lash = Lash.READY
+	lash_timer = 0.0
+	_show_telegraph(false)
+	_show_strands(false)
+
+
+func _show_telegraph(on: bool) -> void:
+	if _puff != null:
+		_puff.visible = on
+		_puff.position = Vector3(0.0, body_height + 0.35, 0.0)
+	if _coils != null:
+		_coils.visible = on
+		_coils.scale.x = -lash_dir # coiled back, away from where they will strike
+
+
+func _show_strands(on: bool) -> void:
+	if _strands != null:
+		_strands.visible = on
+		_strands.scale.x = lash_dir
+
+
+# --- Water: the swell, stage by stage -----------------------------------------------------------------
+
+func _start_swell() -> void:
+	if not alive or rdef() == null:
+		return
+	swell_stage += 1
+	if swell_stage >= rdef().swell_stages:
+		swell_changed.emit(swell_stage)
+		hp = 0
+		_die(false, 1.0)
+		return
+	wear_left = rdef().swell_wear_off_s
+	_apply_size()
+	swell_changed.emit(swell_stage)
+
+
+func tick_status(delta: float) -> void:
+	super(delta)
+	if not alive or swell_stage <= 0:
+		return
+	wear_left -= delta
+	if wear_left > 0.0:
+		return
+	swell_stage -= 1
+	wear_left = rdef().swell_wear_off_s if swell_stage > 0 else 0.0
+	_apply_size()
+	swell_changed.emit(swell_stage)
+
+
+# --- Through a door -----------------------------------------------------------------------------------
+
+## It goes out of the world until arrive() or cancel_transit().
+func begin_transit() -> void:
+	in_transit = true
+	_cancel_lash()
+	velocity = Vector3.ZERO
+	visible = false
+	process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func arrive(at: Vector3) -> void:
+	global_position = at
+	_lock_z = position.z
+	reset_physics_interpolation()
+	awake = true
+	cancel_transit()
+
+
+func cancel_transit() -> void:
+	in_transit = false
+	visible = true
+	process_mode = Node.PROCESS_MODE_INHERIT
+
+
+# --- Death: it slumps into a soggy heap ---------------------------------------------------------------
+
+func _play_death(_tip_over: bool, _hit_dir: float) -> bool:
+	_cancel_lash()
+	set_physics_process(false)
+	if _visual == null or _overlay == null:
+		return true
+	_stop_tweens()
+	_overlay.albedo_color = SOGGY_TINT
+	var swollen: float = rdef().scale_at(rdef().swell_stages)
+	_visual.scale = Vector3.ONE * swollen
+	_tween = create_tween()
+	_tween.tween_property(_visual, "scale", Vector3(swollen * 1.25, swollen * 0.25, swollen), rdef().collapse_s) \
+		.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	return true # the heap stays until the section is built again
+
+
+func _stop_tweens() -> void:
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+
+
+# --- The look -----------------------------------------------------------------------------------------
+
+func _rest_tint() -> Color:
+	if swell_stage > 0:
+		return Color(SWELL_TINT, SWELL_TINT.a * (0.6 + 0.4 * float(swell_stage)))
+	return super()
+
+
+func _apply_size() -> void:
+	var size: Vector2 = body_size()
+	body_height = size.y
+	if _shape_node != null:
+		(_shape_node.shape as BoxShape3D).size = Vector3(size.x, size.y, DEPTH_M)
+		_shape_node.position = Vector3(0.0, size.y * 0.5, 0.0)
+	_refresh_visual()
+
+
+func _refresh_visual() -> void:
+	super()
+	if _visual != null and alive and rdef() != null:
+		_visual.scale = Vector3.ONE * rdef().scale_at(swell_stage)
+
+
+## A hit soaked up: the flash, plus a ring bursting out, a wobble and a tag, so it cannot be missed.
+func _play_slurp() -> void:
+	absorb_count += 1
+	absorbed.emit()
+	super()
+	if not is_inside_tree() or _visual == null:
+		return
+	var size: Vector2 = body_size()
+	var burst: Node3D = Node3D.new()
+	burst.name = "AbsorbBurst"
+	add_child(burst)
+	burst.position = Vector3(0.0, size.y * 0.5, DEPTH_M * 0.6)
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = size.x * 0.5
+	torus.outer_radius = size.x * 0.62
+	ring.mesh = torus
+	ring.rotation.x = PI * 0.5
+	ring.material_override = PrologueSetScript.material(ABSORB_COLOR)
+	burst.add_child(ring)
+	var tag: Label3D = Label3D.new()
+	tag.text = "absorbed"
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = true
+	tag.font_size = 72
+	tag.pixel_size = 0.007
+	tag.outline_size = 14
+	tag.modulate = ABSORB_COLOR
+	tag.position = Vector3(0.0, size.y * 0.5 + 0.5, 0.0)
+	burst.add_child(tag)
+	var grow: Tween = burst.create_tween().set_parallel(true)
+	grow.tween_property(ring, "scale", Vector3.ONE * 1.8, ABSORB_S)
+	grow.tween_property(tag, "position:y", tag.position.y + 0.5, ABSORB_S)
+	grow.chain().tween_callback(burst.queue_free)
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	var base: float = rdef().scale_at(swell_stage)
+	_visual.scale = Vector3(1.25, 0.75, 1.0) * base
+	_tween = create_tween()
+	_tween.tween_property(_visual, "scale", Vector3.ONE * base, ABSORB_S) \
+		.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## The collision box, the clump of noodles ("Visual") and the lash's pictures.
+func _build_body() -> void:
+	if _shape_node != null or rdef() == null:
+		return
+	_shape_node = CollisionShape3D.new()
+	_shape_node.name = "CollisionShape3D"
+	_shape_node.shape = BoxShape3D.new()
+	add_child(_shape_node)
+	var size: Vector2 = Vector2(rdef().width_cm, rdef().height_cm) * _scale_m()
+	var visual: Node3D = Node3D.new()
+	visual.name = "Visual"
+	add_child(visual)
+	# Loops of noodle piled on each other: x, y (fractions of the body), z.
+	var loops: Array[Vector3] = [
+		Vector3(-0.22, 0.14, 0.0), Vector3(0.2, 0.15, 0.05), Vector3(0.0, 0.2, -0.05), Vector3(-0.12, 0.38, 0.08),
+		Vector3(0.15, 0.42, -0.02), Vector3(0.0, 0.58, 0.04), Vector3(-0.08, 0.74, 0.0), Vector3(0.1, 0.8, -0.04),
+	]
+	for i: int in loops.size():
+		var torus: TorusMesh = TorusMesh.new()
+		torus.outer_radius = size.x * (0.3 - 0.012 * float(i))
+		torus.inner_radius = torus.outer_radius - size.x * 0.07
+		var loop: MeshInstance3D = PrologueSetScript.add_mesh(visual, "Loop%d" % i, torus,
+			NOODLE_COLOR if i % 2 == 0 else NOODLE_DARK, Vector3(loops[i].x * size.x, loops[i].y * size.y, loops[i].z * size.x))
+		loop.rotation = Vector3(PI * 0.5 - 0.5 + 0.35 * float(i % 3), 0.0, 0.45 * float((i % 5) - 2))
+	_puff = Node3D.new()
+	_puff.name = "Puff"
+	add_child(_puff)
+	for i: int in 3:
+		var ball: SphereMesh = SphereMesh.new()
+		ball.radius = 0.28 - 0.05 * float(i)
+		ball.height = ball.radius * 2.0
+		PrologueSetScript.add_mesh(_puff, "Steam%d" % i, ball, STEAM_COLOR, Vector3(0.35 * float(i - 1), 0.12 * float(i % 2), 0.0))
+	_puff.visible = false
+	# Strands pulled back over the far side (drawn for +x; mirrored for -x).
+	_coils = Node3D.new()
+	_coils.name = "Coils"
+	add_child(_coils)
+	var thick: float = 0.12
+	for i: int in 3:
+		var coil: MeshInstance3D = PrologueSetScript.add_mesh(_coils, "Coil%d" % i,
+			PrologueSetScript.box_mesh(Vector3(size.x * 0.8, thick, thick)), NOODLE_COLOR,
+			Vector3(size.x * 0.65, size.y * (0.45 + 0.28 * float(i)), 0.2))
+		coil.rotation.z = 0.5 + 0.2 * float(i)
+	_coils.visible = false
+	_strands = Node3D.new()
+	_strands.name = "Strands"
+	add_child(_strands)
+	var reach: float = rdef().lash_range_m
+	for i: int in 3:
+		PrologueSetScript.add_mesh(_strands, "Strand%d" % i, PrologueSetScript.box_mesh(Vector3(reach, thick, thick)),
+			NOODLE_COLOR, Vector3(reach * 0.5, rdef().lash_height_m * (0.25 + 0.25 * float(i)), 0.1 * float(i)))
+	_strands.visible = false

@@ -20,6 +20,8 @@ extends Resource
 ## water_dispenser: the underside of the wall unit (where the water comes out) is this high above the floor.
 @export var mount_cm: float = 18.0
 @export var color: Color = Color(0.62, 0.66, 0.7)
-## water_dispenser (read by Task 3c-i-b, nothing uses them yet): "pour_zone_width_m", "sodium_cost".
+## water_dispenser: "pour_zone_width_m", "sodium_cost", "use_range_m", "pour_s" (items/water_dispenser.gd).
 ## Its spout is at the placement's own x (the node carries it as the meta "spout_x").
 @export var params: Dictionary = {}
+## The way on needs it, so it must never be used up (the 정수기 pours for ever).
+@export var required_for_progress: bool = false

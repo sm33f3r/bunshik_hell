@@ -14,6 +14,8 @@ var length: float = 3.0
 ## +1 spills to the right, -1 to the left.
 var direction: float = 1.0
 var lifetime_s: float = 4.0
+## false: only the picture of water (whoever made it does the hitting itself).
+var splashes: bool = true
 ## Ids of enemies already splashed (each is hit once per sheet).
 var hit_ids: Array[int] = []
 var age: float = 0.0
@@ -45,7 +47,7 @@ func _physics_process(delta: float) -> void:
 
 ## One tick: splash what it touches, then age. Public so tests can drive it.
 func step(delta: float) -> void:
-	if is_inside_tree():
+	if is_inside_tree() and splashes:
 		splash()
 	age += delta
 	if age >= lifetime_s and is_inside_tree():

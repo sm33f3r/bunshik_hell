@@ -107,6 +107,15 @@ func _built(state: GameStateScript = null) -> SectionBuilderScript:
 	return builder
 
 
+## The section's spawns without the 라면.
+func _bottles(nodes: Array[Node3D]) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for node: Node3D in nodes:
+		if node.scene_file_path == BOTTLE_SCENE:
+			out.append(node)
+	return out
+
+
 func _state() -> GameStateScript:
 	var gs: GameStateScript = GameStateScript.new()
 	_nodes.append(gs)
@@ -218,7 +227,7 @@ func test_the_dispenser_is_a_gray_box_prop_with_an_id_that_is_not_solid() -> voi
 		if child is MeshInstance3D:
 			meshes += 1
 	check(meshes >= 2, "gray-box meshes (%d)" % meshes)
-	check(node.get_script() == null, "no behaviour yet (the pour comes in 3c-i-b)")
+	check_eq((node.get_script() as Script).resource_path.get_file(), "water_dispenser.gd", "the pour (3c-i-b)")
 
 
 func _collision_objects(node: Node) -> Array[Node]:
@@ -414,15 +423,13 @@ func test_the_spout_door_and_ramen_marker_stand_at_the_data_distances() -> void:
 	check_eq(marker.id, "ramen_start_1", "its id")
 	check_eq(spout.from_id, "chair_kf_t2_9", "the spout is measured from the last stair")
 	check_eq(door.from_id, spout.id, "the door from the spout")
-	check_eq(marker.from_id, spout.id, "the marker from the spout")
+	check_eq(marker.from_id, door.id, "the marker from the door (3c-i-b)")
 	var spout_x: float = LayoutGeometryScript.item_x(placed, spout, layout)
 	var door_x: float = LayoutGeometryScript.item_x(placed, door, layout)
 	var ramen_x: float = LayoutGeometryScript.item_x(placed, marker, layout)
 	check(absf(spout_x - last_step.right - 20.0) < 0.5, "the spout about 20 m past the last stair (%.2f m)" % (spout_x - last_step.right))
 	check(absf(door_x - spout_x - 14.59) < 0.01, "the door's middle 14.59 m past the spout (%.2f m)" % (door_x - spout_x))
-	var zone_from_marker: float = door_x - door.zone_width_m * 0.5 - ramen_x
-	check(absf(zone_from_marker - 9.59) < 0.05, "the door's zone starts 9.59 m past ramen_start_1 (%.2f m)" % zone_from_marker)
-	check(absf(ramen_x - spout_x - 4.0) < 0.5, "ramen_start_1 about 4 m past the spout (%.2f m)" % (ramen_x - spout_x))
+	check(absf(ramen_x - door_x) < 0.01, "ramen_start_1 in the middle of the door (%.2f m off)" % (ramen_x - door_x))
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "kitchen_floor")
 	# Open floor: no platform but the lane itself from the last stair on to the end of the stub.
 	for p: LayoutGeometryScript.Placed in placed:
@@ -574,17 +581,17 @@ func test_the_builder_puts_the_bottle_on_the_picked_spot_each_time() -> void:
 		var gs: GameStateScript = _state()
 		gs.debug_spawn_overrides = {CHOICE: spot}
 		var builder: SectionBuilderScript = await _built(gs)
-		var nodes: Array[Node3D] = builder.spawn_section("kitchen_front")
+		var nodes: Array[Node3D] = _bottles(builder.spawn_section("kitchen_front"))
 		check_eq(nodes.size(), 1, "%s: one bottle" % spot)
 		var c: Resource = entry.candidate(spot)
 		var want: Vector3 = LayoutGeometryScript.item_position(placed, c, null, 0.02)
 		check(nodes[0].global_position.distance_to(want) < 0.01, "%s: at its spot (%s, wanted %s)" % [spot, str(nodes[0].global_position), str(want)])
 		check_eq((nodes[0].get_meta("entry") as SpawnEntryScript).platform_id, c.platform_id, "%s: the entry it carries is the resolved one" % spot)
-		var again: Array[Node3D] = builder.spawn_section("kitchen_front")
+		var again: Array[Node3D] = _bottles(builder.spawn_section("kitchen_front"))
 		check(again[0].global_position.distance_to(want) < 0.01, "%s: built again (a respawn): the same spot" % spot)
 		builder.queue_free()
 	var plain: SectionBuilderScript = await _built(null)
-	check_eq(plain.spawn_section("kitchen_front").size(), 1, "without a GameState the first spot is used")
+	check_eq(_bottles(plain.spawn_section("kitchen_front")).size(), 1, "without a GameState the first spot is used")
 
 
 # --- Saving the new keys ----------------------------------------------------------------------------
@@ -647,7 +654,7 @@ func test_a_save_holding_a_removed_spot_name_gets_a_fresh_pick() -> void:
 		var gs: GameStateScript = _state()
 		check(s.load_game(gs), old_spot + ": loaded")
 		var builder: SectionBuilderScript = await _built(gs)
-		var nodes: Array[Node3D] = builder.spawn_section("kitchen_front")
+		var nodes: Array[Node3D] = _bottles(builder.spawn_section("kitchen_front"))
 		check_eq(nodes.size(), 1, old_spot + ": the bottle is built")
 		var picked: String = gs.spawn_picks.get(CHOICE, "")
 		check(SPOTS.has(picked), "%s: a fresh pick replaces it: '%s'" % [old_spot, picked])

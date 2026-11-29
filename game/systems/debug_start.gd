@@ -80,6 +80,17 @@ static func apply(state: GameStateScript, flow: Node, id: String) -> void:
 		state.tutorial_done = true
 		for skill_id: String in tutorial.skip_grants:
 			state.unlock_skill(skill_id, tutorial.skip_source)
+	# What is beaten only once, in a section before this point, counts as beaten.
+	for i: int in layout.sections.find(section):
+		for entry: Resource in layout.sections[i].spawns:
+			if entry.skip_if_flag == "":
+				continue
+			state.set_flag(entry.skip_if_flag)
+			var node: Node = entry.scene.instantiate()
+			var def: Resource = node.get("def") as Resource
+			node.free()
+			if def != null:
+				state.register_defeat(def.get("id"), String(def.get("unlocks_skill_on_first_defeat")))
 	var checkpoint: Resource = layout.find_checkpoint(id)
 	var point: Resource = checkpoint if checkpoint != null else layout.find_jjigi(id)
 	var host: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, point.platform_id)

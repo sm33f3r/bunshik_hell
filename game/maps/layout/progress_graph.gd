@@ -195,6 +195,7 @@ static func problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript
 			out.append("%s on '%s': required_for_progress needs a respawn_delay_s above 0" % [_name(entry), entry.platform_id])
 	out.append_array(scenery_problems(layout, placed, reach))
 	out.append_array(door_problems(layout, placed, reach))
+	out.append_array(ramen_problems(layout, GameStateScript.FLAGS_SET_BY_GAME))
 	for entry: SpawnEntryScript in wheel_entries(layout):
 		for mode: String in MODES:
 			var wasted: String = state_after(placed, reach, wheel, entry, mode)
@@ -245,7 +246,7 @@ static func reachable_platforms(layout: MapLayoutScript, placed: Array[LayoutGeo
 			var target: Resource = layout.find_fixture(door.target_door_id)
 			if target == null or not out.has(door.platform_id) or out.has(target.platform_id):
 				continue
-			if door.locked_until_flag != "" and flags_off.has(door.locked_until_flag):
+			if layout.door_lock_enforced and door.locked_until_flag != "" and flags_off.has(door.locked_until_flag):
 				continue
 			out.append(target.platform_id)
 			grew = true
@@ -282,6 +283,61 @@ static func door_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryS
 		if not reachable.has(door.platform_id):
 			var why: String = " (shut: %s off)" % ", ".join(flags_off) if not flags_off.is_empty() else ""
 			out.append("%s: '%s' cannot be reached%s" % [label, door.platform_id, why])
+	return out
+
+
+# --- The 라면 that is beaten with water ----------------------------------------------------------------
+
+## The def of what a spawn entry builds (null when it has none).
+static func def_of(entry: SpawnEntryScript) -> Resource:
+	if entry.scene == null:
+		return null
+	var node: Node = entry.scene.instantiate()
+	var def: Resource = node.get("def") as Resource
+	node.free()
+	return def
+
+
+## One readable line per way the first 라면 (any spawn whose def swells in stages) could not be beaten,
+## or a flag-gated checkpoint could never open: it needs a 정수기 on its floor that never runs out, and a
+## 나트륨 source that comes back (required_for_progress) holding enough for every pour; and every flag a
+## death sets or a checkpoint waits for must be one the game's code can set.
+static func ramen_problems(layout: MapLayoutScript, set_by_game: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	for section: MapSectionScript in layout.sections:
+		for checkpoint: Resource in section.checkpoints:
+			var waits: String = checkpoint.get("requires_flag")
+			if waits != "" and not set_by_game.has(waits):
+				out.append("checkpoint '%s': waits for the flag '%s', which no code path sets" % [checkpoint.get("id"), waits])
+	for section: MapSectionScript in layout.sections:
+		for entry: SpawnEntryScript in section.spawns:
+			var def: Resource = def_of(entry)
+			if def == null or not "swell_stages" in def:
+				continue
+			var label: String = "'%s' on '%s'" % [def.get("id"), entry.platform_id]
+			var flag: String = def.get("sets_flag_on_death")
+			if flag != "" and not set_by_game.has(flag):
+				out.append("%s: sets the flag '%s', which is not listed in FLAGS_SET_BY_GAME" % [label, flag])
+			var cost: int = 0
+			for other: MapSectionScript in layout.sections:
+				for fixture: Resource in other.fixtures:
+					if fixture.get("kind") == "water_dispenser" and fixture.get("platform_id") == entry.platform_id \
+							and fixture.get("required_for_progress"):
+						cost = int((fixture.get("params") as Dictionary).get("sodium_cost", 1))
+			if cost <= 0:
+				out.append("%s: no 정수기 marked required_for_progress on its floor" % label)
+				continue
+			var needed: int = int(def.get("swell_stages")) * cost
+			if needed > GameStateScript.MAX_SODIUM:
+				out.append("%s: needs %d 나트륨, more than he can carry (%d)" % [label, needed, GameStateScript.MAX_SODIUM])
+			var supplied: int = 0
+			for other: MapSectionScript in layout.sections:
+				for source: SpawnEntryScript in other.spawns:
+					var source_def: Resource = def_of(source) if source.required_for_progress else null
+					if source_def != null and "squirts_max" in source_def:
+						supplied += int(source_def.get("squirts_max")) * int(source_def.get("sodium_per_squirt"))
+			if supplied < needed:
+				out.append("%s: the 나트륨 sources that come back hold %d, it needs %d" % [label, supplied, needed])
 	return out
 
 

@@ -30,6 +30,8 @@ var game_state: GameStateScript
 ## The player; found in the group "player" when not set.
 var player: Node3D
 var using_pad: bool = false
+## false: the lock is switched off in the map data (MapLayout.door_lock_enforced).
+var lock_enforced: bool = true
 var near: bool = false
 var highlight: Highlight = Highlight.NONE
 ## Times he tried it while it was locked.
@@ -115,7 +117,7 @@ func door_id() -> String:
 
 ## True while its flag is not set.
 func is_locked() -> bool:
-	if def == null or def.locked_until_flag == "":
+	if def == null or def.locked_until_flag == "" or not lock_enforced:
 		return false
 	if game_state != null:
 		return not game_state.has_flag(def.locked_until_flag)

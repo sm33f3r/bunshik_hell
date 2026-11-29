@@ -108,6 +108,7 @@ func test_a_locked_door_gives_feedback_and_does_not_open() -> void:
 	await open_floor()
 	gs.get("debug_flag_overrides")[FLAG] = false
 	var there: WallDoorScript = door()
+	there.lock_enforced = true # the map data switches it off for now; the lock itself is tested here
 	await walk_to(there.global_position.x)
 	check(there.near and there.highlight == WallDoorScript.Highlight.DIM, "dim: " + describe())
 	check(not there.lock_visible(), "no padlock before he tries")
@@ -130,6 +131,7 @@ func test_dying_and_respawning_keeps_the_flag() -> void:
 	await open_floor()
 	gs.call("set_flag", FLAG, false)
 	var there: WallDoorScript = door()
+	there.lock_enforced = true # switched off in the map data for now
 	await put_on("kf_t1", 2.0)
 	check(await until(func() -> bool: return gs.checkpoint_id == "kitchen_front_start", 60), "checkpoint")
 	gs.call("take_damage", 14)
