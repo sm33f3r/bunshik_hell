@@ -179,14 +179,15 @@ func test_a_drop_with_nothing_under_it_lands_and_pins_nothing_but_costs() -> voi
 	check(absf(pot.global_position.y - floor_y()) < 0.05 and absf(pot.global_position.z) < 0.01, "on the floor in the lane")
 	check_eq(r.current_points, 10, "untouched")
 	check(absf(r.global_position.x - home) < 0.1, "it never moved")
-	# A harmless prop: he walks through it, and it is used up.
+	# A harmless solid prop (more in test_heavy_props_run.gd), and it is used up.
+	check(pot.is_solid(), "solid")
 	await recover()
 	var hearts: int = gs.hearts
 	await place(pot.global_position.x - 2.0)
 	Input.action_press("move_right")
 	await frames(60)
 	Input.action_release("move_right")
-	check(player.global_position.x > pot.global_position.x + 1.0, "walked through: " + describe())
+	check(player.global_position.x < pot.global_position.x, "stopped by it: " + describe())
 	check_eq(gs.hearts, hearts, "unhurt")
 	await place(pot.global_position.x)
 	await tap("special")

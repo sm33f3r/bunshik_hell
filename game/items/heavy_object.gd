@@ -2,13 +2,16 @@ extends "res://items/usable_object.gd"
 ## A heavy object of the kitchen (뚝배기, pot, steel bowl, ladle, spoon, chopsticks). It is a usable object like
 ## the pots and the 정수기: the highlight (dim without the 나트륨), `special` near it, the cost, single use. What
 ## is its own: it drops STRAIGHT DOWN to the floor lane under it and only hits at impact, through the reaction
-## table ("heavy_object"). Something it pins carries it until the pin ends; then it lies on the floor, a
-## harmless prop with no collider, until the life starts over. Origin: the middle of its base. Numbers: its def.
+## table ("heavy_object"). Something it pins carries it until the pin ends. Once it lies on the floor (after a
+## drop that pinned nothing, or after the pin) it is a SOLID prop he can stand on, until the life starts over.
+## A body it overlaps at that moment passes through it until the two are apart, so nobody is stuck in it or
+## thrown out of it. Origin: the middle of its base. Numbers: its def.
 
 ## It reached the floor. `pinned` = what it holds now, or null.
 signal landed(pinned: Node3D)
 
 const EnemyBaseScript := preload("res://enemies/enemy_base.gd")
+const Layers := preload("res://systems/layers.gd")
 
 ## He can use it from this far below to this far above where he would stand for it.
 const REACH_BELOW_M: float = 1.0
@@ -17,6 +20,8 @@ const REACH_ABOVE_M: float = 3.0
 const FORWARD_S: float = 0.25
 ## How fast it settles over the middle of what it pins (it may only have caught an end of it).
 const SETTLE_MPS: float = 12.0
+## A body this close to the solid prop still counts as overlapping it.
+const CLEAR_MARGIN_M: float = 0.02
 
 ## Its size in game metres (width, height, depth).
 var size_m: Vector3 = Vector3.ONE
@@ -26,6 +31,9 @@ var floor_y: float = 0.0
 ## What it is pinning (null = nothing).
 var holding: EnemyBaseScript = null
 
+var _solid_shape: CollisionShape3D
+## Bodies that pass through the solid prop because they were inside it when it became solid.
+var _passing: Array[PhysicsBody3D] = []
 var _shelf_depth: float = 0.0
 var _fall_time: float = 0.0
 var _fall_speed: float = 0.0
@@ -41,6 +49,7 @@ func setup_drop(p_def: EnvSpecialDefScript, m_per_cm: float, p_stand_y: float, p
 	size_m = Vector3(def.width_cm, def.height_cm, def.width_cm * (1.0 if round_shape else 0.25)) * m_per_cm
 	_home = transform
 	_build_visual()
+	_build_solid()
 	_rest_look()
 	set_highlight(Highlight.NONE)
 
@@ -60,7 +69,18 @@ func in_range_of(point: Vector3) -> bool:
 		and point.y >= stand_y - REACH_BELOW_M and point.y <= stand_y + REACH_ABOVE_M
 
 
+## It is a prop in the world now (bodies still inside it excepted, see is_passing).
+func is_solid() -> bool:
+	return _solid_shape != null and not _solid_shape.disabled
+
+
+## `body` was inside it when it became solid and has not left it yet.
+func is_passing(body: PhysicsBody3D) -> bool:
+	return _passing.has(body)
+
+
 func reset() -> void:
+	_clear_solid()
 	holding = null
 	_fall_time = 0.0
 	_fall_speed = 0.0
@@ -104,11 +124,14 @@ func _impact() -> void:
 		if holding == null and not was and enemy.is_pinned():
 			holding = enemy
 	_carry(0.0)
+	if holding == null:
+		_make_solid()
 	landed.emit(holding)
 
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	_release_passing()
 	_carry(delta)
 
 
@@ -122,6 +145,89 @@ func _carry(delta: float) -> void:
 		return
 	holding = null
 	global_position.y = floor_y
+	_make_solid()
+
+
+# --- Spent: a solid prop ------------------------------------------------------------------------------
+
+## A box as wide and high as the object, off until it lies on the floor.
+func _build_solid() -> void:
+	if _solid_shape != null:
+		return
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	_solid_shape = CollisionShape3D.new()
+	_solid_shape.name = "CollisionShape3D"
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = size_m
+	_solid_shape.shape = box
+	_solid_shape.position = Vector3(0.0, size_m.y * 0.5, 0.0)
+	_solid_shape.disabled = true
+	body.add_child(_solid_shape)
+	add_child(body)
+
+
+func _make_solid() -> void:
+	if _solid_shape == null or is_solid() or not is_inside_tree():
+		return
+	var solid: StaticBody3D = _solid_shape.get_parent() as StaticBody3D
+	solid.force_update_transform()
+	for body: PhysicsBody3D in _bodies_inside():
+		body.add_collision_exception_with(solid)
+		_passing.append(body)
+	_solid_shape.disabled = false
+	_lift_loot()
+
+
+## The 떡 and the enemies that are in the prop's box now.
+func _bodies_inside() -> Array[PhysicsBody3D]:
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = size_m + Vector3.ONE * CLEAR_MARGIN_M * 2.0
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = box
+	query.transform = Transform3D(Basis.IDENTITY, use_center())
+	query.collision_mask = Layers.PLAYER | Layers.ENEMY
+	var out: Array[PhysicsBody3D] = []
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(query, 32):
+		var body: PhysicsBody3D = hit["collider"] as PhysicsBody3D
+		if body != null and not out.has(body):
+			out.append(body)
+	return out
+
+
+## Whoever has left the prop collides with it again.
+func _release_passing() -> void:
+	if _passing.is_empty():
+		return
+	var inside: Array[PhysicsBody3D] = _bodies_inside()
+	for i: int in range(_passing.size() - 1, -1, -1):
+		if not is_instance_valid(_passing[i]):
+			_passing.remove_at(i)
+		elif not inside.has(_passing[i]):
+			_passing[i].remove_collision_exception_with(_solid_shape.get_parent())
+			_passing.remove_at(i)
+
+
+## A drop lying where the prop is now (the 라면's, when the tear kills it) goes on top of it: inside, he
+## could never touch it.
+func _lift_loot() -> void:
+	var top: float = global_position.y + size_m.y
+	for node: Node in get_tree().get_nodes_in_group("dropped_loot"):
+		var loot: Node3D = node as Node3D
+		if loot != null and absf(loot.global_position.x - global_position.x) < size_m.x * 0.5 \
+				and loot.global_position.y > floor_y - CLEAR_MARGIN_M and loot.global_position.y < top + EnemyBaseScript.DROP_HEIGHT:
+			loot.global_position.y = top + EnemyBaseScript.DROP_HEIGHT
+
+
+func _clear_solid() -> void:
+	for body: PhysicsBody3D in _passing:
+		if is_instance_valid(body):
+			body.remove_collision_exception_with(_solid_shape.get_parent())
+	_passing.clear()
+	if _solid_shape != null:
+		_solid_shape.disabled = true
 
 
 ## On a shelf it is drawn as shallow as the shelf (it never reaches into the lane).

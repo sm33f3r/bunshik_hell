@@ -37,7 +37,6 @@ var _pick: Node3D
 var _hand: HandScript
 var _mouth: MouthScript
 var _shadow: MeshInstance3D
-var _column: MeshInstance3D
 var _mandu: MeshInstance3D
 var _rest_x: float = 0.0
 var _built: bool = false
@@ -106,19 +105,6 @@ func build(prologue_data: PrologueDataScript) -> void:
 	_shadow.visible = false
 	_shadow.top_level = true
 	add_child(_shadow)
-	# A faint vertical column so the telegraph also reads from the side camera's shallow angle.
-	_column = MeshInstance3D.new()
-	_column.name = "Column"
-	var column_mesh: BoxMesh = BoxMesh.new()
-	column_mesh.size = Vector3(1.0, 8.0, 0.02)
-	_column.mesh = column_mesh
-	var column_material: StandardMaterial3D = PrologueSetScript.material(Color(0.9, 0.15, 0.1, 0.16))
-	column_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	column_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_column.material_override = column_material
-	_column.visible = false
-	_column.top_level = true
-	add_child(_column)
 
 
 # --- Measuring (tests) ---------------------------------------------------------------------------------
@@ -250,14 +236,10 @@ func apply(d: DirectorScript) -> void:
 		_mouth.position = mouth_pos
 		_mouth.set_open(mouth_open)
 	_shadow.visible = show_shadow
-	_column.visible = show_shadow and d.state == DirectorScript.State.STAB \
-		and d.stab != null and d.stab.phase == DirectorScript.Phase.TELEGRAPH
 	if show_shadow and d.stab != null:
 		shadow_x = d.stab.target_x
 		_shadow.global_position = Vector3(shadow_x, counter_y + 0.025, 0.0)
 		_shadow.scale = Vector3(maxf(half * 1.7 * shadow_scale, 0.05), 1.0, 0.75 * shadow_scale)
-		_column.global_position = Vector3(shadow_x, counter_y + 4.0, 0.0)
-		_column.scale = Vector3(maxf(half * 2.0, 0.05), 1.0, 1.0)
 
 
 ## Where the middle of her mouth is while the pick is p (0..1) of the way up: it slides down from

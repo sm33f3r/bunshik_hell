@@ -9,6 +9,7 @@ extends Node3D
 ##   FloorWall_<id>   StaticBody3D, a low wall at the left end of a floor lane (it keeps him on it)
 ##   EndWall_<section>   StaticBody3D, a tall wall at the end of a section (with a sign when it has a text)
 ##   Fixture_<id>   Node3D in the group "fixtures": a prop he may use (the 정수기, a wall door, a heavy object), NOT solid
+##     (a heavy object turns solid once it has been dropped: see items/heavy_object.gd)
 ##   Shelf_<platform>   Node3D: the shelf on the back wall under the heavy objects of that floor (decor)
 ##   BackWall_<section>_<n>   Node3D: a room's back wall behind the lane (decor), open where its doors are
 
@@ -126,8 +127,8 @@ func _build_jjigi(placement: Resource) -> Node3D:
 	return node
 
 
-## A prop he may use, standing on its platform: gray box, no collider (like the 찜기 it stands in the
-## lane, so it is a "fixtures" node the lane rules know). `kind` picks the picture.
+## A prop he may use, standing on its platform: gray box, no collider while it can be used (like the 찜기 it
+## stands in the lane, so it is a "fixtures" node the lane rules know). `kind` picks the picture.
 func _build_fixture(fixture: FixturePlacementScript) -> Node3D:
 	if LayoutGeometryScript.find(placed, fixture.platform_id) == null:
 		return null

@@ -5,6 +5,7 @@ extends "res://tests/base_test.gd"
 const GameStateScript := preload("res://systems/game_state.gd")
 const DirectorScript := preload("res://prologue/prologue_director.gd")
 const DataScript := preload("res://prologue/prologue_data.gd")
+const ActorScript := preload("res://prologue/prologue_actor.gd")
 
 const DT: float = 1.0 / 60.0
 const MIN_TELEGRAPH: float = 0.4
@@ -706,3 +707,49 @@ func test_a_finished_prologue_does_not_start_again() -> void:
 	check_eq(d.state, DirectorScript.State.COMPLETE, "begin on a finished game: nothing to do")
 	check(d.exit_open, "the way on is open")
 	gs.free()
+
+
+# --- The telegraph is the ground shadow alone (Task 3c-i-d) ---------------------------------------
+
+## Every pattern, drawn tick by tick: nothing but her hand and pick, her mouth and the shadow on the
+## counter; and the shadow grows over the telegraph as it always did.
+func test_every_pattern_is_telegraphed_by_the_ground_shadow_only() -> void:
+	var data: DataScript = _data()
+	var ids: Array[String] = []
+	for pattern: Resource in data.patterns:
+		ids.append(pattern.get("id"))
+	ids.append("final")
+	await tree.process_frame
+	for id: String in ids:
+		var d: DirectorScript = _in_stab_phase(7)
+		var actor: Node3D = ActorScript.new() as Node3D
+		tree.root.add_child(actor)
+		actor.call("build", data)
+		if id == "final":
+			d.debug_set_count(data.stab_target - 1)
+		else:
+			d.force_next_pattern(d.find_pattern(id))
+		var shadows: int = 0
+		var wrong: Array[String] = []
+		for i: int in 900:
+			d.step(DT)
+			actor.call("apply", d)
+			for child: Node in actor.get_children():
+				if not String(child.name) in ["PickRig", "Mouth", "Shadow"] and not wrong.has(String(child.name)):
+					wrong.append(String(child.name))
+			var s: DirectorScript.Stab = d.stab
+			if d.state == DirectorScript.State.STAB and s != null and s.phase == DirectorScript.Phase.TELEGRAPH \
+					and (s.hazard or s.kind in [DirectorScript.KIND_FAKE, DirectorScript.KIND_MANDU]):
+				shadows += 1
+				var shadow: Node3D = actor.get_node("Shadow") as Node3D
+				var u: float = clampf(s.phase_t / maxf(s.phase_len, 0.001), 0.0, 1.0)
+				check(actor.call("shadow_visible"), id + ": the shadow shows")
+				check(absf(shadow.scale.z - 0.75 * lerpf(0.35, 1.0, u)) < 0.001, id + ": growing with the telegraph")
+				check(absf(shadow.global_position.y - data.counter_top_y - 0.025) < 0.001, id + ": on the counter")
+			if (shadows > 0 and not d.pattern_running()) or d.exit_open:
+				break
+		# The furious last stab is a miss on purpose: it never had a shadow.
+		check_eq(shadows > 0, id != "final", id + ": telegraphed by the shadow")
+		check(wrong.is_empty(), "%s: drawn besides the pick, mouth and shadow: %s" % [id, str(wrong)])
+		actor.free()
+		_done(d)
