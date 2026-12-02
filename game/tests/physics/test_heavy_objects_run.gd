@@ -71,6 +71,7 @@ func place_on_table(x: float) -> void:
 ## Sets the 라면 down at x, already after him, not lashing yet.
 func put_ramen(x: float) -> void:
 	var r: RamenScript = ramen()
+	r.cancel_hop()
 	r.global_position = Vector3(x, floor_y() + 0.02, 0.0)
 	r.velocity = Vector3.ZERO
 	r.awake = true
@@ -146,6 +147,7 @@ func test_a_spoon_from_the_table_kills_one_at_two_of_ten_with_the_drop_flag_and_
 	var x: float = spoon.global_position.x
 	await place_on_table(x + 0.8)
 	put_ramen(x)
+	r.set_physics_process(false) # with him up on the table it would head for the stairs: it holds still while the spoon falls
 	await frames(1)
 	check_eq(player.get("special_target"), spoon, "the spoon is the nearest: " + describe())
 	var drops: Array = []
@@ -155,6 +157,7 @@ func test_a_spoon_from_the_table_kills_one_at_two_of_ten_with_the_drop_flag_and_
 	await frames(30)
 	check(spoon.phase == UsableScript.Phase.MOVING and absf(spoon.global_position.x - x) < 0.01, "straight down")
 	check(await until(func() -> bool: return spoon.phase == UsableScript.Phase.SPENT, 180), "it reaches the floor")
+	r.set_physics_process(true)
 	check(r.is_pinned(), "pinned")
 	check(await until(func() -> bool: return not r.alive, 400), "dead when the pin ends")
 	check_eq(drops.size(), 1, "one drop")

@@ -28,6 +28,7 @@ const HeavyObjectScript := preload("res://items/heavy_object.gd")
 const HeavyObjectPlacementScript := preload("res://maps/layout/heavy_object_placement.gd")
 const BackWallDefScript := preload("res://maps/layout/back_wall_def.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
+const HopRouteScript := preload("res://enemies/hop_route.gd")
 ## An enemy or other spawned thing was just built.
 signal spawned(node: Node3D)
 
@@ -475,6 +476,8 @@ func _make(entry: SpawnEntryScript, section_id: String, index: int) -> Node3D:
 		node.call("set_cover", cover_ranges())
 	if "lanes" in node:
 		node.set("lanes", floor_lanes())
+	if "surfaces" in node:
+		node.set("surfaces", HopRouteScript.surfaces_from(placed))
 	add_child(node)
 	node.global_position = LayoutGeometryScript.spawn_position(placed, entry, layout)
 	node.set_meta("section_id", section_id)

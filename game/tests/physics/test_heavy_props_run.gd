@@ -1,7 +1,7 @@
 extends "res://tests/map1_base.gd"
 ## Task 3c-i-d, real Map 1 scene, REAL input for what he does: a used heavy object is a solid prop he can
-## stand on; nothing is stuck in it or thrown when it turns solid; the 라면 is blocked by it; a new life puts
-## all six back. (Teleports, putting the 라면 somewhere, taking things away and refilling 나트륨 only set a
+## stand on; nothing is stuck in it or thrown when it turns solid; the 라면 hops over it (Task 3c-i-e); a new
+## life puts all six back. (Teleports, putting the 라면 somewhere, taking things away and refilling 나트륨 only set a
 ## scene up.)
 
 const RamenScript := preload("res://enemies/ramen.gd")
@@ -60,12 +60,15 @@ func ignore_the_rest(r: RamenScript) -> void:
 ## The 라면 out of the way and not moving.
 func shelve_ramen() -> void:
 	var r: RamenScript = ramen()
+	r.cancel_hop()
 	r.process_mode = Node.PROCESS_MODE_DISABLED
 	r.global_position = Vector3(plat("kitchen_floor").right - 3.0, floor_y() + 0.02, 0.0)
 
 
 func put_ramen(x: float) -> void:
 	var r: RamenScript = ramen()
+	r.cancel_hop()
+	r.hop_cooldown = 0.0
 	r.process_mode = Node.PROCESS_MODE_INHERIT
 	r.global_position = Vector3(x, floor_y() + 0.02, 0.0)
 	r.velocity = Vector3.ZERO
@@ -333,7 +336,7 @@ func test_when_the_tear_kills_it_the_object_turns_solid_and_the_drop_can_be_take
 
 # --- The 라면 and a prop ----------------------------------------------------------------------------
 
-func test_the_ramen_is_blocked_by_each_used_prop() -> void:
+func test_the_ramen_hops_over_each_used_prop() -> void:
 	await setup_kitchen()
 	for id: String in IDS:
 		var object: HeavyObjectScript = heavy(id)
@@ -345,12 +348,16 @@ func test_the_ramen_is_blocked_by_each_used_prop() -> void:
 		var r: RamenScript = ramen()
 		var half: float = r.body_size().x * 0.5
 		put_ramen(right + half + 1.0)
-		for i: int in 150: # it creeps 2.2 m/s: far past the prop if nothing stopped it
+		var left: float = left_of(object)
+		var highest: float = 0.0
+		for i: int in 300:
 			ignore_the_rest(r) # a bottle spot lies right beside the spoon
 			await tree.physics_frame
-		var gap: float = r.global_position.x - half - right
-		check(gap > -0.1 and gap < 0.2, "%s: it walked up to it and stopped (%.2f m)" % [id, gap])
-		check(r.global_position.y - floor_y() < 0.1, id + ": not over it")
+			highest = maxf(highest, r.global_position.y - floor_y())
+			if r.global_position.x < left - half:
+				break
+		check(r.global_position.x < left - half, "%s: it got past it (%.2f m)" % [id, r.global_position.x - left])
+		check(highest > object.size_m.y - 0.05, "%s: over the top (%.2f of %.2f m)" % [id, highest, object.size_m.y])
 		shelve_ramen()
 		object.reset()
 

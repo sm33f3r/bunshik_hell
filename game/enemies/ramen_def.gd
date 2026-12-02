@@ -27,6 +27,18 @@ const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
 ## The strands reach from the floor up to here: a jump over them is a dodge.
 @export var lash_height_m: float = 1.1
 
+@export_group("Hop")
+## The most it can hop up (feet to the top it lands on); anything taller stops it. It also hops down this far.
+@export var chase_hop_height_m: float = 1.6
+## The widest gap between two platforms it hops across.
+@export var chase_hop_gap_m: float = 2.5
+## The warning before each hop (it crouches).
+@export var chase_hop_crouch_s: float = 0.25
+## How fast it travels through a hop.
+@export var chase_hop_speed_mps: float = 6.0
+## From a landing to the next crouch.
+@export var chase_hop_cooldown_s: float = 0.6
+
 @export_group("Swell")
 ## Pours that make it collapse.
 @export var swell_stages: int = 3

@@ -7,6 +7,9 @@ extends "res://enemies/noodle_dummy.gd"
 ## into a soggy heap, dead. A heavy object dropped on it pins it (it stays put and only reaches him close by);
 ## when the pin ends the pinned part tears off and it gets away with fewer body points, smaller, or dies if
 ## none are left. It only counts down when its def says so. Numbers: RamenDef.
+## Chasing, it HOPS (never climbs): onto whatever is in its way when the top is low enough, and along the route
+## up or across the platforms (HopRoute) when he is higher or on another one; a short crouch comes first. When
+## he is lower it walks off the edge. A pinned one does not hop.
 
 signal lash_warned
 signal lash_struck
@@ -16,12 +19,18 @@ signal absorbed
 signal swell_changed(swell_stage: int)
 ## The pin ended and it got away with this many body points.
 signal torn(points_left: int)
+## It crouches to hop; it leaves the ground; it comes down.
+signal hop_crouched
+signal hopped(from: Vector3, to: Vector3)
+signal hop_landed
 
 const RamenDefScript := preload("res://enemies/ramen_def.gd")
 const PrologueSetScript := preload("res://prologue/prologue_set.gd")
 const WorldScaleScript := preload("res://systems/world_scale.gd")
+const HopRouteScript := preload("res://enemies/hop_route.gd")
 
 enum Lash { READY, TELEGRAPH, STRIKE }
+enum Hop { NONE, CROUCH, AIR }
 
 const NOODLE_COLOR: Color = Color(0.95, 0.78, 0.3)
 const NOODLE_DARK: Color = Color(0.85, 0.62, 0.2)
@@ -33,6 +42,15 @@ const ABSORB_S: float = 0.5
 const DEPTH_M: float = 0.8
 ## He may be this far past the lane's ends and still count as being on it.
 const LANE_SLACK_M: float = 1.0
+## How far ahead it feels for something in its way.
+const PROBE_M: float = 0.12
+## It starts a route's hop this close to the takeoff spot.
+const TAKEOFF_SLACK_M: float = 0.15
+## How far a hop arcs over the straight line between its ends, at least.
+const HOP_ARC_M: float = 0.5
+const HOP_MIN_S: float = 0.2
+## The crouch: how it is drawn (wider, lower).
+const CROUCH_SHAPE: Vector3 = Vector3(1.2, 0.6, 1.0)
 
 ## Game metres per real centimetre; -1 = read the world scale data.
 @export var m_per_cm: float = -1.0
@@ -40,6 +58,14 @@ const LANE_SLACK_M: float = 1.0
 
 ## The floor lanes of the map as x ranges (set by the section builder). Empty = no limit.
 var lanes: Array[Vector2] = []
+## The platforms it can route over (set by the section builder). Empty = it only hops what is in its way.
+var surfaces: Array[HopRouteScript.Surface] = []
+var hop: Hop = Hop.NONE
+## Time left of the crouch, or time gone of the hop.
+var hop_timer: float = 0.0
+var hop_cooldown: float = 0.0
+var hop_from: Vector3 = Vector3.ZERO
+var hop_to: Vector3 = Vector3.ZERO
 ## It has been seen: from now on it comes after him.
 var awake: bool = false
 ## Carried through a door: not there until it arrives.
@@ -63,6 +89,12 @@ var _pin_width_m: float = 0.0
 ## Seconds it has left to live; -1 = not counting.
 var countdown_left: float = -1.0
 
+var _hop_time: float = 0.0
+## `surfaces` with the floors cut for a body this high.
+var _cut: Array[HopRouteScript.Surface] = []
+var _cut_height: float = -1.0
+## The surface he was last standing on (kept while he is in the air).
+var _target_surface: int = -1
 var _writhe: Node3D
 var _writhe_t: float = 0.0
 var _shape_node: CollisionShape3D
@@ -88,6 +120,9 @@ func setup() -> void:
 	absorb_count = 0
 	lash_cooldown = 0.0
 	_cancel_lash()
+	cancel_hop()
+	hop_cooldown = 0.0
+	_target_surface = -1
 	current_points = rdef().body_points if rdef() != null else 0
 	pin_points_held = 0
 	countdown_left = rdef().countdown_s(current_points) if rdef() != null else -1.0
@@ -164,6 +199,7 @@ func speed_factor() -> float:
 
 
 func _ai(delta: float) -> void:
+	var drift: float = velocity.x
 	velocity.x = 0.0
 	if not awake:
 		awake = on_screen()
@@ -173,6 +209,10 @@ func _ai(delta: float) -> void:
 	if target == null:
 		return
 	lash_cooldown = maxf(lash_cooldown - delta, 0.0)
+	hop_cooldown = maxf(hop_cooldown - delta, 0.0)
+	if hop == Hop.CROUCH:
+		_step_crouch(delta)
+		return
 	if lash != Lash.READY:
 		_step_lash(delta, target)
 		return
@@ -181,7 +221,10 @@ func _ai(delta: float) -> void:
 	if lash_cooldown <= 0.0 and in_lash_reach(target):
 		_start_lash(target)
 		return
-	velocity.x = creep_velocity_x(target.global_position)
+	if is_inside_tree() and not is_on_floor():
+		velocity.x = drift # falling off an edge: it carries on the way it was going
+		return
+	_chase(target)
 
 
 ## Pinned, it does not move; it still lashes at him when he comes close.
@@ -283,6 +326,168 @@ func _show_strands(on: bool) -> void:
 		_strands.scale.x = lash_dir * lash_range() / maxf(rdef().lash_range_m, 0.01)
 
 
+# --- The chase and the hop ----------------------------------------------------------------------------
+
+## Toward him: straight when he is on the same platform, else by the route to his.
+func _chase(target: Node3D) -> void:
+	var step: HopRouteScript.Step = _route_step(target)
+	if step == null:
+		velocity.x = creep_velocity_x(target.global_position)
+	else:
+		var away: float = step.takeoff_x - global_position.x
+		if step.hop and absf(away) <= TAKEOFF_SLACK_M:
+			if hop_cooldown <= 0.0:
+				_try_hop(Vector3(step.land_x, step.land_y, _lock_z))
+			return
+		velocity.x = signf(away) * def.creep_speed_mps * speed_factor()
+	if velocity.x != 0.0:
+		_hop_what_blocks(signf(velocity.x), target)
+
+
+func _route_step(target: Node3D) -> HopRouteScript.Step:
+	if surfaces.is_empty() or rdef() == null or not is_inside_tree():
+		return null
+	var size: Vector2 = body_size()
+	if not is_equal_approx(size.y, _cut_height):
+		_cut_height = size.y
+		_cut = HopRouteScript.cut_floors(surfaces, size.y)
+		_target_surface = -1
+	var grounded: Variant = target.get("grounded")
+	if _target_surface < 0 or grounded == null or bool(grounded):
+		_target_surface = HopRouteScript.index_under(_cut, target.global_position.x,
+			target.global_position.y - _half_height(target), _half_height(target))
+	var mine: int = HopRouteScript.index_under(_cut, global_position.x, global_position.y, size.x * 0.5)
+	return HopRouteScript.next_step(_cut, mine, global_position.x, _target_surface, size,
+		rdef().chase_hop_height_m, rdef().chase_hop_gap_m)
+
+
+## Something solid right ahead whose top it can reach: hop up onto it. Not when he is under it (the bottom
+## chair step): from on top it could not reach him, so it stays beside it, where its strands do.
+func _hop_what_blocks(dir: float, target: Node3D) -> void:
+	if not is_inside_tree() or rdef() == null:
+		return
+	var size: Vector2 = body_size()
+	var feet: float = global_position.y
+	var blockers: Array[AABB] = _solids_in(Vector3(global_position.x + dir * PROBE_M, feet, _lock_z), size)
+	if blockers.is_empty():
+		return
+	var box: AABB = blockers[0]
+	for other: AABB in blockers:
+		if other.end.y > box.end.y:
+			box = other
+	if box.end.y - feet > rdef().chase_hop_height_m:
+		return # too tall: it stays stopped by it
+	velocity.x = 0.0
+	var he: Vector3 = target.global_position
+	if hop_cooldown > 0.0 or (he.y + _half_height(target) <= box.position.y + HopRouteScript.EPS 			and he.x >= box.position.x and he.x <= box.end.x):
+		return
+	var into: float = minf(size.x, box.size.x) * 0.5
+	var land_x: float = box.position.x + into if dir > 0.0 else box.end.x - into
+	_try_hop(Vector3(land_x, box.end.y, _lock_z))
+
+
+## The solid boxes a body of this size standing at `at` would be in (a prop it passes through not counted).
+func _solids_in(at: Vector3, size: Vector2) -> Array[AABB]:
+	var out: Array[AABB] = []
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(size.x - 0.04, size.y - 0.08, DEPTH_M)
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY, at + Vector3(0.0, size.y * 0.5 + 0.02, 0.0))
+	query.collision_mask = Layers.WORLD
+	query.exclude = [get_rid()]
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(query, 16):
+		var body: Node3D = hit["collider"] as Node3D
+		if body == null:
+			continue
+		var prop: Node = body.get_parent() # a used heavy object it was inside when it turned solid: not in its way yet
+		if prop != null and prop.has_method("is_passing") and bool(prop.call("is_passing", self)):
+			continue
+		for child: Node in body.get_children():
+			var part: CollisionShape3D = child as CollisionShape3D
+			if part != null and not part.disabled and part.shape is BoxShape3D:
+				var extent: Vector3 = (part.shape as BoxShape3D).size
+				out.append(AABB(part.global_position - extent * 0.5, extent))
+	return out
+
+
+## Crouches for a hop to `to` (its feet there), if that is no higher than it can go and there is room.
+func _try_hop(to: Vector3) -> void:
+	if rdef() == null or to.y - global_position.y > rdef().chase_hop_height_m + HopRouteScript.EPS:
+		return
+	if not _solids_in(to, body_size()).is_empty():
+		return
+	hop = Hop.CROUCH
+	hop_timer = rdef().chase_hop_crouch_s
+	hop_to = to
+	velocity.x = 0.0
+	_show_crouch(true)
+	hop_crouched.emit()
+
+
+func _step_crouch(delta: float) -> void:
+	hop_timer -= delta
+	if hop_timer > 0.0:
+		_show_crouch(true)
+		return
+	_show_crouch(false)
+	hop = Hop.AIR
+	hop_timer = 0.0
+	hop_from = global_position
+	_hop_time = maxf(hop_from.distance_to(hop_to) / maxf(rdef().chase_hop_speed_mps, 0.1), HOP_MIN_S)
+	velocity = Vector3.ZERO
+	hopped.emit(hop_from, hop_to)
+
+
+## Along the arc. It is placed, not pushed: the room for the landing was checked before the crouch.
+func _step_air(delta: float) -> void:
+	hop_timer += delta
+	var t: float = clampf(hop_timer / _hop_time, 0.0, 1.0)
+	var at: Vector3 = hop_from.lerp(hop_to, t)
+	at.y += (HOP_ARC_M + absf(hop_to.y - hop_from.y) * 0.5) * 4.0 * t * (1.0 - t)
+	global_position = at
+	velocity = Vector3.ZERO
+	if t >= 1.0:
+		hop = Hop.NONE
+		hop_cooldown = rdef().chase_hop_cooldown_s
+		hop_landed.emit()
+
+
+func cancel_hop() -> void:
+	if hop == Hop.CROUCH:
+		_show_crouch(false)
+	hop = Hop.NONE
+	hop_timer = 0.0
+
+
+func _show_crouch(on: bool) -> void:
+	if _visual != null and alive and rdef() != null:
+		_visual.scale = _rest_scale() * (CROUCH_SHAPE if on else Vector3.ONE)
+
+
+func _physics_process(delta: float) -> void:
+	if not alive or hop != Hop.AIR:
+		super(delta)
+		return
+	tick_status(delta)
+	lash_cooldown = maxf(lash_cooldown - delta, 0.0)
+	if alive and hop == Hop.AIR:
+		_step_air(delta)
+
+
+## Dying in the air, it comes down first: the heap and its drop lie on something.
+func _die(tip_over: bool, hit_dir: float) -> void:
+	var in_air: bool = hop == Hop.AIR
+	cancel_hop()
+	if in_air and is_inside_tree():
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			global_position + Vector3(0.0, 0.1, 0.0), global_position + Vector3(0.0, -60.0, 0.0), Layers.WORLD, [get_rid()])
+		var under: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
+		if not under.is_empty():
+			global_position.y = (under["position"] as Vector3).y
+	super(tip_over, hit_dir)
+
+
 # --- Water: the swell, stage by stage -----------------------------------------------------------------
 
 func _start_swell() -> void:
@@ -342,6 +547,7 @@ func _apply_reaction(reaction: String, damage: int, hit_dir: float, params: Dict
 	_pin_width_m = float(params.get("pin_width_m", 0.0))
 	awake = true
 	_cancel_lash()
+	cancel_hop() # held where it is: it only falls
 	super(reaction, damage, hit_dir, params)
 	_show_writhe(true)
 
@@ -420,6 +626,7 @@ func _step_writhe(delta: float) -> void:
 func begin_transit() -> void:
 	in_transit = true
 	_cancel_lash()
+	cancel_hop()
 	velocity = Vector3.ZERO
 	visible = false
 	process_mode = Node.PROCESS_MODE_DISABLED
@@ -430,6 +637,7 @@ func arrive(at: Vector3) -> void:
 	_lock_z = position.z
 	reset_physics_interpolation()
 	awake = true
+	_target_surface = -1
 	cancel_transit()
 
 
