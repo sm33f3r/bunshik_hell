@@ -20,6 +20,8 @@ const PrologueSetScript := preload("res://prologue/prologue_set.gd")
 const WorldScaleScript := preload("res://systems/world_scale.gd")
 const ReactionTableScript := preload("res://systems/reaction_table.gd")
 const Layers := preload("res://systems/layers.gd")
+const GrayShapesScript := preload("res://hazards/gray_shapes.gd")
+const HandScript := preload("res://prologue/prologue_hand.gd")
 
 ## How deep (z) a foot is.
 const FOOT_DEPTH_M: float = 2.4
@@ -46,6 +48,8 @@ class Foot extends RefCounted:
 	## Bodies that pass through it because they were under it as it came down.
 	var passing: Array[PhysicsBody3D] = []
 	var crushed: int = 0
+	## The picture (a slipper) that tilts as the foot lifts; the collision box is the body's own.
+	var look: Node3D
 
 
 @export var def: WorkerFootDefScript
@@ -59,6 +63,7 @@ var feet: Array[Foot] = []
 var target_player: Node3D = null
 
 var _built: bool = false
+var _clock: float = 0.0
 
 
 func _ready() -> void:
@@ -145,11 +150,7 @@ func _build_body(foot: Foot) -> AnimatableBody3D:
 	shape.shape = box
 	shape.position = Vector3(0.0, h * 0.5, 0.0)
 	body.add_child(shape)
-	PrologueSetScript.add_mesh(body, "Shoe", PrologueSetScript.box_mesh(Vector3(w, h, FOOT_DEPTH_M)), def.shoe_color, Vector3(0.0, h * 0.5, 0.0))
-	PrologueSetScript.add_mesh(body, "Sole", PrologueSetScript.box_mesh(Vector3(w, h * 0.15, FOOT_DEPTH_M * 1.02)), def.sole_color,
-		Vector3(0.0, h * 0.075, 0.0))
-	PrologueSetScript.add_mesh(body, "Toe", PrologueSetScript.box_mesh(Vector3(w * 0.3, h * 0.5, FOOT_DEPTH_M * 1.02)),
-		def.shoe_color.lightened(0.3), Vector3(w * 0.35, h * 0.45, 0.0))
+	foot.look = _build_slipper(body, w, h)
 	body.position = Vector3(foot.offset_x, 0.0, 0.0)
 	return body
 
@@ -165,11 +166,13 @@ func step(delta: float) -> void:
 	if def == null:
 		return
 	build()
+	_clock += delta
 	for foot: Foot in feet:
 		if enabled:
 			_step_foot(foot, delta)
 		_release_passing(foot)
 		foot.body.position = Vector3(foot.offset_x, foot.rise, 0.0)
+		_pose_look(foot)
 
 
 func _step_foot(foot: Foot, delta: float) -> void:
@@ -376,3 +379,58 @@ func _bodies_inside(foot: Foot) -> Array[PhysicsBody3D]:
 		if body != null and not out.has(body):
 			out.append(body)
 	return out
+
+
+# --- The picture: a slipper (슬리퍼) ---------------------------------------------------------------------------
+
+## How far the foot tips while it is lifted: the sole turns to the camera and the toes come up (radians).
+const SOLE_TURN: float = 0.7
+const TOE_UP: float = 0.35
+## How deep (z) the slipper picture is (the collision box stays FOOT_DEPTH_M deep).
+const LOOK_DEPTH_M: float = 1.4
+const SKIN: Color = HandScript.SKIN
+
+
+## A bare foot in a slipper, seen from the side, toes to +x: a thick sole, the heel and ankle, the toes, and the strap
+## over the instep. All inside the collision box's outline (the toes poke a little out in front). Returns the node it
+## hangs on (turned about the middle of the foot while it lifts).
+func _build_slipper(body: Node3D, w: float, h: float) -> Node3D:
+	var look: Node3D = Node3D.new()
+	look.name = "Look"
+	look.position = Vector3(0.0, h * 0.5, 0.0)
+	body.add_child(look)
+	var inner: Node3D = Node3D.new()
+	inner.name = "Slipper"
+	inner.position = Vector3(0.0, -h * 0.5, 0.0)
+	look.add_child(inner)
+	var sole: PackedVector2Array = PackedVector2Array([
+		Vector2(-0.5 * w, 0.0), Vector2(0.46 * w, 0.0), Vector2(0.5 * w, 0.08 * h), Vector2(0.5 * w, 0.2 * h), Vector2(-0.5 * w, 0.2 * h)])
+	var foot_outline: PackedVector2Array = PackedVector2Array([
+		Vector2(-0.45 * w, 0.2 * h), Vector2(-0.45 * w, 0.72 * h), Vector2(-0.34 * w, 1.0 * h), Vector2(-0.05 * w, 1.0 * h),
+		Vector2(0.25 * w, 0.82 * h), Vector2(0.46 * w, 0.52 * h), Vector2(0.5 * w, 0.4 * h), Vector2(0.5 * w, 0.2 * h)])
+	var strap: PackedVector2Array = PackedVector2Array([
+		Vector2(0.0, 0.2 * h), Vector2(0.0, 0.95 * h), Vector2(0.16 * w, 1.0 * h), Vector2(0.32 * w, 0.88 * h),
+		Vector2(0.44 * w, 0.62 * h), Vector2(0.48 * w, 0.2 * h), Vector2(0.34 * w, 0.2 * h), Vector2(0.3 * w, 0.55 * h),
+		Vector2(0.22 * w, 0.74 * h), Vector2(0.12 * w, 0.8 * h), Vector2(0.12 * w, 0.2 * h)])
+	GrayShapesScript.add_prism(inner, "Sole", sole, LOOK_DEPTH_M * 1.08, def.sole_color)
+	GrayShapesScript.add_prism(inner, "Foot", foot_outline, LOOK_DEPTH_M * 0.8, SKIN)
+	GrayShapesScript.add_prism(inner, "Strap", strap, LOOK_DEPTH_M * 0.9, def.shoe_color)
+	# The big toe, a little in front of the strap.
+	var toe: SphereMesh = SphereMesh.new()
+	toe.radius = 0.12 * h
+	toe.height = 0.24 * h
+	PrologueSetScript.add_mesh(inner, "Toe", toe, SKIN, Vector3(0.52 * w, 0.36 * h, LOOK_DEPTH_M * 0.18))
+	# The underside of the sole: the dark tread that shows when the foot is turned up.
+	PrologueSetScript.add_mesh(inner, "Tread", PrologueSetScript.box_mesh(Vector3(w * 0.9, 0.03, LOOK_DEPTH_M * 0.9)),
+		def.sole_color.darkened(0.2), Vector3(0.0, -0.02, 0.0))
+	return look
+
+
+## Turns the picture with the lift: the more it is up the more it shows its sole, and a shiver at the top (the
+## telegraph's "now"). The collision body does not turn.
+func _pose_look(foot: Foot) -> void:
+	if foot.look == null:
+		return
+	var lifted: float = clampf(foot.rise / maxf(def.lift_m, 0.01), 0.0, 1.0)
+	var shiver: float = sin(_clock * 55.0 + float(foot.index)) * 0.035 if foot.phase == Phase.HOLD else 0.0
+	foot.look.rotation = Vector3(-SOLE_TURN * lifted, 0.0, TOE_UP * lifted + shiver)

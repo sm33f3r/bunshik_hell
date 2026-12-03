@@ -15,6 +15,7 @@ const HotContainerDefScript := preload("res://hazards/hot_container_def.gd")
 const PrologueSetScript := preload("res://prologue/prologue_set.gd")
 const WorldScaleScript := preload("res://systems/world_scale.gd")
 const Layers := preload("res://systems/layers.gd")
+const GrayShapesScript := preload("res://hazards/gray_shapes.gd")
 
 ## How deep (z) its solid parts are: through the whole character lane's middle.
 const SOLID_DEPTH_M: float = 2.0
@@ -41,6 +42,7 @@ var _catch_time: float = 0.0
 var _lid: Node3D
 var _steam: Node3D
 var _clock: float = 0.0
+var _wisps: Array[MeshInstance3D] = []
 
 
 ## Builds the solid walls and base and the picture, once it stands where it belongs.
@@ -168,6 +170,7 @@ func _physics_process(delta: float) -> void:
 	_step_catch(delta, player)
 	step_heat(delta, player)
 	_step_lid()
+	_step_wisps()
 
 
 # --- Dropped in by chopsticks ---------------------------------------------------------------------------
@@ -288,14 +291,7 @@ func _build() -> void:
 		shape.shape = box
 		shape.position = part["at"]
 		body.add_child(shape)
-		PrologueSetScript.add_mesh(self, String(part["name"]) + "Mesh", PrologueSetScript.box_mesh(part["size"]), def.color, part["at"])
-	# What says "hot": an orange floor inside and an orange strip along both rims.
-	PrologueSetScript.add_mesh(self, "HeatFloor", PrologueSetScript.box_mesh(Vector3(w - 2.0 * wall, 0.04, SOLID_DEPTH_M * 0.98)),
-		def.heat_color, Vector3(0.0, base + 0.02, 0.0))
-	for side: int in 2:
-		var sign_x: float = -1.0 if side == 0 else 1.0
-		PrologueSetScript.add_mesh(self, "HeatRim%d" % side, PrologueSetScript.box_mesh(Vector3(wall * 1.02, 0.08, SOLID_DEPTH_M * 1.02)),
-			def.heat_color, Vector3(sign_x * (w - wall) * 0.5, h + 0.04, 0.0))
+	_build_picture(w, h, wall, base)
 	_lid = Node3D.new()
 	_lid.name = "Lid"
 	add_child(_lid)
@@ -316,3 +312,81 @@ func _build() -> void:
 func _step_lid() -> void:
 	if rattling and _lid != null:
 		_lid.position.x = sin(_clock * 70.0) * 0.07
+
+
+## How much of the wall's thickness the outside leans in at the foot: the walls are thicker at the rim (a styrofoam
+## cup is wider at the top). The inside stays straight, so he never looks inside the wall; the solid parts stay boxes.
+const TAPER_OF_WALL: float = 0.8
+## The rim flares out a little past the box (a picture only) so the top reads wider than the foot.
+const FLARE_M: float = 0.07
+const WISPS: int = 3
+const WISP_RISE_M: float = 1.6
+const FLAP_COLOR: Color = Color(0.95, 0.95, 0.92)
+
+
+## The side wall's outline between two heights: side -1 left, +1 right.
+func _wall_outline(w: float, h: float, wall: float, y0: float, y1: float, side: float, grow: float = 0.0) -> PackedVector2Array:
+	var inset: float = wall * TAPER_OF_WALL
+	var outer_top: float = w * 0.5
+	var inner: float = w * 0.5 - wall
+	var outer_0: float = outer_top - inset * (1.0 - y0 / h) + FLARE_M * y0 / h + grow
+	var outer_1: float = outer_top - inset * (1.0 - y1 / h) + FLARE_M * y1 / h + grow
+	return PackedVector2Array([
+		Vector2(side * outer_0, y0), Vector2(side * outer_1, y1),
+		Vector2(side * (inner - grow), y1), Vector2(side * (inner - grow), y0)])
+
+
+## What he sees: tapered walls (white, a coloured band, orange glowing rims), a straight inside with a back wall,
+## a lid flap (cups) and wisps of steam. Pictures only: nothing here collides (the Solid body is the boxes above).
+func _build_picture(w: float, h: float, wall: float, base: float) -> void:
+	var depth: float = SOLID_DEPTH_M
+	var inset: float = wall * TAPER_OF_WALL
+	var iw: float = w - 2.0 * wall
+	var band_lo: float = h * 0.3
+	var band_hi: float = h * 0.62
+	for side: int in 2:
+		var s: float = -1.0 if side == 0 else 1.0
+		GrayShapesScript.add_prism(self, "Wall%d" % side, _wall_outline(w, h, wall, 0.0, h, s), depth, def.color)
+		GrayShapesScript.add_prism(self, "Band%d" % side, _wall_outline(w, h, wall, band_lo, band_hi, s, 0.01), depth + 0.04, def.band_color)
+		var rim: MeshInstance3D = PrologueSetScript.add_mesh(self, "HeatRim%d" % side,
+			PrologueSetScript.box_mesh(Vector3(wall * 1.02, 0.1, depth * 1.02)), def.heat_color, Vector3(s * (w - wall) * 0.5, h + 0.05, 0.0))
+		rim.material_override = GrayShapesScript.glow_material(def.heat_color, true)
+	PrologueSetScript.add_mesh(self, "BaseMesh", PrologueSetScript.box_mesh(Vector3(w - 2.0 * inset, base, depth)), def.color,
+		Vector3(0.0, base * 0.5, 0.0))
+	# The inside: the back wall (with the band going round) and the glowing floor.
+	PrologueSetScript.add_mesh(self, "BackWall", PrologueSetScript.box_mesh(Vector3(iw, h - base, 0.1)), def.inner_color,
+		Vector3(0.0, base + (h - base) * 0.5, -depth * 0.5 + 0.05))
+	PrologueSetScript.add_mesh(self, "BackBand", PrologueSetScript.box_mesh(Vector3(iw, band_hi - band_lo, 0.12)), def.band_color,
+		Vector3(0.0, (band_lo + band_hi) * 0.5, -depth * 0.5 + 0.06))
+	var floor_mesh: MeshInstance3D = PrologueSetScript.add_mesh(self, "HeatFloor",
+		PrologueSetScript.box_mesh(Vector3(iw, 0.04, depth * 0.98)), def.heat_color, Vector3(0.0, base + 0.02, 0.0))
+	floor_mesh.material_override = GrayShapesScript.glow_material(def.heat_color, true)
+	if def.kind == "cup":
+		# The foil lid, peeled back and standing up from the left rim.
+		var hinge: Node3D = Node3D.new()
+		hinge.name = "LidFlap"
+		hinge.position = Vector3(-iw * 0.5, h + 0.02, 0.0)
+		hinge.rotation.z = deg_to_rad(62.0)
+		add_child(hinge)
+		PrologueSetScript.add_mesh(hinge, "Foil", PrologueSetScript.box_mesh(Vector3(w * 0.62, 0.07, depth * 0.9)), FLAP_COLOR,
+			Vector3(w * 0.31, 0.0, 0.0))
+	# Steam wisps: slim translucent capsules that rise from the rim and fade, always (it is hot).
+	for i: int in WISPS:
+		var mesh: CapsuleMesh = CapsuleMesh.new()
+		mesh.radius = 0.055
+		mesh.height = 0.9
+		var wisp: MeshInstance3D = PrologueSetScript.add_mesh(self, "Wisp%d" % i, mesh, STEAM_COLOR, Vector3(0.0, h + 0.5, 0.0))
+		wisp.material_override = GrayShapesScript.glow_material(Color(1.0, 1.0, 1.0, 0.9))
+		_wisps.append(wisp)
+
+
+func _step_wisps() -> void:
+	if _wisps.is_empty() or def == null:
+		return
+	var h: float = height_m()
+	var iw: float = inner_width_m()
+	for i: int in _wisps.size():
+		var u: float = fposmod(_clock * 0.45 + float(i) / float(WISPS), 1.0)
+		var sway: float = sin(_clock * 2.0 + float(i) * 2.1) * 0.12
+		_wisps[i].position = Vector3((float(i) / float(WISPS - 1) - 0.5) * iw * 0.6 + sway, h + 0.4 + u * WISP_RISE_M, 0.0)
+		_wisps[i].transparency = clampf(u * u, 0.0, 1.0)

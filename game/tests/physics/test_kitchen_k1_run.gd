@@ -49,7 +49,7 @@ func open_k1(freeze: bool = true) -> void:
 	await until(func() -> bool: return flow.phase == MapFlowScript.Phase.IDLE and on_top_of("dining_1"), 240)
 	await frames(10)
 	clear_enemies()
-	hazards_off(["chopsticks.gd", "giant_foot.gd", "gum_patch.gd"])
+	hazards_off(["chopsticks.gd", "toothpick.gd", "giant_foot.gd", "gum_patch.gd"])
 	teleport(plat("chair_kf_t2_9").right + 12.0, plat("kitchen_floor").top + 0.5)
 	await until(func() -> bool: return player.get("grounded"), 90)
 	await frames(10)
@@ -63,6 +63,8 @@ func open_k1(freeze: bool = true) -> void:
 
 ## The kitchen's hazards and spawner do nothing (a test turns on what it needs).
 func freeze_k1() -> void:
+	for pick: Node3D in k1_toothpicks():
+		pick.call("set_enabled", false)
 	for foot_node: Node3D in hazards_of("worker_feet.gd"):
 		foot_node.call("set_enabled", false)
 	for chop: Node3D in k1_chopsticks():
@@ -92,6 +94,15 @@ func k1_feet() -> Array[Node3D]:
 		if node is WorkerFeetScript:
 			out.append(node)
 	return out
+
+
+func k1_toothpicks() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for node: Node3D in flow.builder.enemies_of("kitchen"):
+		if node.has_method("tool_kind"):
+			out.append(node)
+	return out
+
 
 
 func container(id: String) -> HotContainerScript:
@@ -443,3 +454,117 @@ func test_a_ramen_that_comes_out_of_a_cup_ends_on_the_table_beside_it_and_one_of
 	check(strand != null and strand.alive, "a strand dropped")
 	var landed_strand: bool = await until(func() -> bool: return strand.alive and strand.is_on_floor() and absf(strand.global_position.y - table.top) < 0.15, 120)
 	check(landed_strand, "and landed alive on the table: " + str(strand.global_position))
+
+
+# --- 3c-ii-a-fix: the workers' chopsticks only grab; the toothpick is the stab ------------------------------
+
+func test_a_workers_chopsticks_never_deal_stab_damage_and_still_grab_wiggle_and_throw() -> void:
+	await open_k1()
+	var chop: Node3D = await stand_in_worker_zone("k1_t3")
+	check_eq(chop.cdef.damage_half_hearts, 0, "the workers' pinch has no damage")
+	var before: int = gs.hearts
+	check(await until(func() -> bool: return chop.held, 600), "grabbed")
+	check_eq(gs.hearts, before, "the grab itself cost nothing")
+	for i: int in 6:
+		await tap("move_left" if i % 2 == 0 else "move_right")
+		await frames(2)
+	check(not chop.held and chop.throws == 0, "wiggled free")
+	check_eq(gs.hearts, before, "freed: nothing lost")
+	# Not wiggling: the 2 s throw into the worker's container is the only damage (the landing heart).
+	chop.call("set_enabled", false)
+	chop.call("set_enabled", true)
+	await frames(30)
+	teleport(chop.global_position.x, plat("k1_t3").top + 0.5)
+	await until(func() -> bool: return player.get("grounded"), 90)
+	Input.action_press("move_left")
+	await frames(2)
+	Input.action_release("move_left")
+	check(await until(func() -> bool: return chop.held, 900), "grabbed again")
+	var held_hearts: int = gs.hearts
+	await frames(60)
+	check_eq(gs.hearts, held_hearts, "held for a second: no damage from the pinch")
+	check(await until(func() -> bool: return chop.throws >= 1, 240), "thrown after two seconds")
+
+
+func stand_in_toothpick_zone(index: int) -> Node3D:
+	var pick: Node3D = k1_toothpicks()[index]
+	var table: LayoutGeometryScript.Placed = plat("k1_t2" if index == 0 else "k1_t4")
+	pick.call("set_enabled", true)
+	pick.rng.seed = 11 + index
+	pick.call("start")
+	teleport(pick.global_position.x, table.top + 0.5)
+	await until(func() -> bool: return player.get("grounded"), 90)
+	Input.action_press("move_left")
+	await frames(2)
+	Input.action_release("move_left")
+	pick.strikes = 0
+	pick.call("start") # its clock starts over now that he stands there
+	return pick
+
+
+## Watches a toothpick frame by frame until it has struck `strikes` times in all. Each phase change is one entry:
+## {"phase", "frame", "shadow" (was the ground shadow up), "x" (strike x)}.
+func watch_pick(pick: Node3D, strikes: int, max_frames: int, events: Array[Dictionary]) -> bool:
+	var last: int = int(pick.phase)
+	for i: int in max_frames:
+		if int(pick.strikes) >= strikes:
+			return true
+		await tree.physics_frame
+		if int(pick.phase) != last:
+			last = int(pick.phase)
+			events.append({"phase": last, "frame": Engine.get_physics_frames(), "shadow": bool(pick.shadow_shown()), "x": float(pick.strike_x)})
+	return int(pick.strikes) >= strikes
+
+
+func test_a_toothpick_shows_its_shadow_first_then_stabs_for_a_heart_and_its_timing_is_in_range() -> void:
+	await open_k1()
+	var pick: Node3D = await stand_in_toothpick_zone(0)
+	var events: Array[Dictionary] = []
+	var before: int = gs.hearts
+	check(await watch_pick(pick, 1, 900, events), "it stabs")
+	check_eq(before - gs.hearts, 2, "one heart: " + describe())
+	check(not events.is_empty() and int(events[0]["phase"]) == 1 and bool(events[0]["shadow"]), "the ground shadow was up when the telegraph began")
+	check(pick.get("_pick_shadow") != null, "the shadow is a node of its own")
+	# Four more with him out of the way: each one has its shadow and its timing in range.
+	teleport(plat("k1_t2").left + 0.3, plat("k1_t2").top + 0.5)
+	await until(func() -> bool: return player.get("grounded"), 90)
+	events.clear()
+	check(await watch_pick(pick, 5, 2400, events), "four more strikes")
+	var telegraphs: Array[Dictionary] = events.filter(func(e: Dictionary) -> bool: return int(e["phase"]) == 1)
+	check(telegraphs.size() >= 4, "a telegraph before every stab (%d)" % telegraphs.size())
+	for e: Dictionary in telegraphs:
+		check(bool(e["shadow"]), "the shadow showed at the telegraph")
+	var last_strike: int = -1
+	var last_tele: int = -1
+	for e: Dictionary in events:
+		var frame: int = int(e["frame"])
+		match int(e["phase"]):
+			1:
+				if last_strike >= 0:
+					var wait_s: float = float(frame - last_strike) * DT
+					var lo: float = pick.def.recover_s + pick.def.strike_hold_s + pick.def.cooldown_min_s - 0.1
+					var hi: float = pick.def.recover_s + pick.def.strike_hold_s + pick.def.cooldown_max_s + 0.1
+					check(wait_s >= lo and wait_s <= hi, "rest %.2f s inside %.2f..%.2f" % [wait_s, lo, hi])
+				last_tele = frame
+			2:
+				check(absf(float(frame - last_tele) * DT - pick.def.telegraph_s) < 0.1, "telegraph %.2f s" % (float(frame - last_tele) * DT))
+				last_strike = frame
+
+
+func test_a_toothpick_stab_kills_an_enemy_it_hits() -> void:
+	await open_k1()
+	var pick: Node3D = await stand_in_toothpick_zone(1)
+	teleport(plat("k1_t4").right - 0.5, plat("k1_t4").top + 0.5)
+	await until(func() -> bool: return player.get("grounded"), 90)
+	var mandu: Node3D = flow.builder.spawn_extra(load("res://enemies/mandu.tscn") as PackedScene, "kitchen",
+		Vector3(pick.global_position.x, plat("k1_t4").top + 0.05, 0.0), "lane")
+	mandu.set_physics_process(false)
+	mandu.global_position = Vector3(pick.global_position.x, plat("k1_t4").top + 0.05, 0.0)
+	await frames(3)
+	check(mandu.alive, "alive before")
+	pick.call("start")
+	check(await until(func() -> bool: return int(pick.phase) == 1, 900), "a telegraph begins")
+	pick.strike_x = mandu.global_position.x
+	check(await until(func() -> bool: return pick.strikes >= 1, 120), "the stab comes")
+	await frames(3)
+	check(not mandu.alive, "the stab killed it")

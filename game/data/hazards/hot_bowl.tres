@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 kind = "bowl"
+band_color = Color(0.16, 0.34, 0.72, 1)
 width_cm = 15.0
 height_cm = 7.5
 wall_cm = 1.5

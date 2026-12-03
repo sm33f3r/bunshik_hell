@@ -20,3 +20,6 @@ extends Resource
 ## The look.
 @export var color: Color = Color(0.93, 0.92, 0.86)
 @export var heat_color: Color = Color(0.95, 0.45, 0.12)
+## The coloured band round the middle of the styrofoam (the cup's red, the bowl's blue) and the inside's shade.
+@export var band_color: Color = Color(0.84, 0.2, 0.16)
+@export var inner_color: Color = Color(0.82, 0.8, 0.72)

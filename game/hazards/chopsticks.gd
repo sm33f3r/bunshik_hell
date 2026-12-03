@@ -11,7 +11,6 @@ signal released(reason: String)
 const WiggleScript := preload("res://systems/wiggle.gd")
 const GameplayInputScript := preload("res://systems/gameplay_input.gd")
 const ChopsticksDefScript := preload("res://hazards/chopsticks_def.gd")
-const STEEL: Color = Color(0.72, 0.74, 0.78)
 
 ## The def as chopsticks data.
 var cdef: ChopsticksDefScript:
@@ -123,18 +122,27 @@ func _step_throw(delta: float) -> void:
 func _on_strike() -> void:
 	_show_tool()
 	var player: Node3D = _find_player()
-	if player != null and under_strike(_xy(player), 0.5):
-		if bool(player.call("hurt", def.damage_half_hearts, strike_x)) and int(player.get("state")) != 8 \
-				and bool(player.call("grab", self)):
-			held = true
-			hold_time = 0.0
-			wiggle = WiggleScript.new(cdef.wiggle_required)
-			_held_player = player
-			_lift_target_y = player.global_position.y + cdef.lift_m
-			grabbed.emit()
+	if player != null and under_strike(_xy(player), 0.5) and _catch_player(player):
+		held = true
+		hold_time = 0.0
+		wiggle = WiggleScript.new(cdef.wiggle_required)
+		_held_player = player
+		_lift_target_y = player.global_position.y + cdef.lift_m
+		grabbed.emit()
 	for enemy: Node3D in enemies_under_strike():
 		if cdef.takes_enemy_ids.has(String((enemy.get("def") as Resource).get("id"))):
 			enemy.call("take_away", cdef.enemy_lift_m, cdef.enemy_lift_s)
+
+
+## The pinch on him. With damage it hurts first and grabs only if that landed (the dining room's). With no damage
+## (a worker's) it only grabs, and not while he is in his i-frames or already held.
+func _catch_player(player: Node3D) -> bool:
+	if def.damage_half_hearts > 0:
+		return bool(player.call("hurt", def.damage_half_hearts, strike_x)) and int(player.get("state")) != 8 \
+				and bool(player.call("grab", self))
+	if bool(player.call("is_invulnerable")):
+		return false
+	return bool(player.call("grab", self))
 
 
 ## Lets go of him (he falls) and the chopsticks go back up.
@@ -168,7 +176,8 @@ func _build_picture() -> void:
 	add_child(_tool)
 	var length: float = def.strike_height_m + 6.0
 	for i: int in 2:
-		PrologueSetScript.add_mesh(_tool, "Stick%d" % i, PrologueSetScript.box_mesh(Vector3(0.12, length, 0.12)), STEEL,
+		PrologueSetScript.add_mesh(_tool, "Stick%d" % i,
+			PrologueSetScript.box_mesh(Vector3(cdef.stick_thickness_m, length, cdef.stick_thickness_m)), cdef.stick_color,
 			Vector3((float(i) - 0.5) * strike_width_m() * 0.5, length * 0.5, 0.0))
 	_tool.visible = false
 	# A strand of noodle hanging off the tips: only shown as the telegraph of a later 라면 (see begin_telegraph).

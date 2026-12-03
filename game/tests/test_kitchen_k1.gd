@@ -384,7 +384,8 @@ func test_a_workers_chopsticks_throw_after_two_seconds_and_the_dining_rooms_neve
 	check_eq(dining.throw_after_s, 0.0, "the dining room's customers: never")
 	check_eq(worker.wiggle_required, dining.wiggle_required, "the same wiggle")
 	check_eq(worker.telegraph_s, dining.telegraph_s, "the same telegraph")
-	check_eq(worker.damage_half_hearts, dining.damage_half_hearts, "the same pinch")
+	check_eq(dining.damage_half_hearts, 1, "the dining room's still pinch for half a heart")
+	check_eq(worker.damage_half_hearts, 0, "a worker's only grab: no stab damage (3c-ii-a-fix)")
 	check(worker.throw_after_s < worker.hold_max_s, "the throw comes before the timeout")
 	check(worker.takes_enemy_ids.has("ramen_later") and worker.takes_enemy_ids.has("mandu"), "they lift the later ramen too")
 

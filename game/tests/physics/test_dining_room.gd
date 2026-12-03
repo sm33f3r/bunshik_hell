@@ -480,7 +480,8 @@ func test_the_chopsticks_telegraph_then_grab_and_he_wiggles_free() -> void:
 	var zones: Array[Node3D] = hazards_of("chopsticks.gd")
 	var zone: Node3D = null
 	for z: Node3D in zones:
-		if z.global_position.y > 5.0: # a table's, not the floor's
+		# a table's, not the floor's, and a dining customer's: the kitchen workers' pairs only grab
+		if z.global_position.y > 5.0 and (z.get("def") as Resource).resource_path.ends_with("/chopsticks.tres"):
 			zone = z
 	for z: Node3D in zones:
 		if z != zone:

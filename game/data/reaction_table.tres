@@ -98,6 +98,10 @@ entries = {
 "damage": 2,
 "reaction": "damage"
 },
+"stab": {
+"damage": 0,
+"reaction": "kill"
+},
 "stomp": {
 "damage": 0,
 "reaction": "bounce_boost"
@@ -129,6 +133,10 @@ entries = {
 "reaction": "damage"
 },
 "slam": {
+"damage": 0,
+"reaction": "kill"
+},
+"stab": {
 "damage": 0,
 "reaction": "kill"
 },
@@ -164,6 +172,10 @@ entries = {
 "slam": {
 "damage": 0,
 "reaction": "deteriorate"
+},
+"stab": {
+"damage": 0,
+"reaction": "kill"
 },
 "stomp": {
 "damage": 0,
@@ -229,6 +241,10 @@ entries = {
 "damage": 0,
 "reaction": "kill"
 },
+"stab": {
+"damage": 0,
+"reaction": "kill"
+},
 "stomp": {
 "damage": 0,
 "reaction": "kill"
@@ -259,6 +275,10 @@ entries = {
 "damage": 0,
 "reaction": "kill"
 },
+"stab": {
+"damage": 0,
+"reaction": "kill"
+},
 "stomp": {
 "damage": 1,
 "reaction": "damage"
@@ -286,6 +306,10 @@ entries = {
 "reaction": "jam"
 },
 "slam": {
+"damage": 0,
+"reaction": "kill"
+},
+"stab": {
 "damage": 0,
 "reaction": "kill"
 },

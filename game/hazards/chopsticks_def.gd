@@ -1,5 +1,6 @@
 extends "res://hazards/strike_def.gd"
 ## Other customers' metal chopsticks (Roster §5 hazard). Data: data/hazards/chopsticks.tres.
+## damage_half_hearts = 0 (the workers'): the pinch only GRABS, it never stabs.
 
 ## Alternations of the wiggle that free him (the prologue's pick needs more: this is the easy one).
 @export var wiggle_required: int = 4
@@ -24,3 +25,8 @@ extends "res://hazards/strike_def.gd"
 @export_group("A strand off the chopsticks")
 ## A strand hangs this far below the tip while it dangles as the telegraph of a later ramen (metres).
 @export var strand_length_m: float = 1.4
+@export_group("Look")
+## The sticks' colour and thickness (metres). The dining room's are thin steel; a worker's are wooden disposable
+## ones (나무젓가락): light wood, square-ish, a little thicker.
+@export var stick_color: Color = Color(0.72, 0.74, 0.78)
+@export var stick_thickness_m: float = 0.12

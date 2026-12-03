@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 kind = "cup"
+band_color = Color(0.84, 0.2, 0.16, 1)
 width_cm = 8.5
 height_cm = 11.0
 wall_cm = 1.5

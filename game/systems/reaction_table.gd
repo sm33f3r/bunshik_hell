@@ -15,6 +15,8 @@ const ATTACK_WATER: String = "water"
 const ATTACK_HEAVY_OBJECT: String = "heavy_object"
 ## A giant foot coming down (a hazard, not the 떡's doing).
 const ATTACK_FOOT: String = "foot"
+## A worker's toothpick stabbing down (a hazard, not the 떡's doing).
+const ATTACK_STAB: String = "stab"
 
 const REACTION_DAMAGE: String = "damage"
 const REACTION_KILL: String = "kill"

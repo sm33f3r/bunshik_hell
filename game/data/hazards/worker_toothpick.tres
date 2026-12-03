@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/toothpick_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+telegraph_s = 0.8
+strike_hold_s = 0.25
+recover_s = 0.6
+cooldown_min_s = 2.0
+cooldown_max_s = 5.0
+strike_width_cm = 3.5
+strike_height_m = 3.0
+damage_half_hearts = 2
+aim_player = true
+player_half_width_m = 0.45
+pick_length_cm = 7.0
+pick_thickness_cm = 0.5
+hand_length_cm = 19.0
