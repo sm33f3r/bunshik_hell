@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="RamenDef" format=3]
+
+[ext_resource type="Script" path="res://enemies/ramen_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://systems/drop_entry.gd" id="2_drop"]
+
+[sub_resource type="Resource" id="Resource_drop"]
+script = ExtResource("2_drop")
+kind = "natrium"
+amount = 2
+chance = 1.0
+
+[resource]
+script = ExtResource("1_def")
+id = "ramen_later"
+material = "noodle"
+max_hp = 1
+contact_damage_half_hearts = 2
+creep_speed_mps = 2.2
+creep_range_m = 100000.0
+drops = Array[ExtResource("2_drop")]([SubResource("Resource_drop")])
+width_cm = 8.0
+height_cm = 7.0
+notice_max_distance_m = 20.0
+lash_range_m = 4.0
+lash_telegraph_s = 0.6
+lash_strike_s = 0.2
+lash_cooldown_s = 1.8
+lash_damage_half_hearts = 2
+lash_height_m = 1.1
+chase_hop_height_m = 1.6
+chase_hop_gap_m = 2.5
+chase_hop_crouch_s = 0.25
+chase_hop_speed_mps = 6.0
+chase_hop_cooldown_s = 0.6
+swell_stages = 3
+swell_speed = PackedFloat32Array(0.7, 0.45)
+swell_scale = PackedFloat32Array(1.3, 1.6)
+swell_wear_off_s = 8.0
+collapse_s = 1.2
+body_points = 10
+min_size_scale = 0.4
+pinned_lash_range_m = 1.8
+countdown_enabled = true
+countdown_max_points = 5
+countdown_s_per_point = 10.0

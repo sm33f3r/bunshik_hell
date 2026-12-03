@@ -149,9 +149,10 @@ static func can_step(a: LayoutGeometryScript.Placed, b: LayoutGeometryScript.Pla
 ## The platforms of the way through that cannot be reached from `start_id` (default: the map's first
 ## platform). Empty = all reachable. `only_sections` limits which sections' platforms have to be
 ## reachable (default: all). The floor lane and the chair steps do not count: falling to them is no
-## progress.
+## progress. A wall door he can get to leads to another room's floor lane, and from its chair steps to its tables
+## (unless the door's flag is in `flags_off` and the layout enforces the lock).
 static func unreachable(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
-		states: Dictionary, start_id: String = "", only_sections: Array[String] = []) -> Array[String]:
+		states: Dictionary, start_id: String = "", only_sections: Array[String] = [], flags_off: Array[String] = []) -> Array[String]:
 	var helps: Dictionary = _helps(layout, states)
 	var nodes: Array[LayoutGeometryScript.Placed] = []
 	for p: LayoutGeometryScript.Placed in placed:
@@ -165,17 +166,74 @@ static func unreachable(layout: MapLayoutScript, placed: Array[LayoutGeometryScr
 		return ["(no platform '%s')" % start_id]
 	var seen: Array[LayoutGeometryScript.Placed] = [first]
 	var queue: Array[LayoutGeometryScript.Placed] = [first]
-	while not queue.is_empty():
-		var a: LayoutGeometryScript.Placed = queue.pop_front()
-		for b: LayoutGeometryScript.Placed in nodes:
-			if not seen.has(b) and can_step(a, b, reach, helps):
-				seen.append(b)
-				queue.append(b)
+	var entered: Array[String] = []
+	while true:
+		while not queue.is_empty():
+			var a: LayoutGeometryScript.Placed = queue.pop_front()
+			for b: LayoutGeometryScript.Placed in nodes:
+				if not seen.has(b) and can_step(a, b, reach, helps):
+					seen.append(b)
+					queue.append(b)
+		# A wall door on a floor lane under a table he can reach leads to the floor lane of another room: from
+		# its chair steps he can hop up onto that room's tables (the way on through the door).
+		var grew: bool = false
+		for door: DoorPlacementScript in doors(layout):
+			var target: Resource = layout.find_fixture(door.target_door_id)
+			if target == null or entered.has(target.platform_id) or not _door_side_reached(door.platform_id, placed, seen):
+				continue
+			if layout.door_lock_enforced and door.locked_until_flag != "" and flags_off.has(door.locked_until_flag):
+				continue # shut
+			entered.append(target.platform_id)
+			for t: LayoutGeometryScript.Placed in _hop_from_floor(target.platform_id, placed, reach):
+				if nodes.has(t) and not seen.has(t):
+					seen.append(t)
+					queue.append(t)
+					grew = true
+		if not grew:
+			break
 	for p: LayoutGeometryScript.Placed in nodes:
 		if not (p.chain and p.def.main_path) or seen.has(p):
 			continue
 		if only_sections.is_empty() or only_sections.has(p.section_id):
 			out.append(p.def.id)
+	return out
+
+
+## The door's own platform is one he has reached: a table he is on, or a floor lane under one.
+static func _door_side_reached(platform_id: String, placed: Array[LayoutGeometryScript.Placed], seen: Array[LayoutGeometryScript.Placed]) -> bool:
+	var host: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, platform_id)
+	if host == null:
+		return false
+	if host.def.kind != "floor":
+		return seen.has(host)
+	for p: LayoutGeometryScript.Placed in seen:
+		if p.def.kind == "table" and p.right > host.left and p.left < host.right:
+			return true
+	return false
+
+
+## Everything he can get onto from a floor lane by hops, through its chair steps (the steps are in `placed`, not in
+## the graph's nodes), without using another floor lane: the tables among them are the way up.
+static func _hop_from_floor(lane_id: String, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[LayoutGeometryScript.Placed]:
+	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, lane_id)
+	var out: Array[LayoutGeometryScript.Placed] = []
+	if lane == null:
+		return out
+	var seen: Array[LayoutGeometryScript.Placed] = [lane]
+	var queue: Array[LayoutGeometryScript.Placed] = [lane]
+	while not queue.is_empty():
+		var a: LayoutGeometryScript.Placed = queue.pop_front()
+		for b: LayoutGeometryScript.Placed in placed:
+			if seen.has(b) or b.def.kind == "floor" or b.def.kind == "existing":
+				continue
+			if not (b.def.kind == "block" or b.def.kind == "table" or b.def.kind == "ledge" or b.def.kind == "prop" or b.def.kind == "sill"):
+				continue
+			if b.section_id != lane.section_id:
+				continue
+			if LayoutGeometryScript.can_hop(a, b, reach):
+				seen.append(b)
+				queue.append(b)
+				out.append(b)
 	return out
 
 
@@ -259,7 +317,7 @@ static func reachable_platforms(layout: MapLayoutScript, placed: Array[LayoutGeo
 static func door_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
 		set_by_game: Array[String] = GameStateScript.FLAGS_SET_BY_GAME, flags_off: Array[String] = []) -> Array[String]:
 	var out: Array[String] = []
-	var reachable: Array[String] = reachable_platforms(layout, placed, unreachable(layout, placed, reach, {}), flags_off)
+	var reachable: Array[String] = reachable_platforms(layout, placed, unreachable(layout, placed, reach, {}, "", [] as Array[String], flags_off), flags_off)
 	for door: DoorPlacementScript in doors(layout):
 		var label: String = "door '%s'" % door.id
 		if door.kind != "wall_door":

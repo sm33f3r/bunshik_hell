@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/worker_foot_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+width_cm = 12.0
+height_cm = 8.0
+pair_gap_cm = 5.0
+lift_m = 1.2
+lift_s = 1.0
+hold_s = 0.2
+stomp_s = 0.1
+down_s = 0.5
+interval_min_s = 3.0
+interval_max_s = 7.0
+damage_half_hearts = 2
+stun_s = 0.6

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/hot_container_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+kind = "bowl"
+width_cm = 15.0
+height_cm = 7.5
+wall_cm = 1.5
+base_cm = 1.5
+heat_band_m = 0.3
+damage_half_hearts = 1
+damage_interval_s = 1.0
+landing_half_hearts = 2

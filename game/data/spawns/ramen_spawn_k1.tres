@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="RamenSpawnDef" format=3]
+
+[ext_resource type="Script" path="res://enemies/ramen_spawn_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://enemies/ramen_later.tscn" id="2_ramen"]
+
+[resource]
+script = ExtResource("1_def")
+ramen_scene = ExtResource("2_ramen")
+interval_min_s = 8.0
+interval_max_s = 20.0
+total_min = 3
+total_max = 6
+max_alive = 2
+telegraph_s = 1.0
+source_weights = {
+"bowl": 3.0,
+"chopsticks": 2.0,
+"cup": 3.0
+}
+trigger_weights = {
+"grab_end": 1.0,
+"timer": 3.0,
+"zone": 2.0
+}
+trigger_fallback_s = 20.0
+lane_platform_id = "kitchen_room_floor"
+zone_platform_ids = PackedStringArray("k1_t2", "k1_t3", "k1_t4")

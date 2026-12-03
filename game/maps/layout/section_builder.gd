@@ -9,7 +9,8 @@ extends Node3D
 ##   FloorWall_<id>   StaticBody3D, a low wall at the left end of a floor lane (it keeps him on it)
 ##   EndWall_<section>   StaticBody3D, a tall wall at the end of a section (with a sign when it has a text)
 ##   Fixture_<id>   Node3D in the group "fixtures": a prop he may use (the 정수기, a wall door, a heavy object), NOT solid
-##     (a heavy object turns solid once it has been dropped: see items/heavy_object.gd)
+##     (a heavy object turns solid once it has been dropped: see items/heavy_object.gd). A hot container is a
+##     fixture too (group "hot_containers"), with solid walls and base: hazards/hot_container.gd.
 ##   Shelf_<platform>   Node3D: the shelf on the back wall under the heavy objects of that floor (decor)
 ##   BackWall_<section>_<n>   Node3D: a room's back wall behind the lane (decor), open where its doors are
 
@@ -29,6 +30,8 @@ const HeavyObjectPlacementScript := preload("res://maps/layout/heavy_object_plac
 const BackWallDefScript := preload("res://maps/layout/back_wall_def.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
 const HopRouteScript := preload("res://enemies/hop_route.gd")
+const HotContainerScript := preload("res://hazards/hot_container.gd")
+const HotContainerPlacementScript := preload("res://maps/layout/hot_container_placement.gd")
 ## An enemy or other spawned thing was just built.
 signal spawned(node: Node3D)
 
@@ -68,6 +71,10 @@ var back_wall_nodes: Dictionary = {}
 var game_state: GameStateScript
 
 var _spawned: Dictionary = {}
+## Section id -> how many times its enemies were put out: the number of the life it is on (a new life rolls the
+## section's random things anew: see enemies/ramen_spawner.gd).
+var _lives: Dictionary = {}
+var _extra_count: int = 0
 
 
 func build(p_layout: MapLayoutScript, p_placed: Array[LayoutGeometryScript.Placed], p_m_per_cm: float, p_depth_m: float) -> void:
@@ -141,6 +148,8 @@ func _build_fixture(fixture: FixturePlacementScript) -> Node3D:
 			node = WaterDispenserScript.new()
 		"heavy_object":
 			node = HeavyObjectScript.new()
+		"hot_container":
+			node = HotContainerScript.new()
 		_:
 			node = Node3D.new()
 	node.name = "Fixture_%s" % fixture.id
@@ -151,6 +160,9 @@ func _build_fixture(fixture: FixturePlacementScript) -> Node3D:
 	node.global_position = LayoutGeometryScript.item_position(placed, fixture, layout, fixture.lift_m)
 	if fixture.kind == "heavy_object":
 		_build_heavy_object(node as HeavyObjectScript, fixture as HeavyObjectPlacementScript)
+		return node
+	if fixture.kind == "hot_container":
+		_build_hot_container(node, fixture as HotContainerPlacementScript)
 		return node
 	var width: float = fixture.width_cm * m_per_cm
 	var height: float = fixture.height_cm * m_per_cm
@@ -165,6 +177,18 @@ func _build_fixture(fixture: FixturePlacementScript) -> Node3D:
 			PrologueSetScript.add_mesh(node, "Box", PrologueSetScript.box_mesh(Vector3(width, height, lane_depth)),
 				fixture.color, Vector3(0.0, height * 0.5, 0.0))
 	return node
+
+
+## A hot container on its table: solid walls and base, the heat, and the table's ends (a 라면 climbing out of it
+## lands on the table, never past its edge).
+func _build_hot_container(node: Node3D, item: HotContainerPlacementScript) -> void:
+	if item == null or item.def == null:
+		return
+	node.call("setup", item.def, m_per_cm, item.worker_id)
+	var table: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, item.platform_id)
+	if table != null:
+		node.set_meta("table_left", table.left)
+		node.set_meta("table_right", table.right)
 
 
 ## A heavy object: on a table (mount_cm 0) it stands in the lane; mounted, it rests on a shelf behind the lane.
@@ -435,6 +459,7 @@ func spawn_section(section_id: String) -> Array[Node3D]:
 	var section: MapSectionScript = layout.section(section_id)
 	if section == null:
 		return out
+	_lives[section_id] = life_of(section_id) + 1
 	var index: int = 0
 	for entry: SpawnEntryScript in section.spawns:
 		if entry.scene == null:
@@ -446,7 +471,67 @@ func spawn_section(section_id: String) -> Array[Node3D]:
 		if node != null:
 			out.append(node)
 	_spawned[section_id] = out
+	for node: Node3D in out:
+		if node.has_method("bind_section"):
+			node.call("bind_section", self, section_id, life_of(section_id))
 	return out
+
+
+## A placed platform by id (null when there is none): its left and right x.
+func platform(platform_id: String) -> LayoutGeometryScript.Placed:
+	return LayoutGeometryScript.find(placed, platform_id)
+
+
+## How many times the section's enemies were put out: 1 is the first life, each death or fall starts the next.
+func life_of(section_id: String) -> int:
+	return int(_lives.get(section_id, 0))
+
+
+## The seed the section's random things are made from (the run's; 1 when there is no game state).
+func run_seed() -> int:
+	return game_state.run_seed() if game_state != null else 1
+
+
+## The things of a section that later 라면 may come out of, in the order of the layout data: its hot containers
+## (fixtures), then what it put out that has the source interface (a worker's chopsticks).
+func section_sources(section_id: String) -> Array[Node]:
+	var out: Array[Node] = []
+	var section: MapSectionScript = layout.section(section_id)
+	if section == null:
+		return out
+	for fixture: FixturePlacementScript in section.fixtures:
+		var node: Node3D = fixture_nodes.get(fixture.id)
+		if node != null and node.is_in_group("hot_containers"):
+			out.append(node)
+	for node: Node3D in enemies_of(section_id):
+		if node.has_method("source_kind") and node.has_method("can_source"):
+			out.append(node)
+	return out
+
+
+## Puts one more thing into a section on top of its data entries (a 라면 that came out of a container): it goes
+## away with the rest when the section starts over. Returns the new node.
+func spawn_extra(scene: PackedScene, section_id: String, at: Vector3, group: String) -> Node3D:
+	var node: Node3D = scene.instantiate() as Node3D
+	if node == null:
+		return null
+	_extra_count += 1
+	node.name = "%s%d" % [group.to_upper(), _extra_count]
+	if "m_per_cm" in node:
+		node.set("m_per_cm", m_per_cm)
+	if "lanes" in node:
+		node.set("lanes", floor_lanes())
+	if "surfaces" in node:
+		node.set("surfaces", HopRouteScript.surfaces_from(placed))
+	add_child(node)
+	node.global_position = at
+	node.set_meta("section_id", section_id)
+	node.set_meta("group", group)
+	var list: Array = _spawned.get(section_id, [])
+	list.append(node)
+	_spawned[section_id] = list
+	spawned.emit(node)
+	return node
 
 
 ## The entry as it is built: one with a spawn choice gets the spot picked for this game (the first one

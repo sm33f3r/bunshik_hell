@@ -225,7 +225,8 @@ func test_the_kitchen_section_passes_the_layout_lane_rules_and_progress_graph() 
 	var dining: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "kitchen_floor")
 	check_eq(lane.top, dining.top, "the same floor height")
 	check(lane.left - dining.right > 40.0, "a room of its own: %.1f m away" % (lane.left - dining.right))
-	check(lane.right - lane.left < 50.0, "a short lane")
+	var dining_room: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "dining_floor")
+	check(lane.right - lane.left >= dining_room.length() * 0.25, "K1 is a quarter of the dining room or more: %.1f of %.1f m" % [lane.length(), dining_room.length()])
 	check(LayoutGeometryScript.validate(placed, _reach(), layout).is_empty(), "layout: " + str(LayoutGeometryScript.validate(placed, _reach(), layout)))
 	var problems: Array[String] = ProgressGraphScript.problems(layout, placed, _reach(), load(MapFlowScript.WHEEL_DEF_PATH))
 	check(problems.is_empty(), "progress graph: " + str(problems))
@@ -239,10 +240,15 @@ func test_the_kitchen_section_passes_the_layout_lane_rules_and_progress_graph() 
 	check(arrival_x - lane.left < lane.right - arrival_x, "the arrival door is at the left end")
 	var checkpoint: Resource = layout.find_checkpoint("kitchen_start")
 	check(absf(LayoutGeometryScript.checkpoint_position(placed, checkpoint).x - arrival_x) < 0.01, "kitchen_start is at the arrival")
-	# Without its door the room would be a floor with no way off it.
+	# Without its door nothing of the room can be got to: its tables are only reached through it.
 	var no_door: MapLayoutScript = _with(func(l: MapLayoutScript) -> void:
-		l.section("kitchen").fixtures.clear())
-	check(_mentions(LayoutGeometryScript.validate(_placed(no_door), _reach(), no_door), "no way back up"), "the exemption is only for door rooms")
+		var keep: Array[Resource] = []
+		for fixture: Resource in l.section("kitchen").fixtures:
+			if fixture.kind != "wall_door":
+				keep.append(fixture)
+		l.section("kitchen").fixtures.assign(keep)
+		l.section("kitchen_front").fixtures.assign(l.section("kitchen_front").fixtures.filter(func(f: Resource) -> bool: return f.kind != "wall_door")))
+	check(ProgressGraphScript.unreachable(no_door, _placed(no_door), _reach(), {}).has("k1_t1"), "the room's tables are reached only through the door")
 
 
 # --- The progress graph -----------------------------------------------------------------------------
@@ -252,11 +258,14 @@ func test_the_graph_treats_the_door_as_an_edge_that_needs_its_flag() -> void:
 	var layout: MapLayoutScript = _with(func(l: MapLayoutScript) -> void:
 		l.door_lock_enforced = true)
 	var placed: Array[LayoutGeometryScript.Placed] = _placed(layout)
+	var off: Array[String] = [FLAG] as Array[String]
 	var blocked: Array[String] = ProgressGraphScript.unreachable(layout, placed, _reach(), {})
-	check(ProgressGraphScript.reachable_platforms(_layout(), placed, blocked, [FLAG] as Array[String]).has("kitchen_room_floor"),
+	var blocked_off: Array[String] = ProgressGraphScript.unreachable(layout, placed, _reach(), {}, "", [] as Array[String], off)
+	var blocked_open: Array[String] = ProgressGraphScript.unreachable(_layout(), placed, _reach(), {}, "", [] as Array[String], off)
+	check(ProgressGraphScript.reachable_platforms(_layout(), placed, blocked_open, off).has("kitchen_room_floor"),
 		"not enforced: the flag does not matter")
 	check(ProgressGraphScript.reachable_platforms(layout, placed, blocked).has("kitchen_room_floor"), "flag on: the kitchen is reached")
-	check(not ProgressGraphScript.reachable_platforms(layout, placed, blocked, [FLAG] as Array[String]).has("kitchen_room_floor"), "flag off: it is not")
+	check(not ProgressGraphScript.reachable_platforms(layout, placed, blocked_off, off).has("kitchen_room_floor"), "flag off: it is not")
 	var shut: Array[String] = ProgressGraphScript.door_problems(layout, placed, _reach(), [] as Array[String], [FLAG] as Array[String])
 	check(_mentions(shut, "cannot be reached"), "and it says so: " + str(shut))
 

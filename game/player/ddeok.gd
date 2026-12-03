@@ -391,6 +391,16 @@ func smoosh(half_hearts: int, stun_s: float) -> bool:
 	return true
 
 
+## Heat (a hot 라면 container: the landing in it and the damage every second): damage with no knockback, no stun
+## and no invulnerability, so a tick is never lost to the frames after another hit. A coat blocks one, as it does
+## everything else. False if he is dead or held.
+func burn(half_hearts: int) -> bool:
+	if game_state == null or state == State.DEAD or held_by != null:
+		return false
+	game_state.take_hit(half_hearts)
+	return true
+
+
 ## The floor under him is slippery for this many more seconds (a patch refreshes it every tick).
 func apply_slip(seconds: float) -> void:
 	slip_left = maxf(slip_left, seconds)

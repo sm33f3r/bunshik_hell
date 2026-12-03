@@ -7,6 +7,10 @@ extends RefCounted
 ## (e.g. --spawn-pick=ganjang_bottle:under_last_table_left). Not read in an exported release build.
 const ARG_PREFIX: String = "--spawn-pick="
 
+## A debug build can fix the run seed for a whole session: godot --path game -- --seed=<n> (n above 0). It
+## decides every random pick that comes from the run seed (the 간장 bottle's spot, the later 라면's spawns).
+const SEED_PREFIX: String = "--seed="
+
 const FNV_OFFSET: int = 2166136261
 const FNV_PRIME: int = 16777619
 const MASK_32: int = 0xFFFFFFFF
@@ -15,6 +19,31 @@ const MASK_32: int = 0xFFFFFFFF
 ## A fresh non-zero seed (0 means "no seed yet").
 static func new_seed() -> int:
 	return int(randi() % 2147483646) + 1
+
+
+## The seed a debug option fixes for this session (0 = none, or not a debug build).
+static func seed_from_args(args: PackedStringArray, debug_build: bool) -> int:
+	if not debug_build:
+		return 0
+	for arg: String in args:
+		if arg.begins_with(SEED_PREFIX):
+			var text: String = arg.trim_prefix(SEED_PREFIX)
+			if text.is_valid_int() and int(text) > 0:
+				return mini(int(text), 2147483646)
+	return 0
+
+
+static func cmdline_seed() -> int:
+	return seed_from_args(OS.get_cmdline_user_args(), OS.is_debug_build())
+
+
+## A 32-bit number from a seed, a name and a number (a life, an index): the same three always give the same
+## number, whatever the engine's string hash does. Used to seed a random stream of its own.
+static func mix(seed_value: int, key: String, index: int = 0) -> int:
+	var h: int = FNV_OFFSET
+	for byte: int in ("%d:%s:%d" % [seed_value, key, index]).to_utf8_buffer():
+		h = ((h ^ byte) * FNV_PRIME) & MASK_32
+	return (h ^ (h >> 15)) & MASK_32
 
 
 ## Which of `count` spots this seed picks for this choice: deterministic, spread over the spots.

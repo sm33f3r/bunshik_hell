@@ -338,6 +338,8 @@ static func validate(placed: Array[Placed], reach: JumpReachScript, layout: MapL
 			continue
 		if not (p.def.main_path or kind == "prop" or kind == "sill"):
 			continue
+		if p.prev.def.kind == "floor":
+			continue # the first table of a room of its own: he gets up to it by the chair steps (checked with the lane)
 		_validate_step(p, reach, problems)
 	_validate_sills(placed, reach, problems)
 	_validate_lane(placed, reach, layout, problems)

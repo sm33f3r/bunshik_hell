@@ -697,7 +697,7 @@ func _step_respawns(delta: float) -> void:
 	var stand: String = standing_on()
 	for section_id: String in enabled_sections:
 		for node: Node3D in builder.enemies_of(section_id):
-			var entry: SpawnEntryScript = node.get_meta("entry", null) as SpawnEntryScript
+			var entry: SpawnEntryScript = (node.get_meta("entry") as SpawnEntryScript) if node.has_meta("entry") else null
 			if entry == null or not (entry.respawn_when_out_of_reach or entry.required_for_progress):
 				continue
 			if is_out_of_reach(node, entry):

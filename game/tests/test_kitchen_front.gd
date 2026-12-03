@@ -386,10 +386,7 @@ func test_the_bottle_has_two_spots_under_the_last_table() -> void:
 	check_eq(entry.choice_id, CHOICE, "the choice id")
 	check_eq(entry.candidate_ids(), SPOTS, "the candidate spots, by stable id")
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
-	var last_table: LayoutGeometryScript.Placed = null
-	for p: LayoutGeometryScript.Placed in placed:
-		if p.def.kind == "table":
-			last_table = p
+	var last_table: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "kf_t2") # the last dining table (the kitchen's own come after)
 	var stairs: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "chair_kf_t2_1")
 	var half: float = entry.choice_height_cm * _data().m_per_cm() * 0.5 # lying, it is as long as it was tall
 	var xs: Array[float] = []

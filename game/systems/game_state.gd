@@ -187,11 +187,20 @@ func spawn_pick(choice_id: String, spot_ids: Array[String]) -> String:
 	var kept: String = spawn_picks.get(choice_id, "")
 	if kept != "" and spot_ids.has(kept):
 		return kept
-	if game_seed == 0:
-		game_seed = SpawnPickScript.new_seed()
-	var picked: String = spot_ids[SpawnPickScript.pick_index(game_seed, choice_id, spot_ids.size())]
+	var picked: String = spot_ids[SpawnPickScript.pick_index(run_seed(), choice_id, spot_ids.size())]
 	spawn_picks[choice_id] = picked
 	return picked
+
+
+## The seed every random pick of this run comes from: a debug option's (--seed=<n>) when given, else this
+## game's own (made on first use; a new game makes a new one).
+func run_seed() -> int:
+	var forced: int = SpawnPickScript.cmdline_seed()
+	if forced > 0:
+		return forced
+	if game_seed == 0:
+		game_seed = SpawnPickScript.new_seed()
+	return game_seed
 
 
 func has_flag(id: String) -> bool:

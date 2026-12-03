@@ -90,6 +90,8 @@ var _pin_width_m: float = 0.0
 var countdown_left: float = -1.0
 
 var _hop_time: float = 0.0
+## How high the hop in the air arcs (HOP_ARC_M, or more over a hot container).
+var _hop_arc: float = HOP_ARC_M
 ## `surfaces` with the floors cut for a body this high.
 var _cut: Array[HopRouteScript.Surface] = []
 var _cut_height: float = -1.0
@@ -366,6 +368,8 @@ func _route_step(target: Node3D) -> HopRouteScript.Step:
 func _hop_what_blocks(dir: float, target: Node3D) -> void:
 	if not is_inside_tree() or rdef() == null:
 		return
+	if _hop_over_container(dir, target):
+		return
 	var size: Vector2 = body_size()
 	var feet: float = global_position.y
 	var blockers: Array[AABB] = _solids_in(Vector3(global_position.x + dir * PROBE_M, feet, _lock_z), size)
@@ -384,6 +388,31 @@ func _hop_what_blocks(dir: float, target: Node3D) -> void:
 	var into: float = minf(size.x, box.size.x) * 0.5
 	var land_x: float = box.position.x + into if dir > 0.0 else box.end.x - into
 	_try_hop(Vector3(land_x, box.end.y, _lock_z))
+
+
+## A hot container right ahead on the surface it stands on: it hops OVER it (high enough to clear the rim) and lands
+## on the table beyond, never on it. True when a container is what is in its way (then nothing else is looked at). With
+## him on or in the container, or no room to land beyond it, it stays beside it, where its strands reach.
+func _hop_over_container(dir: float, target: Node3D) -> bool:
+	var size: Vector2 = body_size()
+	for node: Node in get_tree().get_nodes_in_group("hot_containers"):
+		var box: Node3D = node as Node3D
+		if box == null or absf(float(box.call("table_y")) - global_position.y) > 0.3:
+			continue
+		var left: float = float(box.call("left_x"))
+		var right: float = float(box.call("right_x"))
+		var front: float = global_position.x + dir * size.x * 0.5
+		var ahead: float = (left - front) if dir > 0.0 else (front - right)
+		if ahead > PROBE_M + 0.02 or ahead < -0.1:
+			continue
+		velocity.x = 0.0
+		if target.global_position.x >= left and target.global_position.x <= right:
+			return true # he is on or in it
+		if hop_cooldown <= 0.0:
+			var land_x: float = right + size.x * 0.5 + 0.1 if dir > 0.0 else left - size.x * 0.5 - 0.1
+			_try_hop(Vector3(land_x, global_position.y, _lock_z), float(box.call("hop_clearance_m")))
+		return true
+	return false
 
 
 ## The solid boxes a body of this size standing at `at` would be in (a prop it passes through not counted).
@@ -412,7 +441,7 @@ func _solids_in(at: Vector3, size: Vector2) -> Array[AABB]:
 
 
 ## Crouches for a hop to `to` (its feet there), if that is no higher than it can go and there is room.
-func _try_hop(to: Vector3) -> void:
+func _try_hop(to: Vector3, arc: float = HOP_ARC_M) -> void:
 	if rdef() == null or to.y - global_position.y > rdef().chase_hop_height_m + HopRouteScript.EPS:
 		return
 	if not _solids_in(to, body_size()).is_empty():
@@ -420,6 +449,7 @@ func _try_hop(to: Vector3) -> void:
 	hop = Hop.CROUCH
 	hop_timer = rdef().chase_hop_crouch_s
 	hop_to = to
+	_hop_arc = arc
 	velocity.x = 0.0
 	_show_crouch(true)
 	hop_crouched.emit()
@@ -444,13 +474,26 @@ func _step_air(delta: float) -> void:
 	hop_timer += delta
 	var t: float = clampf(hop_timer / _hop_time, 0.0, 1.0)
 	var at: Vector3 = hop_from.lerp(hop_to, t)
-	at.y += (HOP_ARC_M + absf(hop_to.y - hop_from.y) * 0.5) * 4.0 * t * (1.0 - t)
+	at.y += (_hop_arc + absf(hop_to.y - hop_from.y) * 0.5) * 4.0 * t * (1.0 - t)
 	global_position = at
 	velocity = Vector3.ZERO
 	if t >= 1.0:
 		hop = Hop.NONE
 		hop_cooldown = rdef().chase_hop_cooldown_s
 		hop_landed.emit()
+
+
+## It comes out of a hot container (or drops off chopsticks): awake at once, and it hops (high, over the rim) to `to`
+## whatever is in the way (the spawner picked a free spot beside the container). The same hop as a chase hop.
+func emerge_to(to: Vector3, arc: float) -> void:
+	awake = true
+	hop = Hop.CROUCH
+	hop_timer = rdef().chase_hop_crouch_s
+	hop_to = to
+	_hop_arc = arc
+	velocity.x = 0.0
+	_show_crouch(true)
+	hop_crouched.emit()
 
 
 func cancel_hop() -> void:

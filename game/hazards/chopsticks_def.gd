@@ -12,3 +12,15 @@ extends "res://hazards/strike_def.gd"
 @export var takes_enemy_ids: PackedStringArray = PackedStringArray(["mandu"])
 @export var enemy_lift_m: float = 8.0
 @export var enemy_lift_s: float = 0.7
+
+@export_group("Throw (a kitchen worker)")
+## More than 0: if he is still held after this long (he has not wiggled free) they carry him over their worker hot
+## container and let go. 0 = never (the dining room customers just let him go after hold_max_s).
+@export var throw_after_s: float = 0.0
+## The carry to the middle of the container takes this long.
+@export var throw_carry_s: float = 0.35
+## They let go this far above the container rim (metres).
+@export var throw_clearance_m: float = 1.0
+@export_group("A strand off the chopsticks")
+## A strand hangs this far below the tip while it dangles as the telegraph of a later ramen (metres).
+@export var strand_length_m: float = 1.4
