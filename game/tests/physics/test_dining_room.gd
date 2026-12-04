@@ -504,15 +504,87 @@ func test_the_chopsticks_telegraph_then_grab_and_he_wiggles_free() -> void:
 	check(saw_telegraph, "a shadow first")
 	check_eq(hearts_at_telegraph, 14, "and no damage while it only warns")
 	check(grabbed, "then it grabbed him: " + describe())
-	check_eq(gs.hearts, 13, "half a heart")
+	check_eq(gs.hearts, 14, "the grab costs nothing")
 	var y: float = player.global_position.y
 	await frames(30)
 	check(player.global_position.y > y, "it lifts him")
-	check_eq(gs.hearts, 13, "no damage while held")
+	check_eq(gs.hearts, 14, "no damage while held")
 	await wiggle(4)
 	check(await until(func() -> bool: return player.get("held_by") == null, 60), "four wiggles and he is free: " + describe())
 	await frames(60)
 	check(not player.get("controlled"), "his own again")
+	check_eq(gs.hearts, 14, "and none after")
+
+
+## Every pair in the dining room (tables and floor) is metal and only grabs. Not wiggling: they let go after
+## hold_max_s, and from the grab to well after the fall he loses nothing.
+func test_no_dining_chopsticks_ever_stab_and_unwiggled_they_just_let_go() -> void:
+	await open_dining()
+	clear_enemies()
+	hazards_off(["giant_foot.gd", "gum_patch.gd"])
+	var zones: Array[Node3D] = []
+	for z: Node3D in hazards_of("chopsticks.gd"):
+		if (z.get("def") as Resource).resource_path.ends_with("/chopsticks.tres"):
+			zones.append(z)
+	check(zones.size() >= 2, "the dining room has its pairs (%d)" % zones.size())
+	for z: Node3D in hazards_of("chopsticks.gd"):
+		z.call("set_enabled", false)
+	for z: Node3D in zones:
+		check_eq(int((z.get("def") as Resource).get("damage_half_hearts")), 0, "%s: no damage" % z.name)
+		check_eq((z.get("def") as Resource).get("stick_color"), Color(0.72, 0.74, 0.78), "%s: metal" % z.name)
+		var reasons: Array[String] = []
+		var note := func(reason: String) -> void: reasons.append(reason)
+		z.connect("released", note)
+		teleport(z.global_position.x, z.global_position.y + 0.4)
+		await until(func() -> bool: return player.get("grounded"), 90)
+		z.call("set_enabled", true)
+		var lowest: Array[int] = [14]
+		var caught: bool = await until(func() -> bool:
+			lowest[0] = mini(lowest[0], gs.hearts)
+			return player.get("held_by") == z, 900)
+		check(caught, "%s: grabbed: %s" % [z.name, describe()])
+		var hold_frames: int = ceili(float((z.get("def") as Resource).get("hold_max_s")) * 60.0)
+		check(await until(func() -> bool:
+			lowest[0] = mini(lowest[0], gs.hearts)
+			return player.get("held_by") == null, hold_frames + 30), "%s: let go: %s" % [z.name, describe()])
+		z.call("set_enabled", false)
+		await frames(90)
+		check_eq(reasons, ["timeout"] as Array[String], "%s: by itself" % z.name)
+		check_eq(mini(lowest[0], gs.hearts), 14, "%s: never lost anything" % z.name)
+		z.disconnect("released", note)
+
+
+## Real scene: a 만두 standing in the strike is lifted away.
+func test_the_dining_chopsticks_still_pick_up_a_mandu() -> void:
+	await open_dining()
+	var mandu: Node3D = null
+	for node: Node in tree.get_nodes_in_group("enemies"):
+		if mandu == null and node.get("alive") and String((node.get("def") as Resource).get("id")) == "mandu":
+			mandu = node as Node3D
+		elif node.get("alive"):
+			node.call("debug_defeat")
+	check(mandu != null, "a 만두 in the dining room")
+	if mandu == null:
+		return
+	hazards_off(["giant_foot.gd", "gum_patch.gd"])
+	var zone: Node3D = null
+	for z: Node3D in hazards_of("chopsticks.gd"):
+		if z.global_position.y > 5.0 and (z.get("def") as Resource).resource_path.ends_with("/chopsticks.tres"):
+			zone = z
+	for z: Node3D in hazards_of("chopsticks.gd"):
+		z.call("set_enabled", z == zone)
+	await put_on("dining_1", 2.0) # he is elsewhere
+	var taken: bool = false
+	for i: int in 900:
+		if int(zone.get("phase")) == 1: # under the shadow
+			mandu.global_position = Vector3(zone.get("strike_x"), zone.global_position.y + 0.02, 0.0)
+		await tree.physics_frame
+		if not mandu.get("alive"):
+			taken = true
+			break
+	check(taken, "lifted away")
+	check(player.get("held_by") == null, "he was not in it")
+	check_eq(gs.hearts, 14, "unharmed")
 
 
 # --- The giant foot ---------------------------------------------------------------------------------

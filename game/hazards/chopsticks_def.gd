@@ -1,6 +1,6 @@
 extends "res://hazards/strike_def.gd"
-## Other customers' metal chopsticks (Roster §5 hazard). Data: data/hazards/chopsticks.tres.
-## damage_half_hearts = 0 (the workers'): the pinch only GRABS, it never stabs.
+## Chopsticks. Data: data/hazards/chopsticks.tres (the dining room customers' metal ones, Roster §5) and
+## worker_chopsticks.tres. The pinch only GRABS, it never stabs: damage_half_hearts is 0 in both.
 
 ## Alternations of the wiggle that free him (the prologue's pick needs more: this is the easy one).
 @export var wiggle_required: int = 4

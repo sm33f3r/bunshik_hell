@@ -291,7 +291,7 @@ func test_chopsticks_timings_come_from_the_data() -> void:
 	var def: Resource = load("res://data/hazards/chopsticks.tres")
 	check(absf(float(def.get("telegraph_s")) - 0.8) < 0.3, "a telegraph of about 0.8 s (%.2f)" % float(def.get("telegraph_s")))
 	check(float(def.get("cooldown_max_s")) > float(def.get("cooldown_min_s")), "a random cooldown between two values")
-	check_eq(int(def.get("damage_half_hearts")), 1, "half a heart")
+	check_eq(int(def.get("damage_half_hearts")), 0, "no damage: they only grab")
 	var zone: StrikeZoneScript = _zone(ChopsticksScene)
 	var cooldowns: Array[float] = []
 	for i: int in 12:
@@ -312,7 +312,7 @@ func test_chopsticks_timings_come_from_the_data() -> void:
 	check_eq(zone.strikes, 12, "twelve strikes")
 
 
-func test_the_chopsticks_strike_pinches_for_half_a_heart_and_grabs() -> void:
+func test_the_chopsticks_strike_grabs_without_hurting() -> void:
 	var gs: GameStateScript = _gs()
 	var player: DdeokScript = _player(gs)
 	var zone: StrikeZoneScript = _zone(ChopsticksScene)
@@ -322,7 +322,7 @@ func test_the_chopsticks_strike_pinches_for_half_a_heart_and_grabs() -> void:
 	_until_phase(zone, StrikeZoneScript.Phase.TELEGRAPH)
 	check(absf(zone.strike_x - 1.0) < 0.01, "the shadow settles where he stands (aim): %.2f" % zone.strike_x)
 	_until_phase(zone, StrikeZoneScript.Phase.STRIKE)
-	check_eq(gs.hearts, GameStateScript.MAX_HEARTS - 1, "half a heart")
+	check_eq(gs.hearts, GameStateScript.MAX_HEARTS, "the pinch cost nothing")
 	check(zone.get("held"), "it holds him")
 	check_eq(player.held_by, zone, "he knows who holds him")
 	check(player.controlled, "no input, no physics")

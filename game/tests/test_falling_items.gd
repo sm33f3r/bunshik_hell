@@ -114,7 +114,7 @@ func test_the_table_chopsticks_are_left_alone() -> void:
 	var table: Resource = load("res://data/hazards/chopsticks.tres")
 	check_eq(table.get("telegraph_s"), 0.8, "the table chopsticks keep their own telegraph")
 	check_eq(table.get("wiggle_required"), 4, "and their wiggle")
-	check_eq(table.get("damage_half_hearts"), 1, "and their pinch")
+	check_eq(table.get("damage_half_hearts"), 0, "their pinch only grabs")
 	check((table.get("takes_enemy_ids") as PackedStringArray).has("mandu"), "and take a 만두")
 	check(not (_zone_def() is Object and _zone_def().get_script().resource_path.ends_with("chopsticks_def.gd")), "the falling zone is its own def")
 

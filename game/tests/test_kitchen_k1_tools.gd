@@ -62,7 +62,7 @@ func test_a_workers_chopsticks_have_no_damage_are_wooden_and_thicker_than_the_st
 	var worker: ChopsticksDefScript = load("res://data/hazards/worker_chopsticks.tres") as ChopsticksDefScript
 	var dining: ChopsticksDefScript = load("res://data/hazards/chopsticks.tres") as ChopsticksDefScript
 	check_eq(worker.damage_half_hearts, 0, "no stab damage")
-	check_eq(dining.damage_half_hearts, 1, "the dining room's are unchanged")
+	check_eq(dining.damage_half_hearts, 0, "the dining room's only grab too")
 	check_eq(dining.stick_thickness_m, 0.12, "the dining room's sticks look as before")
 	check_eq(dining.stick_color, Color(0.72, 0.74, 0.78), "steel")
 	check(worker.stick_thickness_m > dining.stick_thickness_m, "a little thicker")

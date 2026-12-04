@@ -1,5 +1,6 @@
 extends "res://hazards/strike_zone.gd"
-## Other customers' metal chopsticks (Roster §5 hazard). A shadow, then a pinch from above: ½ heart.
+## Chopsticks: other customers' metal ones (Roster §5 hazard) and the kitchen workers' wooden ones. A shadow, then
+## a pinch from above. They only GRAB, they never stab or hurt (the toothpick is the stab, see toothpick.gd).
 ## If it catches him it GRABS and lifts him; he wiggles left/right to get free (easy: a few presses,
 ## the same alternation rule as the prologue's pick, see systems/wiggle.gd), and while he is held
 ## nothing else can hurt him. It also picks up enemies in the strike (a 만두 is lifted off-screen and
@@ -134,12 +135,8 @@ func _on_strike() -> void:
 			enemy.call("take_away", cdef.enemy_lift_m, cdef.enemy_lift_s)
 
 
-## The pinch on him. With damage it hurts first and grabs only if that landed (the dining room's). With no damage
-## (a worker's) it only grabs, and not while he is in his i-frames or already held.
+## The pinch on him: it only grabs, and not while he is in his i-frames, dead or already held.
 func _catch_player(player: Node3D) -> bool:
-	if def.damage_half_hearts > 0:
-		return bool(player.call("hurt", def.damage_half_hearts, strike_x)) and int(player.get("state")) != 8 \
-				and bool(player.call("grab", self))
 	if bool(player.call("is_invulnerable")):
 		return false
 	return bool(player.call("grab", self))

@@ -177,7 +177,11 @@ func test_a_pause_under_a_warning_shadow_only_delays_the_strike() -> void:
 				await tree.physics_frame
 				waited += 1
 			check(absi(waited - due) <= 2, "%s (%s): it strikes when due (%d ticks, expected %d)" % [file, action, waited, due])
-			check(gs.hearts < 14, "%s (%s): unpaused, it hurts" % [file, action])
+			if file == "chopsticks.gd": # they only grab
+				check(player.get("held_by") == zone, "%s (%s): unpaused, it grabs him" % [file, action])
+				check_eq(gs.hearts, 14, "%s (%s): without hurting" % [file, action])
+			else:
+				check(gs.hearts < 14, "%s (%s): unpaused, it hurts" % [file, action])
 			await until(func() -> bool: return player.get("held_by") == null and state() == "idle", 600)
 			await frames(90)
 

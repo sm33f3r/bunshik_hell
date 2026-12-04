@@ -162,7 +162,7 @@ func test_the_table_chopsticks_still_grab_him_and_no_item_falls_on_a_table() -> 
 	zone.global_position.y = table.top
 	var grabbed: bool = await until(func() -> bool: return player.get("held_by") != null, 900)
 	check(grabbed, "they grabbed him: " + describe())
-	check_eq(gs.hearts, 13, "half a heart, as before")
+	check_eq(gs.hearts, 14, "the grab costs nothing")
 	for i: int in 4:
 		Input.action_press("move_right" if i % 2 == 0 else "move_left")
 		await frames(3)

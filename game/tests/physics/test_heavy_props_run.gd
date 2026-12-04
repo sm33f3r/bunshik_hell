@@ -42,19 +42,18 @@ func setup_kitchen() -> void:
 	await frames(3)
 
 
-## The 간장 bottle is solid to the 라면 too, and comes back (required for progress): taken away as needed.
+## So that only a prop can be what is in the 라면's way. The 간장 bottle is solid to it too, stands on a spot picked
+## at random for each new game (one of them right beside the ladle and the spoon), and comes back when taken away
+## (required for progress). So it stays alive, and no new one comes, but out of the physics world: neither a body
+## nor the 라면's hop probe finds it. (A collision exception would not do: the probe does not look at those.)
 func clear_all_but_the_ramen() -> void:
 	for node: Node in tree.get_nodes_in_group("enemies"):
 		var file: String = (node.get_script() as Script).resource_path.get_file()
-		if file != "ramen.gd" and node.get("alive"):
+		if file == "ganjang_bottle.gd":
+			(node as CharacterBody3D).collision_layer = 0
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+		elif file != "ramen.gd" and node.get("alive"):
 			node.call("take_away", 0.0, 0.01)
-
-
-## So that only the prop can be what stops it.
-func ignore_the_rest(r: RamenScript) -> void:
-	for node: Node in tree.get_nodes_in_group("enemies"):
-		if node != r:
-			r.add_collision_exception_with(node)
 
 
 ## The 라면 out of the way and not moving.
@@ -351,7 +350,6 @@ func test_the_ramen_hops_over_each_used_prop() -> void:
 		var left: float = left_of(object)
 		var highest: float = 0.0
 		for i: int in 300:
-			ignore_the_rest(r) # a bottle spot lies right beside the spoon
 			await tree.physics_frame
 			highest = maxf(highest, r.global_position.y - floor_y())
 			if r.global_position.x < left - half:
