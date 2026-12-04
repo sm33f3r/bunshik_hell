@@ -249,7 +249,7 @@ func test_the_heavy_objects_are_the_3c_i_c_ones_with_unchanged_values_and_the_wo
 		if entry.group == "chop":
 			var worker: String = String(entry.params.get("worker_id", ""))
 			check(workers.has(worker), "the worker %s has a container to drop him into" % worker)
-	check_eq(workers.size(), 4, "a worker for every table")
+	check_eq(workers.size(), 8, "two workers a table, each with a container")
 
 
 func test_every_table_has_a_cup_and_a_bowl_that_do_not_touch_each_other_or_the_heavy_objects() -> void:

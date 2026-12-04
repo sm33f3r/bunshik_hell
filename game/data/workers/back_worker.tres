@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/back_worker_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+seat_height_cm = 45.0
+knee_height_cm = 55.0
+thigh_cm = 48.0
+hip_breadth_cm = 36.0
+shoulder_above_seat_cm = 59.0
+sitting_height_cm = 89.0
+shoulder_breadth_cm = 45.0
+waist_breadth_cm = 32.0
+chest_depth_cm = 23.0
+head_height_cm = 23.0
+head_breadth_cm = 15.5
+upper_arm_cm = 33.0
+forearm_cm = 26.0
+table_clear_cm = 3.0

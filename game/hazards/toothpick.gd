@@ -61,6 +61,7 @@ func _build_picture() -> void:
 	hand.name = "Hand"
 	_pick_rig.add_child(hand)
 	hand.build(_pick_length_m, tdef.hand_length_cm * _scale())
+	(hand.get_node("Forearm") as Node3D).visible = false # the worker's own arm reaches to it
 	# Her shadow: an ellipse on the surface that grows while he is being aimed at.
 	_pick_shadow = MeshInstance3D.new()
 	_pick_shadow.name = "PickShadow"
@@ -85,7 +86,7 @@ func _hide_picture() -> void:
 ## zone's phase, like PrologueActor.apply is of the director's.
 func tip_position() -> Vector3:
 	var origin: Vector3 = _origin()
-	var rest: float = origin.y + ActorScript.REST_HEIGHT
+	var rest: float = origin.y + tdef.rest_height_m
 	var down: float = origin.y + 0.02
 	var pulled: float = origin.y + ActorScript.PULL_HEIGHT + ActorScript.PULL_BACK
 	var x: float = strike_x
@@ -102,6 +103,12 @@ func tip_position() -> Vector3:
 			var u: float = smoothstep(0.0, 1.0, clampf(1.0 - timer / maxf(def.recover_s, 0.001), 0.0, 1.0))
 			return Vector3(x, lerpf(down, rest, u), origin.z)
 	return Vector3(x, rest, origin.z)
+
+
+## Where the arm joins the hand that holds the pick (world space).
+func wrist_point() -> Vector3:
+	var hand_len: float = tdef.hand_length_cm * _scale()
+	return tip_position() + Vector3(0.0, _pick_length_m - HandScript.GRIP_BELOW_TOP_M + hand_len, hand_len * 0.03)
 
 
 ## 0..1 through the telegraph.

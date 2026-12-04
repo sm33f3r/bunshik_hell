@@ -57,6 +57,8 @@ class Foot extends RefCounted:
 @export var m_per_cm: float = -1.0
 ## false: the feet stay at rest (tests).
 @export var enabled: bool = true
+## Whose feet they are: the back worker of the same id draws the legs down to them.
+@export var worker_id: String = ""
 
 var feet: Array[Foot] = []
 ## Tests set this; in a scene the first node of group "player" is used.

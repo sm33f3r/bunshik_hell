@@ -47,3 +47,46 @@ static func glow_material(color: Color, emissive: bool = false) -> StandardMater
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return mat
+
+
+## An open round wall (a cup's side) from `bottom_radius` to `top_radius`, standing on `at`; drawn from both sides.
+static func add_shell(parent: Node3D, mesh_name: String, bottom_radius: float, top_radius: float, height: float,
+		color: Color, at: Vector3, closed_bottom: bool = false) -> MeshInstance3D:
+	var mesh: CylinderMesh = CylinderMesh.new()
+	mesh.bottom_radius = bottom_radius
+	mesh.top_radius = top_radius
+	mesh.height = height
+	mesh.cap_top = false
+	mesh.cap_bottom = closed_bottom
+	var instance: MeshInstance3D = PrologueSetScript.add_mesh(parent, mesh_name, mesh, color, at + Vector3(0.0, height * 0.5, 0.0))
+	(instance.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	return instance
+
+
+## A round limb from `a` to `b` (in the parent's space): make it once, then place it with set_segment.
+static func add_segment(parent: Node3D, mesh_name: String, radius: float, color: Color) -> MeshInstance3D:
+	var mesh: CapsuleMesh = CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0 + 1.0
+	return PrologueSetScript.add_mesh(parent, mesh_name, mesh, color, Vector3.ZERO)
+
+
+static func set_segment(segment: MeshInstance3D, a: Vector3, b: Vector3) -> void:
+	var mesh: CapsuleMesh = segment.mesh as CapsuleMesh
+	var length: float = a.distance_to(b)
+	mesh.height = length + mesh.radius * 2.0
+	var up: Vector3 = (b - a) / length if length > 0.001 else Vector3.UP
+	var side: Vector3 = up.cross(Vector3.BACK)
+	if side.length() < 0.001:
+		side = up.cross(Vector3.RIGHT)
+	side = side.normalized()
+	segment.transform = Transform3D(Basis(side, up, side.cross(up)), (a + b) * 0.5)
+
+
+static func add_ball(parent: Node3D, mesh_name: String, size: Vector3, color: Color, at: Vector3) -> MeshInstance3D:
+	var mesh: SphereMesh = SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	var ball: MeshInstance3D = PrologueSetScript.add_mesh(parent, mesh_name, mesh, color, at)
+	ball.scale = size
+	return ball

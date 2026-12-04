@@ -186,8 +186,8 @@ func test_toothpick_workers_sit_at_tables_2_and_4_and_every_worker_has_exactly_o
 	var chopstick_tables: Array[String] = []
 	for entry: Resource in kitchen.spawns:
 		var worker: String = String(entry.params.get("worker_id", ""))
-		if worker == "":
-			continue
+		if worker == "" or entry.group == "feet" or entry.group == "worker":
+			continue # his feet and his body, not a tool
 		tools[worker] = int(tools.get(worker, 0)) + 1
 		var path: String = entry.scene.resource_path
 		if path.ends_with("worker_toothpick.tscn"):
@@ -199,8 +199,8 @@ func test_toothpick_workers_sit_at_tables_2_and_4_and_every_worker_has_exactly_o
 	toothpick_tables.sort()
 	check_eq(toothpick_tables, ["k1_t2", "k1_t4"] as Array[String], "one toothpick worker at tables 2 and 4")
 	chopstick_tables.sort()
-	check_eq(chopstick_tables, ["k1_t1", "k1_t2", "k1_t3", "k1_t4"] as Array[String], "the chopsticks workers are all still there")
-	check_eq(tools.size(), 6, "six workers")
+	check_eq(chopstick_tables, ["k1_t1", "k1_t1", "k1_t2", "k1_t3", "k1_t3", "k1_t4"] as Array[String], "six chopsticks workers")
+	check_eq(tools.size(), 8, "eight workers")
 	for worker: String in tools:
 		check_eq(tools[worker], 1, "%s holds exactly one tool" % worker)
 

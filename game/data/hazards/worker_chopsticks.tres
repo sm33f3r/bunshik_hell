@@ -26,3 +26,4 @@ throw_clearance_m = 1.0
 strand_length_m = 1.4
 stick_color = Color(0.9, 0.76, 0.5, 1)
 stick_thickness_m = 0.17
+stick_length_cm = 23.0

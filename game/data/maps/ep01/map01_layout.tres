@@ -38,6 +38,9 @@
 [ext_resource type="PackedScene" path="res://hazards/worker_feet.tscn" id="sc_wfeet"]
 [ext_resource type="PackedScene" path="res://hazards/worker_toothpick.tscn" id="sc_wpick"]
 [ext_resource type="PackedScene" path="res://enemies/ramen_spawner.tscn" id="sc_spawner"]
+[ext_resource type="PackedScene" path="res://hazards/back_worker.tscn" id="sc_wbody"]
+[ext_resource type="Script" path="res://maps/layout/side_worker_placement.gd" id="s_side"]
+[ext_resource type="Resource" path="res://data/workers/gap_worker.tres" id="d_gap"]
 
 [sub_resource type="Resource" id="plat_prologue_exit_table"]
 script = ExtResource("s_plat")
@@ -1248,12 +1251,13 @@ id = "kitchen_room_floor"
 kind = "floor"
 host = "kitchen_floor"
 after_gap_cm = 344.0
-length_cm = 680
+length_cm = 1020
 thickness_cm = 30
 chain = false
 main_path = false
 color = Color(0.230, 0.230, 0.240, 1)
 wall_cm = 60.0
+climb_spacing_max_m = 75.0
 
 [sub_resource type="Resource" id="door_kitchen_arrival"]
 script = ExtResource("s_door")
@@ -1276,9 +1280,12 @@ zone_width_m = 2.0
 [sub_resource type="Resource" id="wall_kitchen_room"]
 script = ExtResource("s_wall")
 platform_id = "kitchen_room_floor"
-extra_left_m = 14.0
-height_cm = 165.0
+extra_left_m = 40.0
+height_cm = 270.0
 color = Color(0.250, 0.260, 0.280, 1)
+extra_right_m = 40.0
+gap_cm = 110.0
+shelf_gap_cm = 8.0
 
 [sub_resource type="Resource" id="cp_kitchen_room"]
 script = ExtResource("s_cp")
@@ -1289,49 +1296,56 @@ lift_m = 0.5
 requires_flag = "ramen1_defeated"
 
 ; ---------------------------------------------------------------------------------------------------
-; Task 3c-ii-a (K1, the start of the kitchen): the break-table area. Four break tables in a row over the
-; room's floor lane, at the kitchen front's table-top height; chair steps up from the lane at the left of the
-; first table and down at the right of the last; a temporary end wall after the lane. Hot containers (a cup and
-; a bowl) on every table, a worker's chopsticks over every table (they carry him to a container if he does not
-; wiggle free), pairs of a worker's feet under the tables (data: how many per table), the heavy objects of
-; 3c-i-c again (the same defs), and the spawner of the later ramen (data/spawns/ramen_spawn_k1.tres).
+; Task 3c-ii-a (K1, the start of the kitchen), rebuilt in 3c-ii-a2: the break-table area. Four long, deep break
+; tables in a row over the room's floor lane, at the kitchen front's table-top height; chair steps up from the lane
+; at the left of the first table and down at the right of the last; a temporary end wall after the lane. The back
+; wall stands far behind: workers sit between it and the tables. Between tables 2 and 3 the gap is far too wide to
+; jump: the gap worker's hand and shoulder are the way (data/workers/gap_worker.tres), and his chair and legs close
+; the floor under him. Hot containers (a cup or a bowl per worker), their tools over the tables, their feet under
+; them, the heavy objects of 3c-i-c (the same defs; the shelf is a rack just behind the lane) and the spawner of
+; the later ramen (data/spawns/ramen_spawn_k1.tres).
 ; ---------------------------------------------------------------------------------------------------
 
 [sub_resource type="Resource" id="plat_k1_t1"]
 script = ExtResource("s_plat")
 id = "k1_t1"
 kind = "table"
-length_cm = 66
+length_cm = 138
 host = "kitchen_room_floor"
 anchor = "at"
 along_cm = 226.0
 rise_basis = "cm"
 rise_cm = 81.1
 color = Color(0.690, 0.541, 0.353, 1)
+depth_cm = 70.0
 
 [sub_resource type="Resource" id="plat_k1_t2"]
 script = ExtResource("s_plat")
 id = "k1_t2"
 kind = "table"
-length_cm = 70
+length_cm = 138
 gap_fraction = 0.55
 color = Color(0.651, 0.502, 0.329, 1)
+depth_cm = 70.0
 
 [sub_resource type="Resource" id="plat_k1_t3"]
 script = ExtResource("s_plat")
 id = "k1_t3"
 kind = "table"
-length_cm = 66
-gap_fraction = 0.55
+length_cm = 138
+gap_fraction = 0.0
 color = Color(0.725, 0.576, 0.384, 1)
+depth_cm = 70.0
+gap_cm = 70.0
 
 [sub_resource type="Resource" id="plat_k1_t4"]
 script = ExtResource("s_plat")
 id = "k1_t4"
 kind = "table"
-length_cm = 70
+length_cm = 138
 gap_fraction = 0.55
 color = Color(0.690, 0.541, 0.353, 1)
+depth_cm = 70.0
 
 [sub_resource type="Resource" id="plat_chair_k1_l"]
 script = ExtResource("s_plat")
@@ -1370,7 +1384,7 @@ script = ExtResource("s_hot")
 id = "k1_cup_t1"
 kind = "hot_container"
 platform_id = "k1_t1"
-along_m = 3.2
+along_m = 3.6
 width_cm = 8.5
 height_cm = 11.0
 def = ExtResource("d_cup")
@@ -1381,77 +1395,77 @@ script = ExtResource("s_hot")
 id = "k1_bowl_t1"
 kind = "hot_container"
 platform_id = "k1_t1"
-along_m = 8.2
+along_m = 20.5
 width_cm = 15.0
 height_cm = 7.5
 def = ExtResource("d_bowl")
-worker_id = "w1"
+worker_id = "w2"
 
 [sub_resource type="Resource" id="fx_k1_bowl_t2"]
 script = ExtResource("s_hot")
 id = "k1_bowl_t2"
 kind = "hot_container"
 platform_id = "k1_t2"
-along_m = 3.0
+along_m = 3.4
 width_cm = 15.0
 height_cm = 7.5
 def = ExtResource("d_bowl")
-worker_id = "w2"
+worker_id = "w3"
 
 [sub_resource type="Resource" id="fx_k1_cup_t2"]
 script = ExtResource("s_hot")
 id = "k1_cup_t2"
 kind = "hot_container"
 platform_id = "k1_t2"
-along_m = 9.5
+along_m = 20.4
 width_cm = 8.5
 height_cm = 11.0
 def = ExtResource("d_cup")
-worker_id = "w2"
+worker_id = "w4"
 
 [sub_resource type="Resource" id="fx_k1_cup_t3"]
 script = ExtResource("s_hot")
 id = "k1_cup_t3"
 kind = "hot_container"
 platform_id = "k1_t3"
-along_m = 2.5
+along_m = 3.6
 width_cm = 8.5
 height_cm = 11.0
 def = ExtResource("d_cup")
-worker_id = "w3"
+worker_id = "w5"
 
 [sub_resource type="Resource" id="fx_k1_bowl_t3"]
 script = ExtResource("s_hot")
 id = "k1_bowl_t3"
 kind = "hot_container"
 platform_id = "k1_t3"
-along_m = 8.8
+along_m = 20.5
 width_cm = 15.0
 height_cm = 7.5
 def = ExtResource("d_bowl")
-worker_id = "w3"
+worker_id = "w6"
 
 [sub_resource type="Resource" id="fx_k1_bowl_t4"]
 script = ExtResource("s_hot")
 id = "k1_bowl_t4"
 kind = "hot_container"
 platform_id = "k1_t4"
-along_m = 2.6
+along_m = 3.4
 width_cm = 15.0
 height_cm = 7.5
 def = ExtResource("d_bowl")
-worker_id = "w4"
+worker_id = "w7"
 
 [sub_resource type="Resource" id="fx_k1_cup_t4"]
 script = ExtResource("s_hot")
 id = "k1_cup_t4"
 kind = "hot_container"
 platform_id = "k1_t4"
-along_m = 6.0
+along_m = 20.4
 width_cm = 8.5
 height_cm = 11.0
 def = ExtResource("d_cup")
-worker_id = "w4"
+worker_id = "w8"
 
 [sub_resource type="Resource" id="fx_k1_ttukbaegi"]
 script = ExtResource("s_heavy")
@@ -1491,7 +1505,7 @@ script = ExtResource("s_heavy")
 id = "k1_ladle"
 kind = "heavy_object"
 platform_id = "k1_t2"
-along_m = 6.4
+along_m = 12.0
 mount_cm = 0.0
 width_cm = 12.0
 height_cm = 3.0
@@ -1502,7 +1516,7 @@ script = ExtResource("s_heavy")
 id = "k1_spoon"
 kind = "heavy_object"
 platform_id = "k1_t3"
-along_m = 5.6
+along_m = 12.0
 mount_cm = 0.0
 width_cm = 10.0
 height_cm = 2.0
@@ -1513,122 +1527,221 @@ script = ExtResource("s_heavy")
 id = "k1_chopsticks"
 kind = "heavy_object"
 platform_id = "k1_t4"
-along_m = 9.2
+along_m = 12.0
 mount_cm = 0.0
 width_cm = 11.0
 height_cm = 1.5
 def = ExtResource("h_chopsticks")
 
-[sub_resource type="Resource" id="sp_k1_chop1"]
+; Eight workers sit behind the break tables, two a table (Task 3c-ii-a2). Each has a body, ONE tool (chopsticks:
+; grab only; toothpick: the stab) set by which tool entry carries his worker_id, a pair of feet under the table
+; and a cup or a bowl in front of him.
+[sub_resource type="Resource" id="sp_k1_body_w1"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t1"
+scene = ExtResource("sc_wbody")
+along_m = 6.0
+params = {"worker_id": "w1", "shirt_color": Color(0.62, 0.3, 0.24, 1)}
+group = "worker"
+
+[sub_resource type="Resource" id="sp_k1_chop_w1"]
 script = ExtResource("s_spawn")
 platform_id = "k1_t1"
 scene = ExtResource("sc_wchop")
-along_m = 6
+along_m = 6.0
 size_cm = 40
 params = {"worker_id": "w1"}
 group = "chop"
 
-[sub_resource type="Resource" id="sp_k1_chop2"]
-script = ExtResource("s_spawn")
-platform_id = "k1_t2"
-scene = ExtResource("sc_wchop")
-along_m = 6
-size_cm = 40
-params = {"worker_id": "w2"}
-group = "chop"
-
-[sub_resource type="Resource" id="sp_k1_chop3"]
-script = ExtResource("s_spawn")
-platform_id = "k1_t3"
-scene = ExtResource("sc_wchop")
-along_m = 6
-size_cm = 40
-params = {"worker_id": "w3"}
-group = "chop"
-
-[sub_resource type="Resource" id="sp_k1_chop4"]
-script = ExtResource("s_spawn")
-platform_id = "k1_t4"
-scene = ExtResource("sc_wchop")
-along_m = 6
-size_cm = 40
-params = {"worker_id": "w4"}
-group = "chop"
-
-; Workers with a toothpick instead of chopsticks (data: which worker holds what). They sit at tables 2 and 4,
-; alongside the chopsticks workers: the only stabbing hazard of the kitchen.
-[sub_resource type="Resource" id="sp_k1_pick2"]
-script = ExtResource("s_spawn")
-platform_id = "k1_t2"
-scene = ExtResource("sc_wpick")
-along_m = 4.8
-size_cm = 40
-params = {"worker_id": "w2t"}
-group = "pick"
-
-[sub_resource type="Resource" id="sp_k1_pick4"]
-script = ExtResource("s_spawn")
-platform_id = "k1_t4"
-scene = ExtResource("sc_wpick")
-along_m = 8
-size_cm = 40
-params = {"worker_id": "w4t"}
-group = "pick"
-
-[sub_resource type="Resource" id="sp_k1_feet1_1"]
+[sub_resource type="Resource" id="sp_k1_feet_w1"]
 script = ExtResource("s_spawn")
 platform_id = "kitchen_room_floor"
 scene = ExtResource("sc_wfeet")
 from_id = "k1_t1"
-along_m = -5.7
+along_m = -18.09
+params = {"worker_id": "w1"}
 group = "feet"
 
-[sub_resource type="Resource" id="sp_k1_feet2_1"]
+[sub_resource type="Resource" id="sp_k1_body_w2"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t1"
+scene = ExtResource("sc_wbody")
+along_m = 18.0
+params = {"worker_id": "w2", "shirt_color": Color(0.28, 0.45, 0.34, 1)}
+group = "worker"
+
+[sub_resource type="Resource" id="sp_k1_chop_w2"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t1"
+scene = ExtResource("sc_wchop")
+along_m = 18.0
+size_cm = 40
+params = {"worker_id": "w2"}
+group = "chop"
+
+[sub_resource type="Resource" id="sp_k1_feet_w2"]
+script = ExtResource("s_spawn")
+platform_id = "kitchen_room_floor"
+scene = ExtResource("sc_wfeet")
+from_id = "k1_t1"
+along_m = -6.09
+params = {"worker_id": "w2"}
+group = "feet"
+
+[sub_resource type="Resource" id="sp_k1_body_w3"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t2"
+scene = ExtResource("sc_wbody")
+along_m = 6.0
+params = {"worker_id": "w3", "shirt_color": Color(0.45, 0.32, 0.52, 1)}
+group = "worker"
+
+[sub_resource type="Resource" id="sp_k1_pick_w3"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t2"
+scene = ExtResource("sc_wpick")
+along_m = 6.0
+size_cm = 40
+params = {"worker_id": "w3"}
+group = "pick"
+
+[sub_resource type="Resource" id="sp_k1_feet_w3"]
 script = ExtResource("s_spawn")
 platform_id = "kitchen_room_floor"
 scene = ExtResource("sc_wfeet")
 from_id = "k1_t2"
-along_m = -9.0
+along_m = -18.09
+params = {"worker_id": "w3"}
 group = "feet"
 
-[sub_resource type="Resource" id="sp_k1_feet2_2"]
+[sub_resource type="Resource" id="sp_k1_body_w4"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t2"
+scene = ExtResource("sc_wbody")
+along_m = 18.0
+params = {"worker_id": "w4", "shirt_color": Color(0.7, 0.55, 0.22, 1)}
+group = "worker"
+
+[sub_resource type="Resource" id="sp_k1_chop_w4"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t2"
+scene = ExtResource("sc_wchop")
+along_m = 18.0
+size_cm = 40
+params = {"worker_id": "w4"}
+group = "chop"
+
+[sub_resource type="Resource" id="sp_k1_feet_w4"]
 script = ExtResource("s_spawn")
 platform_id = "kitchen_room_floor"
 scene = ExtResource("sc_wfeet")
 from_id = "k1_t2"
-along_m = -3.2
+along_m = -6.09
+params = {"worker_id": "w4"}
 group = "feet"
 
-[sub_resource type="Resource" id="sp_k1_feet3_1"]
+[sub_resource type="Resource" id="sp_k1_body_w5"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t3"
+scene = ExtResource("sc_wbody")
+along_m = 6.0
+params = {"worker_id": "w5", "shirt_color": Color(0.3, 0.42, 0.62, 1)}
+group = "worker"
+
+[sub_resource type="Resource" id="sp_k1_chop_w5"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t3"
+scene = ExtResource("sc_wchop")
+along_m = 6.0
+size_cm = 40
+params = {"worker_id": "w5"}
+group = "chop"
+
+[sub_resource type="Resource" id="sp_k1_feet_w5"]
 script = ExtResource("s_spawn")
 platform_id = "kitchen_room_floor"
 scene = ExtResource("sc_wfeet")
 from_id = "k1_t3"
-along_m = -8.5
+along_m = -18.09
+params = {"worker_id": "w5"}
 group = "feet"
 
-[sub_resource type="Resource" id="sp_k1_feet3_2"]
+[sub_resource type="Resource" id="sp_k1_body_w6"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t3"
+scene = ExtResource("sc_wbody")
+along_m = 18.0
+params = {"worker_id": "w6", "shirt_color": Color(0.58, 0.4, 0.3, 1)}
+group = "worker"
+
+[sub_resource type="Resource" id="sp_k1_chop_w6"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t3"
+scene = ExtResource("sc_wchop")
+along_m = 18.0
+size_cm = 40
+params = {"worker_id": "w6"}
+group = "chop"
+
+[sub_resource type="Resource" id="sp_k1_feet_w6"]
 script = ExtResource("s_spawn")
 platform_id = "kitchen_room_floor"
 scene = ExtResource("sc_wfeet")
 from_id = "k1_t3"
-along_m = -3.0
+along_m = -6.09
+params = {"worker_id": "w6"}
 group = "feet"
 
-[sub_resource type="Resource" id="sp_k1_feet4_1"]
+[sub_resource type="Resource" id="sp_k1_body_w7"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t4"
+scene = ExtResource("sc_wbody")
+along_m = 6.0
+params = {"worker_id": "w7", "shirt_color": Color(0.24, 0.5, 0.52, 1)}
+group = "worker"
+
+[sub_resource type="Resource" id="sp_k1_chop_w7"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t4"
+scene = ExtResource("sc_wchop")
+along_m = 6.0
+size_cm = 40
+params = {"worker_id": "w7"}
+group = "chop"
+
+[sub_resource type="Resource" id="sp_k1_feet_w7"]
 script = ExtResource("s_spawn")
 platform_id = "kitchen_room_floor"
 scene = ExtResource("sc_wfeet")
 from_id = "k1_t4"
-along_m = -9.0
+along_m = -18.09
+params = {"worker_id": "w7"}
 group = "feet"
 
-[sub_resource type="Resource" id="sp_k1_feet4_2"]
+[sub_resource type="Resource" id="sp_k1_body_w8"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t4"
+scene = ExtResource("sc_wbody")
+along_m = 18.0
+params = {"worker_id": "w8", "shirt_color": Color(0.66, 0.34, 0.45, 1)}
+group = "worker"
+
+[sub_resource type="Resource" id="sp_k1_pick_w8"]
+script = ExtResource("s_spawn")
+platform_id = "k1_t4"
+scene = ExtResource("sc_wpick")
+along_m = 18.0
+size_cm = 40
+params = {"worker_id": "w8"}
+group = "pick"
+
+[sub_resource type="Resource" id="sp_k1_feet_w8"]
 script = ExtResource("s_spawn")
 platform_id = "kitchen_room_floor"
 scene = ExtResource("sc_wfeet")
 from_id = "k1_t4"
-along_m = -3.2
+along_m = -6.09
+params = {"worker_id": "w8"}
 group = "feet"
 
 ; The later ramen of the room: one spawner, all of it data (data/spawns/ramen_spawn_k1.tres).
@@ -1639,16 +1752,32 @@ scene = ExtResource("sc_spawner")
 along_m = 14.0
 group = "spawner"
 
+; The gap worker (Task 3c-ii-a2): in profile in the lane plane between tables 2 and 3, the only way across. And an
+; empty slot for a second side worker (no puzzle built for it yet).
+[sub_resource type="Resource" id="side_gap"]
+script = ExtResource("s_side")
+id = "gap_worker"
+floor_platform_id = "kitchen_room_floor"
+left_platform_id = "k1_t2"
+right_platform_id = "k1_t3"
+def = ExtResource("d_gap")
+
+[sub_resource type="Resource" id="side_slot_2"]
+script = ExtResource("s_side")
+id = "side_worker_2"
+enabled = false
+
 [sub_resource type="Resource" id="sec_kitchen"]
 script = ExtResource("s_section")
 id = "kitchen"
 platforms = Array[ExtResource("s_plat")]([SubResource("plat_kitchen_room_floor"), SubResource("plat_k1_t1"), SubResource("plat_k1_t2"), SubResource("plat_k1_t3"), SubResource("plat_k1_t4"), SubResource("plat_chair_k1_l"), SubResource("plat_chair_k1_r")])
-spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k1_chop1"), SubResource("sp_k1_chop2"), SubResource("sp_k1_chop3"), SubResource("sp_k1_chop4"), SubResource("sp_k1_pick2"), SubResource("sp_k1_pick4"), SubResource("sp_k1_feet1_1"), SubResource("sp_k1_feet2_1"), SubResource("sp_k1_feet2_2"), SubResource("sp_k1_feet3_1"), SubResource("sp_k1_feet3_2"), SubResource("sp_k1_feet4_1"), SubResource("sp_k1_feet4_2"), SubResource("sp_k1_spawner")])
+spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k1_chop_w1"), SubResource("sp_k1_chop_w2"), SubResource("sp_k1_chop_w4"), SubResource("sp_k1_chop_w5"), SubResource("sp_k1_chop_w6"), SubResource("sp_k1_chop_w7"), SubResource("sp_k1_pick_w3"), SubResource("sp_k1_pick_w8"), SubResource("sp_k1_feet_w1"), SubResource("sp_k1_feet_w2"), SubResource("sp_k1_feet_w3"), SubResource("sp_k1_feet_w4"), SubResource("sp_k1_feet_w5"), SubResource("sp_k1_feet_w6"), SubResource("sp_k1_feet_w7"), SubResource("sp_k1_feet_w8"), SubResource("sp_k1_body_w1"), SubResource("sp_k1_body_w2"), SubResource("sp_k1_body_w3"), SubResource("sp_k1_body_w4"), SubResource("sp_k1_body_w5"), SubResource("sp_k1_body_w6"), SubResource("sp_k1_body_w7"), SubResource("sp_k1_body_w8"), SubResource("sp_k1_spawner")])
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_kitchen_room")])
 fixtures = Array[ExtResource("s_fix")]([SubResource("door_kitchen_arrival"), SubResource("fx_k1_cup_t1"), SubResource("fx_k1_bowl_t1"), SubResource("fx_k1_bowl_t2"), SubResource("fx_k1_cup_t2"), SubResource("fx_k1_cup_t3"), SubResource("fx_k1_bowl_t3"), SubResource("fx_k1_bowl_t4"), SubResource("fx_k1_cup_t4"), SubResource("fx_k1_ttukbaegi"), SubResource("fx_k1_pot"), SubResource("fx_k1_steel_bowl"), SubResource("fx_k1_ladle"), SubResource("fx_k1_spoon"), SubResource("fx_k1_chopsticks")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_kitchen_room")])
 end_wall_text = "[dev] 3c-ii"
 end_wall_after = "kitchen_room_floor"
+side_workers = Array[ExtResource("s_side")]([SubResource("side_gap"), SubResource("side_slot_2")])
 
 [resource]
 script = ExtResource("s_layout")

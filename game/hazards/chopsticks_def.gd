@@ -30,3 +30,6 @@ extends "res://hazards/strike_def.gd"
 ## ones (나무젓가락): light wood, square-ish, a little thicker.
 @export var stick_color: Color = Color(0.72, 0.74, 0.78)
 @export var stick_thickness_m: float = 0.12
+## The length of the sticks as drawn (real cm). Above 0 they are a person's: held by a worker and staying on whoever
+## they hold. 0 = the old long sticks coming down out of the picture.
+@export var stick_length_cm: float = 0.0

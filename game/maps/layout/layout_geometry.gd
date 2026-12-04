@@ -10,6 +10,8 @@ const SpawnEntryScript := preload("res://maps/layout/spawn_entry.gd")
 const CheckpointDefScript := preload("res://maps/layout/checkpoint_def.gd")
 const PromptTriggerScript := preload("res://maps/layout/prompt_trigger.gd")
 const JumpReachScript := preload("res://maps/layout/jump_reach.gd")
+const SideWorkerPlacementScript := preload("res://maps/layout/side_worker_placement.gd")
+const SideWorkerFrameScript := preload("res://maps/layout/side_worker_frame.gd")
 
 ## Used when validate() is not given a layout.
 const DEFAULT_HEADROOM_M: float = 0.9
@@ -100,7 +102,7 @@ static func _place_relative(p: Placed, reach: JumpReachScript, anchor: Dictionar
 			p.left = (host.right if host != null else base_left) - def.along_cm * reach.m_per_cm - length
 			p.gap_m = 0.0
 		_:
-			p.gap_m = def.gap_fraction * reach.jump_distance
+			p.gap_m = def.gap_fraction * reach.jump_distance + def.gap_cm * reach.m_per_cm
 			p.left = base_left + p.gap_m
 	p.right = p.left + length
 	p.thickness = def.thickness_cm * reach.m_per_cm
@@ -292,6 +294,90 @@ static func lowest_top(placed: Array[Placed]) -> float:
 	return low
 
 
+# --- Side workers ------------------------------------------------------------------------------------
+
+## The side workers that are really there (not the empty slots).
+static func side_workers(layout: MapLayoutScript) -> Array[SideWorkerPlacementScript]:
+	var out: Array[SideWorkerPlacementScript] = []
+	if layout == null:
+		return out
+	for section: MapSectionScript in layout.sections:
+		for worker: SideWorkerPlacementScript in section.side_workers:
+			if worker.active():
+				out.append(worker)
+	return out
+
+
+## Where the parts of a side worker are (null when a platform he names is not there).
+static func worker_frame(placed: Array[Placed], worker: SideWorkerPlacementScript, m_per_cm: float) -> SideWorkerFrameScript:
+	var left: Placed = find(placed, worker.left_platform_id)
+	var lane: Placed = find(placed, worker.floor_platform_id)
+	if left == null or lane == null or not worker.active():
+		return null
+	var frame: SideWorkerFrameScript = SideWorkerFrameScript.new()
+	frame.setup(worker.def, m_per_cm, left.right, left.top, lane.top)
+	return frame
+
+
+## His hand (at rest and raised) and his shoulder as places the 떡 can be, for the checks: <worker id>_hand,
+## _hand_raised and _shoulder, in that order. They are not platforms of the map.
+static func worker_places(placed: Array[Placed], worker: SideWorkerPlacementScript, m_per_cm: float) -> Array[Placed]:
+	var out: Array[Placed] = []
+	var f: SideWorkerFrameScript = worker_frame(placed, worker, m_per_cm)
+	if f == null:
+		return out
+	var spans: Array = [
+		["hand", f.rest.x - f.palm_length * 0.5, f.rest.x + f.palm_length * 0.5, f.rest.y],
+		["hand_raised", f.raised.x - f.palm_length * 0.5, f.raised.x + f.palm_length * 0.5, f.raised.y],
+		["shoulder", f.torso.position.x, f.torso.end.x, f.shoulder_top],
+	]
+	for span: Array in spans:
+		var def: PlatformDefScript = PlatformDefScript.new()
+		def.id = "%s_%s" % [worker.id, span[0]]
+		def.kind = "block"
+		def.chain = false
+		def.main_path = false
+		var p: Placed = Placed.new()
+		p.def = def
+		p.section_id = find(placed, worker.left_platform_id).section_id
+		p.index = -1
+		p.chain = false
+		p.left = span[1]
+		p.right = span[2]
+		p.top = span[3]
+		out.append(p)
+	return out
+
+
+## A floor lane as the stretches a body can walk: cut where a side worker's chair and legs close it.
+static func lane_stretches(lane: Placed, placed: Array[Placed], layout: MapLayoutScript, m_per_cm: float) -> Array[Placed]:
+	var blocks: Array[Vector2] = []
+	for worker: SideWorkerPlacementScript in side_workers(layout):
+		if worker.floor_platform_id == lane.def.id:
+			var f: SideWorkerFrameScript = worker_frame(placed, worker, m_per_cm)
+			if f != null:
+				blocks.append(f.floor_block())
+	if blocks.is_empty():
+		return [lane] as Array[Placed]
+	blocks.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	blocks.append(Vector2(lane.right, lane.right))
+	var out: Array[Placed] = []
+	var from: float = lane.left
+	for block: Vector2 in blocks:
+		var p: Placed = Placed.new()
+		p.def = lane.def
+		p.section_id = lane.section_id
+		p.index = lane.index
+		p.chain = false
+		p.left = from
+		p.right = block.x
+		p.top = lane.top
+		p.thickness = lane.thickness
+		out.append(p)
+		from = block.y
+	return out
+
+
 ## The floor lane under x (null where there is none).
 static func floor_at(placed: Array[Placed], x: float) -> Placed:
 	for p: Placed in placed:
@@ -340,10 +426,50 @@ static func validate(placed: Array[Placed], reach: JumpReachScript, layout: MapL
 			continue
 		if p.prev.def.kind == "floor":
 			continue # the first table of a room of its own: he gets up to it by the chair steps (checked with the lane)
+		if _bridge_of(p, layout) != null:
+			continue # not a jump: a side worker is the way (checked below)
 		_validate_step(p, reach, problems)
 	_validate_sills(placed, reach, problems)
 	_validate_lane(placed, reach, layout, problems)
+	_validate_side_workers(placed, reach, layout, problems)
 	return problems
+
+
+## The side worker who bridges the gap before this platform (null = none).
+static func _bridge_of(p: Placed, layout: MapLayoutScript) -> SideWorkerPlacementScript:
+	for worker: SideWorkerPlacementScript in side_workers(layout):
+		if worker.right_platform_id == p.def.id and p.prev != null and worker.left_platform_id == p.prev.def.id:
+			return worker
+	return null
+
+
+## A side worker's way across: from the left table onto his resting hand, from the raised hand to his shoulder, from
+## the shoulder to the right table; none of it can be skipped, and the floor under him is really closed.
+static func _validate_side_workers(placed: Array[Placed], reach: JumpReachScript, layout: MapLayoutScript, problems: Array[String]) -> void:
+	for worker: SideWorkerPlacementScript in side_workers(layout):
+		var label: String = "side worker '%s'" % worker.id
+		var left: Placed = find(placed, worker.left_platform_id)
+		var right: Placed = find(placed, worker.right_platform_id)
+		var f: SideWorkerFrameScript = worker_frame(placed, worker, reach.m_per_cm)
+		if f == null or right == null:
+			problems.append("%s: its floor or one of its tables is not there" % label)
+			continue
+		var places: Array[Placed] = worker_places(placed, worker, reach.m_per_cm)
+		if not can_hop(left, places[0], reach):
+			problems.append("%s: he cannot get from '%s' onto the resting hand" % [label, left.def.id])
+		if not can_hop(places[1], places[2], reach):
+			problems.append("%s: he cannot jump from the raised hand to the shoulder" % label)
+		if not can_hop(places[2], right, reach):
+			problems.append("%s: he cannot get from the shoulder to '%s'" % [label, right.def.id])
+		if right.left - left.right <= reach.jump_distance:
+			problems.append("%s: not needed: '%s' is only %.2f m from '%s' (longest jump %.2f m)" % [
+				label, right.def.id, right.left - left.right, left.def.id, reach.jump_distance])
+		if can_hop(left, places[2], reach) or can_hop(places[0], places[2], reach):
+			problems.append("%s: the shoulder can be jumped to without the lift" % label)
+		if f.seat_top - f.floor_y <= reach.jump_height:
+			problems.append("%s: his chair is low enough to jump (%.2f m)" % [label, f.seat_top - f.floor_y])
+		if right.left < f.torso.end.x:
+			problems.append("%s: '%s' runs into his back" % [label, right.def.id])
 
 
 static func _label(p: Placed) -> String:
@@ -407,6 +533,8 @@ static func _validate_lane(placed: Array[Placed], reach: JumpReachScript, layout
 static func _validate_one_lane(lane: Placed, placed: Array[Placed], reach: JumpReachScript, layout: MapLayoutScript, problems: Array[String]) -> void:
 	var headroom: float = layout.headroom_m if layout != null else DEFAULT_HEADROOM_M
 	var spacing: float = layout.climb_spacing_max_m if layout != null else DEFAULT_CLIMB_SPACING_M
+	if lane.def.climb_spacing_max_m > 0.0:
+		spacing = lane.def.climb_spacing_max_m
 	# Tables above the lane must be over it.
 	for p: Placed in placed:
 		if p.def.kind == "table" and p.section_id == lane.section_id:
@@ -435,6 +563,12 @@ static func _validate_one_lane(lane: Placed, placed: Array[Placed], reach: JumpR
 				problems.append("%s: only %.2f m under '%s' (needs %.2f m)" % [label, underside - b.top, other.def.id, headroom])
 	if is_door_room(lane, placed, layout):
 		return
+	# A side worker closes the floor: every stretch of it needs its own way back up.
+	for stretch: Placed in lane_stretches(lane, placed, layout, reach.m_per_cm):
+		_validate_way_up(stretch, placed, reach, spacing, problems)
+
+
+static func _validate_way_up(lane: Placed, placed: Array[Placed], reach: JumpReachScript, spacing: float, problems: Array[String]) -> void:
 	# The way back up: BFS over hops from the floor to a table.
 	var reached: Array[Placed] = [lane]
 	var queue: Array[Placed] = [lane]

@@ -126,8 +126,8 @@ func test_k1_is_built_with_tables_containers_workers_feet_and_one_spawner() -> v
 		check(table != null, "table %d" % i)
 		check(absf(table.top - plat("kf_t1").top) < 0.01, "table %d at the kitchen front's table height (%.3f)" % [i, table.top])
 	check_eq(flow.builder.fixture_nodes.keys().filter(func(k: String) -> bool: return k.begins_with("k1_cup") or k.begins_with("k1_bowl")).size(), 8, "eight containers")
-	check_eq(k1_chopsticks().size(), 4, "four workers' chopsticks")
-	check_eq(k1_feet().size(), 7, "seven pairs of feet")
+	check_eq(k1_chopsticks().size(), 6, "six workers' chopsticks")
+	check_eq(k1_feet().size(), 8, "a pair of feet for every worker")
 	check(spawner() != null, "one spawner")
 	check_eq(spawner().life, 1, "the first life")
 	check_eq(spawner().run_seed, SEED, "the seed of the run")
@@ -305,7 +305,7 @@ func test_chopsticks_not_wiggled_off_in_two_seconds_drop_him_into_a_hot_containe
 	for node: Node in tree.get_nodes_in_group("hot_containers"):
 		if (node as HotContainerScript).player_in_heat(player):
 			box = node as HotContainerScript
-	check(box != null and String(box.worker_id) == "w2", "in that worker's container")
+	check(box != null and String(box.worker_id) == "w4", "in that worker's container")
 	await frames(65)
 	check_eq(grab_hearts - gs.hearts, 3, "then half a heart a second")
 	Input.action_press("move_right")

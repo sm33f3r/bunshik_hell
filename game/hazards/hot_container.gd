@@ -40,6 +40,8 @@ var rattling: bool = false
 var _catch: Node3D = null
 var _catch_time: float = 0.0
 var _lid: Node3D
+var _lid_angle: float = 0.0
+var _outline: Node3D
 var _steam: Node3D
 var _clock: float = 0.0
 var _wisps: Array[MeshInstance3D] = []
@@ -170,6 +172,7 @@ func _physics_process(delta: float) -> void:
 	_step_catch(delta, player)
 	step_heat(delta, player)
 	_step_lid()
+	_step_outline(player)
 	_step_wisps()
 
 
@@ -222,11 +225,9 @@ func can_source() -> bool:
 	return def != null
 
 
-## The lid rattles for `seconds`, then the 라면 climbs out.
+## The peeled lid rattles for `seconds`, then the 라면 climbs out.
 func begin_telegraph(_seconds: float) -> void:
 	rattling = true
-	if _lid != null:
-		_lid.visible = true
 	if _steam != null:
 		_steam.visible = true
 
@@ -234,8 +235,7 @@ func begin_telegraph(_seconds: float) -> void:
 func end_telegraph() -> void:
 	rattling = false
 	if _lid != null:
-		_lid.visible = false
-		_lid.position.x = 0.0
+		_lid.rotation.z = _lid_angle
 	if _steam != null:
 		_steam.visible = false
 
@@ -292,12 +292,6 @@ func _build() -> void:
 		shape.position = part["at"]
 		body.add_child(shape)
 	_build_picture(w, h, wall, base)
-	_lid = Node3D.new()
-	_lid.name = "Lid"
-	add_child(_lid)
-	PrologueSetScript.add_mesh(_lid, "LidDisc", PrologueSetScript.box_mesh(Vector3(w * 1.05, 0.08, SOLID_DEPTH_M * 1.05)),
-		LID_COLOR, Vector3(0.0, h + 0.2, 0.0))
-	_lid.visible = false
 	_steam = Node3D.new()
 	_steam.name = "Steam"
 	add_child(_steam)
@@ -309,67 +303,68 @@ func _build() -> void:
 	_steam.visible = false
 
 
-func _step_lid() -> void:
-	if rattling and _lid != null:
-		_lid.position.x = sin(_clock * 70.0) * 0.07
-
-
 ## How much of the wall's thickness the outside leans in at the foot: the walls are thicker at the rim (a styrofoam
-## cup is wider at the top). The inside stays straight, so he never looks inside the wall; the solid parts stay boxes.
+## cup is wider at the top). The solid parts stay boxes.
 const TAPER_OF_WALL: float = 0.8
 ## The rim flares out a little past the box (a picture only) so the top reads wider than the foot.
 const FLARE_M: float = 0.07
 const WISPS: int = 3
 const WISP_RISE_M: float = 1.6
-const FLAP_COLOR: Color = Color(0.95, 0.95, 0.92)
+const LID_THICKNESS_M: float = 0.05
+## How far the paper lid is peeled back from lying shut (radians), the cup's and the bowl's.
+const CUP_PEEL: float = 2.0
+const BOWL_PEEL: float = 2.25
+const OUTLINE_COLOR: Color = Color(1.0, 0.96, 0.2, 1.0)
+const OUTLINE_M: float = 0.07
+## Half his length along the lane (he lies on his side), for the outline.
+const BODY_HALF_LENGTH_M: float = 0.48
+## His middle this far above the rim or lower: the wall hides him.
+const HIDDEN_BELOW_RIM_M: float = 0.15
 
 
-## The side wall's outline between two heights: side -1 left, +1 right.
-func _wall_outline(w: float, h: float, wall: float, y0: float, y1: float, side: float, grow: float = 0.0) -> PackedVector2Array:
-	var inset: float = wall * TAPER_OF_WALL
-	var outer_top: float = w * 0.5
-	var inner: float = w * 0.5 - wall
-	var outer_0: float = outer_top - inset * (1.0 - y0 / h) + FLARE_M * y0 / h + grow
-	var outer_1: float = outer_top - inset * (1.0 - y1 / h) + FLARE_M * y1 / h + grow
-	return PackedVector2Array([
-		Vector2(side * outer_0, y0), Vector2(side * outer_1, y1),
-		Vector2(side * (inner - grow), y1), Vector2(side * (inner - grow), y0)])
-
-
-## What he sees: tapered walls (white, a coloured band, orange glowing rims), a straight inside with a back wall,
-## a lid flap (cups) and wisps of steam. Pictures only: nothing here collides (the Solid body is the boxes above).
+## What he sees: a closed round styrofoam CUP or BOWL (white, a coloured band, a glowing rim, a hot floor inside),
+## its paper lid peeled back and still attached at the left of the rim, wisps of steam, and his outline drawn
+## through the wall while he is inside. Pictures only: nothing here collides (the Solid body is the boxes above).
 func _build_picture(w: float, h: float, wall: float, base: float) -> void:
-	var depth: float = SOLID_DEPTH_M
 	var inset: float = wall * TAPER_OF_WALL
-	var iw: float = w - 2.0 * wall
-	var band_lo: float = h * 0.3
-	var band_hi: float = h * 0.62
-	for side: int in 2:
-		var s: float = -1.0 if side == 0 else 1.0
-		GrayShapesScript.add_prism(self, "Wall%d" % side, _wall_outline(w, h, wall, 0.0, h, s), depth, def.color)
-		GrayShapesScript.add_prism(self, "Band%d" % side, _wall_outline(w, h, wall, band_lo, band_hi, s, 0.01), depth + 0.04, def.band_color)
-		var rim: MeshInstance3D = PrologueSetScript.add_mesh(self, "HeatRim%d" % side,
-			PrologueSetScript.box_mesh(Vector3(wall * 1.02, 0.1, depth * 1.02)), def.heat_color, Vector3(s * (w - wall) * 0.5, h + 0.05, 0.0))
-		rim.material_override = GrayShapesScript.glow_material(def.heat_color, true)
-	PrologueSetScript.add_mesh(self, "BaseMesh", PrologueSetScript.box_mesh(Vector3(w - 2.0 * inset, base, depth)), def.color,
-		Vector3(0.0, base * 0.5, 0.0))
-	# The inside: the back wall (with the band going round) and the glowing floor.
-	PrologueSetScript.add_mesh(self, "BackWall", PrologueSetScript.box_mesh(Vector3(iw, h - base, 0.1)), def.inner_color,
-		Vector3(0.0, base + (h - base) * 0.5, -depth * 0.5 + 0.05))
-	PrologueSetScript.add_mesh(self, "BackBand", PrologueSetScript.box_mesh(Vector3(iw, band_hi - band_lo, 0.12)), def.band_color,
-		Vector3(0.0, (band_lo + band_hi) * 0.5, -depth * 0.5 + 0.06))
+	var top_r: float = w * 0.5 + FLARE_M
+	var foot_r: float = w * 0.5 - inset
+	var bowl: bool = def.kind == "bowl"
+	var belly: float = h * 0.4
+	var belly_r: float = w * 0.5
+	var radius_at: Callable = func(y: float) -> float:
+		if not bowl:
+			return lerpf(foot_r, top_r, y / h)
+		return lerpf(foot_r, belly_r, y / belly) if y < belly else lerpf(belly_r, top_r, (y - belly) / (h - belly))
+	if bowl: # a rounder side: it bulges out from a narrow foot
+		GrayShapesScript.add_shell(self, "ShellFoot", foot_r, belly_r, belly, def.color, Vector3.ZERO, true)
+		GrayShapesScript.add_shell(self, "Shell", belly_r, top_r, h - belly, def.color, Vector3(0.0, belly, 0.0))
+	else:
+		GrayShapesScript.add_shell(self, "Shell", foot_r, top_r, h, def.color, Vector3.ZERO, true)
+	var band_lo: float = h * (0.45 if bowl else 0.3)
+	var band_hi: float = h * (0.75 if bowl else 0.62)
+	GrayShapesScript.add_shell(self, "Band", float(radius_at.call(band_lo)) + 0.015, float(radius_at.call(band_hi)) + 0.015,
+		band_hi - band_lo, def.band_color, Vector3(0.0, band_lo, 0.0))
+	var rim: TorusMesh = TorusMesh.new()
+	rim.inner_radius = top_r - 0.07
+	rim.outer_radius = top_r + 0.04
+	var rim_mesh: MeshInstance3D = PrologueSetScript.add_mesh(self, "HeatRim", rim, def.heat_color, Vector3(0.0, h, 0.0))
+	rim_mesh.material_override = GrayShapesScript.glow_material(def.heat_color, true)
+	var floor_r: float = float(radius_at.call(base)) - 0.03
 	var floor_mesh: MeshInstance3D = PrologueSetScript.add_mesh(self, "HeatFloor",
-		PrologueSetScript.box_mesh(Vector3(iw, 0.04, depth * 0.98)), def.heat_color, Vector3(0.0, base + 0.02, 0.0))
+		PrologueSetScript.cylinder_mesh(floor_r, floor_r, 0.04), def.heat_color, Vector3(0.0, base + 0.02, 0.0))
 	floor_mesh.material_override = GrayShapesScript.glow_material(def.heat_color, true)
-	if def.kind == "cup":
-		# The foil lid, peeled back and standing up from the left rim.
-		var hinge: Node3D = Node3D.new()
-		hinge.name = "LidFlap"
-		hinge.position = Vector3(-iw * 0.5, h + 0.02, 0.0)
-		hinge.rotation.z = deg_to_rad(62.0)
-		add_child(hinge)
-		PrologueSetScript.add_mesh(hinge, "Foil", PrologueSetScript.box_mesh(Vector3(w * 0.62, 0.07, depth * 0.9)), FLAP_COLOR,
-			Vector3(w * 0.31, 0.0, 0.0))
+	# The paper lid: a disc hinged on the rim's left, peeled back (it rattles as the 라면's telegraph).
+	_lid = Node3D.new()
+	_lid.name = "Lid"
+	_lid.position = Vector3(-top_r, h + 0.03, 0.0)
+	_lid_angle = BOWL_PEEL if bowl else CUP_PEEL
+	_lid.rotation.z = _lid_angle
+	add_child(_lid)
+	PrologueSetScript.add_mesh(_lid, "Paper", PrologueSetScript.cylinder_mesh(top_r, top_r, LID_THICKNESS_M), LID_COLOR,
+		Vector3(top_r, 0.0, 0.0))
+	PrologueSetScript.add_mesh(_lid, "Print", PrologueSetScript.cylinder_mesh(top_r * 0.55, top_r * 0.55, LID_THICKNESS_M + 0.02),
+		def.band_color, Vector3(top_r, 0.0, 0.0))
 	# Steam wisps: slim translucent capsules that rise from the rim and fade, always (it is hot).
 	for i: int in WISPS:
 		var mesh: CapsuleMesh = CapsuleMesh.new()
@@ -378,6 +373,66 @@ func _build_picture(w: float, h: float, wall: float, base: float) -> void:
 		var wisp: MeshInstance3D = PrologueSetScript.add_mesh(self, "Wisp%d" % i, mesh, STEAM_COLOR, Vector3(0.0, h + 0.5, 0.0))
 		wisp.material_override = GrayShapesScript.glow_material(Color(1.0, 1.0, 1.0, 0.9))
 		_wisps.append(wisp)
+	_build_outline()
+
+
+## His side outline (a stadium), as a ring drawn over everything.
+func _build_outline() -> void:
+	_outline = Node3D.new()
+	_outline.name = "Outline"
+	add_child(_outline)
+	var half: float = 0.32
+	var straight: float = BODY_HALF_LENGTH_M - half
+	var inner: PackedVector2Array = PackedVector2Array()
+	var outer: PackedVector2Array = PackedVector2Array()
+	for side: int in 2:
+		for i: int in 13:
+			var angle: float = -PI * 0.5 + PI * float(i) / 12.0 + PI * float(side)
+			var centre: Vector2 = Vector2(straight if side == 0 else -straight, 0.0)
+			var dir: Vector2 = Vector2(cos(angle), sin(angle))
+			inner.append(centre + dir * (half - OUTLINE_M * 0.3))
+			outer.append(centre + dir * (half + OUTLINE_M))
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in inner.size():
+		var j: int = (i + 1) % inner.size()
+		for p: Vector2 in [inner[i], outer[i], outer[j], inner[i], outer[j], inner[j]]:
+			tool.add_vertex(Vector3(p.x, p.y, 0.0))
+	var ring: MeshInstance3D = PrologueSetScript.add_mesh(_outline, "Ring", tool.commit(), OUTLINE_COLOR, Vector3.ZERO)
+	var material: StandardMaterial3D = GrayShapesScript.glow_material(OUTLINE_COLOR)
+	material.no_depth_test = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.render_priority = 10
+	ring.material_override = material
+	_outline.visible = false
+
+
+## Is he inside it, behind its wall?
+func hides_player(player: Node3D) -> bool:
+	if def == null or player == null or not is_instance_valid(player):
+		return false
+	var at: Vector3 = player.global_position if player.is_inside_tree() else player.position
+	var half: float = float(player.get("body_half_height")) if player.get("body_half_height") != null else 0.32
+	return absf(at.x - _origin().x) <= inner_width_m() * 0.5 and at.y - half >= inside_y() - 0.15 \
+		and at.y <= rim_y() + HIDDEN_BELOW_RIM_M
+
+
+func outline_shown() -> bool:
+	return _outline != null and _outline.visible
+
+
+func _step_outline(player: Node3D) -> void:
+	if _outline == null:
+		return
+	_outline.visible = hides_player(player)
+	if _outline.visible:
+		var at: Vector3 = player.global_position if player.is_inside_tree() else player.position
+		_outline.position = at - _origin()
+
+
+func _step_lid() -> void:
+	if rattling and _lid != null:
+		_lid.rotation.z = _lid_angle + sin(_clock * 45.0) * 0.22
 
 
 func _step_wisps() -> void:

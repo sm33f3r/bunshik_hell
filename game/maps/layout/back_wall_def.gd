@@ -13,4 +13,7 @@ extends Resource
 ## Its front face is this far behind the back edge of the lane (real centimetres). The 정수기's own panel
 ## sits right against it.
 @export var gap_cm: float = 8.0
+## The shelf of mounted heavy objects is this deep from behind the lane, on posts down to the floor (a rack), for a
+## wall that stands far back. Below 0 = it reaches back to the wall.
+@export var shelf_gap_cm: float = -1.0
 @export var color: Color = Color(0.68, 0.67, 0.64, 1)

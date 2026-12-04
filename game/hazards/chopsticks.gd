@@ -60,6 +60,7 @@ func step_hold(delta: float) -> void:
 		return
 	var y: float = _held_player.global_position.y
 	_held_player.global_position.y = move_toward(y, _lift_target_y, cdef.lift_speed_mps * delta)
+	_follow_held()
 	if GameplayInputScript.just_pressed(&"move_left"):
 		wiggle_press(-1)
 	if GameplayInputScript.just_pressed(&"move_right"):
@@ -111,6 +112,7 @@ func _step_throw(delta: float) -> void:
 	_throw_time += delta
 	var t: float = clampf(_throw_time / maxf(cdef.throw_carry_s, 0.01), 0.0, 1.0)
 	_held_player.global_position = _throw_from.lerp(_throw_to, t)
+	_follow_held()
 	if t < 1.0:
 		return
 	var target: Node3D = container()
@@ -171,11 +173,14 @@ func _build_picture() -> void:
 	_tool = Node3D.new()
 	_tool.name = "Tool"
 	add_child(_tool)
-	var length: float = def.strike_height_m + 6.0
+	var length: float = stick_length_m()
 	for i: int in 2:
-		PrologueSetScript.add_mesh(_tool, "Stick%d" % i,
+		var stick: MeshInstance3D = PrologueSetScript.add_mesh(_tool, "Stick%d" % i,
 			PrologueSetScript.box_mesh(Vector3(cdef.stick_thickness_m, length, cdef.stick_thickness_m)), cdef.stick_color,
 			Vector3((float(i) - 0.5) * strike_width_m() * 0.5, length * 0.5, 0.0))
+		if cdef.stick_length_cm > 0.0: # a person's: the tips apart, closing up into the fingers
+			var lean: float = atan2(strike_width_m() * 0.18, length)
+			stick.rotation.z = lean if i == 0 else -lean
 	_tool.visible = false
 	# A strand of noodle hanging off the tips: only shown as the telegraph of a later 라면 (see begin_telegraph).
 	_strand = Node3D.new()
@@ -184,6 +189,27 @@ func _build_picture() -> void:
 	PrologueSetScript.add_mesh(_strand, "Noodle", PrologueSetScript.box_mesh(Vector3(0.14, cdef.strand_length_m, 0.14)),
 		Color(0.95, 0.78, 0.3), Vector3(0.0, -cdef.strand_length_m * 0.5, 0.0))
 	_strand.visible = false
+
+
+func stick_length_m() -> float:
+	return cdef.stick_length_cm * _scale() if cdef.stick_length_cm > 0.0 else def.strike_height_m + 6.0
+
+
+## Is the tool (the pinch, the hold or the dangling strand) in the picture?
+func tool_shown() -> bool:
+	return _tool != null and _tool.visible
+
+
+## Where a hand holds the sticks now (world space): three quarters up them.
+func grip_point() -> Vector3:
+	var tips: Vector3 = _tool.global_position if _tool.is_inside_tree() else _tool.position
+	return tips + Vector3(0.0, stick_length_m() * 0.75, 0.0)
+
+
+## A person's sticks stay on whoever they hold.
+func _follow_held() -> void:
+	if cdef.stick_length_cm > 0.0 and _tool != null and _held_player != null and _tool.is_inside_tree():
+		_tool.global_position = _held_player.global_position - Vector3(0.0, 0.1, 0.0)
 
 
 func _show_tool() -> void:

@@ -11,6 +11,8 @@ extends Node3D
 ##   Fixture_<id>   Node3D in the group "fixtures": a prop he may use (the 정수기, a wall door, a heavy object), NOT solid
 ##     (a heavy object turns solid once it has been dropped: see items/heavy_object.gd). A hot container is a
 ##     fixture too (group "hot_containers"), with solid walls and base: hazards/hot_container.gd.
+##   SideWorker_<id>   Node3D in the group "side_workers": a worker in the lane plane who is the way across
+##     (hazards/side_worker.gd), with his own solid parts
 ##   Shelf_<platform>   Node3D: the shelf on the back wall under the heavy objects of that floor (decor)
 ##   BackWall_<section>_<n>   Node3D: a room's back wall behind the lane (decor), open where its doors are
 
@@ -32,6 +34,9 @@ const GameStateScript := preload("res://systems/game_state.gd")
 const HopRouteScript := preload("res://enemies/hop_route.gd")
 const HotContainerScript := preload("res://hazards/hot_container.gd")
 const HotContainerPlacementScript := preload("res://maps/layout/hot_container_placement.gd")
+const SideWorkerScript := preload("res://hazards/side_worker.gd")
+const SideWorkerPlacementScript := preload("res://maps/layout/side_worker_placement.gd")
+const SideWorkerFrameScript := preload("res://maps/layout/side_worker_frame.gd")
 ## An enemy or other spawned thing was just built.
 signal spawned(node: Node3D)
 
@@ -67,6 +72,8 @@ var jjigi_nodes: Dictionary = {}
 var fixture_nodes: Dictionary = {}
 var door_nodes: Dictionary = {}
 var back_wall_nodes: Dictionary = {}
+## Side worker id -> its node.
+var side_worker_nodes: Dictionary = {}
 ## Where a thing with a spawn choice gets its pick (and the pick is kept). null = always the first spot.
 var game_state: GameStateScript
 
@@ -108,6 +115,8 @@ func build(p_layout: MapLayoutScript, p_placed: Array[LayoutGeometryScript.Place
 		for i: int in section.back_walls.size():
 			_build_back_wall(section, section.back_walls[i], i)
 		_build_shelves(section)
+		for placement: SideWorkerPlacementScript in section.side_workers:
+			_build_side_worker(placement)
 	for section: MapSectionScript in layout.sections:
 		if section.external or (section.end_wall_text == "" and section.end_wall_after == ""):
 			continue
@@ -120,6 +129,48 @@ func build(p_layout: MapLayoutScript, p_placed: Array[LayoutGeometryScript.Place
 					last = p
 		if last != null:
 			end_walls[section.id] = _build_end_wall(section, last)
+
+
+## A worker in the lane plane (an empty slot builds nothing).
+func _build_side_worker(placement: SideWorkerPlacementScript) -> void:
+	var frame: SideWorkerFrameScript = LayoutGeometryScript.worker_frame(placed, placement, m_per_cm)
+	if frame == null:
+		return
+	var node: SideWorkerScript = SideWorkerScript.new()
+	node.name = "SideWorker_%s" % placement.id
+	add_child(node)
+	node.setup(placement.id, placement.def, frame, m_per_cm)
+	side_worker_nodes[placement.id] = node
+
+
+## The x of every side worker of a section: where neither he nor a 라면 gets past along the floor.
+func crossing_barriers(section_id: String) -> Array[float]:
+	var out: Array[float] = []
+	var section: MapSectionScript = layout.section(section_id)
+	if section == null:
+		return out
+	for placement: SideWorkerPlacementScript in section.side_workers:
+		var node: SideWorkerScript = side_worker_nodes.get(placement.id)
+		if node != null:
+			out.append(node.frame.torso.get_center().x)
+	return out
+
+
+## The surfaces a hopping enemy plans its way over: the platforms, and every side worker's chair and legs as
+## something on the floor it cannot get past (never his hand: he is no way for it).
+func route_surfaces() -> Array[HopRouteScript.Surface]:
+	var out: Array[HopRouteScript.Surface] = HopRouteScript.surfaces_from(placed)
+	for node: SideWorkerScript in side_worker_nodes.values():
+		var block: Vector2 = node.frame.floor_block()
+		var top: float = node.frame.thigh.end.y
+		out.append(HopRouteScript.Surface.new(block.x, block.y, top, top - node.frame.floor_y))
+	return out
+
+
+## The top of the floor lane under x (0 where there is none).
+func floor_top_at(x: float) -> float:
+	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.floor_at(placed, x)
+	return lane.top if lane != null else 0.0
 
 
 ## A 찜기 standing on its platform. Its id and def come from the placement (the layout data).
@@ -210,6 +261,8 @@ func _build_heavy_object(node: HeavyObjectScript, item: HeavyObjectPlacementScri
 func _shelf_depth(platform_id: String) -> float:
 	var wall: BackWallDefScript = _back_wall_of(platform_id)
 	var gap: float = (wall.gap_cm if wall != null else BackWallDefScript.new().gap_cm) * m_per_cm
+	if wall != null and wall.shelf_gap_cm >= 0.0:
+		gap = wall.shelf_gap_cm * m_per_cm
 	return maxf(gap - SHELF_CLEAR_M, 0.1)
 
 
@@ -232,6 +285,14 @@ func _build_shelves(section: MapSectionScript) -> void:
 		node.global_position = Vector3((span.x + span.y) * 0.5, span.z, -depth_m * 0.5 - SHELF_CLEAR_M - plank_depth * 0.5)
 		PrologueSetScript.add_mesh(node, "Plank", PrologueSetScript.box_mesh(Vector3(span.y - span.x, SHELF_THICKNESS_M, plank_depth)),
 			SHELF_COLOR, Vector3(0.0, -SHELF_THICKNESS_M * 0.5, 0.0))
+		var wall: BackWallDefScript = _back_wall_of(platform_id)
+		var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, platform_id)
+		if wall == null or wall.shelf_gap_cm < 0.0 or lane == null:
+			continue
+		var leg_h: float = span.z - SHELF_THICKNESS_M - lane.top
+		for side: float in [-1.0, 1.0]: # a rack: it stands on the floor, the wall is far behind it
+			PrologueSetScript.add_mesh(node, "Post%d" % int(side + 1.0), PrologueSetScript.box_mesh(Vector3(0.3, leg_h, plank_depth * 0.5)),
+				SHELF_COLOR.darkened(0.2), Vector3(side * ((span.y - span.x) * 0.5 - 0.15), -SHELF_THICKNESS_M - leg_h * 0.5, 0.0))
 
 
 ## The 정수기: a unit hung on the back wall (behind the character lane), its spout reaching out over the
@@ -358,6 +419,11 @@ func _build_platform(p: LayoutGeometryScript.Placed) -> StaticBody3D:
 	body.add_child(shape)
 	PrologueSetScript.add_mesh(body, "Mesh", PrologueSetScript.box_mesh(size), p.def.color, Vector3.ZERO)
 	if p.def.kind == "table":
+		var back: float = _table_extra_depth(p)
+		if back > 0.0:
+			# The rest of the table, behind the character lane: a picture only.
+			PrologueSetScript.add_mesh(body, "TopBack", PrologueSetScript.box_mesh(Vector3(p.length(), p.thickness, back)),
+				p.def.color.darkened(0.06), Vector3(0.0, 0.0, -depth_m * 0.5 - back * 0.5))
 		# Legs (decor): from the underside down to the floor (or to y = 0 where there is no lane).
 		var floor_y: float = _floor_top_under(p)
 		var leg_h: float = maxf(p.top - p.thickness - floor_y, 0.1)
@@ -374,11 +440,18 @@ func _build_platform(p: LayoutGeometryScript.Placed) -> StaticBody3D:
 	return body
 
 
+## How much further back than the lane a table's top runs.
+func _table_extra_depth(p: LayoutGeometryScript.Placed) -> float:
+	return maxf(p.def.depth_cm * m_per_cm - depth_m, 0.0)
+
+
 ## A leg of decor under `body` (not a collider): behind the character lane, never in it.
 func _add_leg(body: StaticBody3D, p: LayoutGeometryScript.Placed, leg_name: String, x: float, y: float, height: float) -> void:
 	var width: float = p.def.leg_width_cm * m_per_cm
 	var leg_depth: float = p.def.leg_depth_cm * m_per_cm
 	var z: float = LaneRulesScript.decor_z(p.def.decor_layer, depth_m, p.def.decor_gap_cm * m_per_cm, leg_depth)
+	if p.def.kind == "table" and _table_extra_depth(p) > leg_depth:
+		z = -depth_m * 0.5 - _table_extra_depth(p) + leg_depth * 0.5 # at the back edge, out of the sitters' way
 	PrologueSetScript.add_mesh(body, leg_name, PrologueSetScript.box_mesh(Vector3(width, height, leg_depth)),
 		p.def.color.darkened(0.35), Vector3(x, y, z))
 
@@ -522,7 +595,7 @@ func spawn_extra(scene: PackedScene, section_id: String, at: Vector3, group: Str
 	if "lanes" in node:
 		node.set("lanes", floor_lanes())
 	if "surfaces" in node:
-		node.set("surfaces", HopRouteScript.surfaces_from(placed))
+		node.set("surfaces", route_surfaces())
 	add_child(node)
 	node.global_position = at
 	node.set_meta("section_id", section_id)
@@ -562,7 +635,7 @@ func _make(entry: SpawnEntryScript, section_id: String, index: int) -> Node3D:
 	if "lanes" in node:
 		node.set("lanes", floor_lanes())
 	if "surfaces" in node:
-		node.set("surfaces", HopRouteScript.surfaces_from(placed))
+		node.set("surfaces", route_surfaces())
 	add_child(node)
 	node.global_position = LayoutGeometryScript.spawn_position(placed, entry, layout)
 	node.set_meta("section_id", section_id)
@@ -605,6 +678,8 @@ func reset_fixtures() -> void:
 	for node: Node3D in fixture_nodes.values():
 		if node.has_method("reset"):
 			node.call("reset")
+	for node: SideWorkerScript in side_worker_nodes.values():
+		node.reset()
 
 
 ## Puts one spawned thing back as it started (a 단무지 that ended up out of reach). Returns the new node.

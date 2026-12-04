@@ -23,6 +23,11 @@ extends Resource
 @export var along_cm: float = 0.0
 ## Empty space before this platform, as a fraction of the longest jump the 떡 can make ("after" only).
 @export var gap_fraction: float = 0.0
+## ... plus this much, real centimetres: a gap that is not a jump (a side worker bridges it).
+@export var gap_cm: float = 0.0
+## A table this deep from the lane's front edge (real cm): its top runs on behind the character lane (a picture
+## only, so people can sit at it), and its legs stand at that back edge. 0 = just the lane's depth.
+@export var depth_cm: float = 0.0
 ## Height of the top above the host's top, as a fraction of the reach named by `rise_basis`.
 ## Negative: lower than the host.
 @export var rise_fraction: float = 0.0
@@ -61,6 +66,8 @@ extends Resource
 @export var drop_from: String = ""
 @export var drop_cm: float = 0.0
 @export var wall_cm: float = 0.0
+## A way back up within this far of every point of this floor; 0 = the layout's climb_spacing_max_m.
+@export var climb_spacing_max_m: float = 0.0
 ## The lane runs this much further right than the margin says (a stub beyond the last table).
 @export var span_extra_right_cm: float = 0.0
 ## A floor of a room of its own (no span_from): it has a `host` floor, starts `after_gap_cm` past that

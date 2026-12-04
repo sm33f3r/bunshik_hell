@@ -10,3 +10,5 @@ extends "res://hazards/strike_def.gd"
 @export var pick_thickness_cm: float = 0.3
 ## The hand that holds it, fingertip to wrist in real centimetres.
 @export var hand_length_cm: float = 19.0
+## The tip starts this high over the table when it comes in and goes back to (metres): within a sitting worker's reach.
+@export var rest_height_m: float = 15.0

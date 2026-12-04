@@ -6,6 +6,9 @@ extends RefCounted
 ##     of the ledge next to it), and lets him knock it flat and climb a "platform" step;
 ##   - a wheel lying flat on a table, inside the stretch of the table the data calls useful, lets him
 ##     climb a "platform" step on that table.
+## A side worker (LayoutGeometry.side_workers) is a timed way across: onto his resting hand by a hop, up with it
+## (only if his cycle really comes round: a lift, a window, a finite cooldown), to his shoulder and on. His chair
+## and legs close the floor lane under him.
 ## Every spawn entry of a 단무지 is then wasted in turn (killed, knocked flat toward either end, fallen off
 ## its table). If that leaves no way on, the entry must say `required_for_progress`, and then the way
 ## must be back after its respawn_delay_s. Nothing here is a typed-in number: it all comes from the layout
@@ -19,6 +22,7 @@ const JumpReachScript := preload("res://maps/layout/jump_reach.gd")
 const EnemyDefScript := preload("res://enemies/enemy_def.gd")
 const DoorPlacementScript := preload("res://maps/layout/door_placement.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
+const SideWorkerPlacementScript := preload("res://maps/layout/side_worker_placement.gd")
 
 ## A spawn entry of this scene file is a 단무지 wheel.
 const WHEEL_SCENE_FILE: String = "danmuji.tscn"
@@ -158,6 +162,17 @@ static func unreachable(layout: MapLayoutScript, placed: Array[LayoutGeometryScr
 	for p: LayoutGeometryScript.Placed in placed:
 		if not p.is_lane():
 			nodes.append(p)
+	# The side workers' hands and shoulders; a raised hand is only got to by riding it up.
+	var lifts: Dictionary = {} # resting hand Placed -> raised hand Placed
+	var raised: Array[LayoutGeometryScript.Placed] = []
+	for worker: SideWorkerPlacementScript in LayoutGeometryScript.side_workers(layout):
+		var places: Array[LayoutGeometryScript.Placed] = LayoutGeometryScript.worker_places(placed, worker, reach.m_per_cm)
+		if places.is_empty():
+			continue
+		nodes.append_array(places)
+		raised.append(places[1])
+		if lift_works(worker):
+			lifts[places[0]] = places[1]
 	var out: Array[String] = []
 	if nodes.is_empty():
 		return out
@@ -171,7 +186,8 @@ static func unreachable(layout: MapLayoutScript, placed: Array[LayoutGeometryScr
 		while not queue.is_empty():
 			var a: LayoutGeometryScript.Placed = queue.pop_front()
 			for b: LayoutGeometryScript.Placed in nodes:
-				if not seen.has(b) and can_step(a, b, reach, helps):
+				var ridden: bool = lifts.get(a) == b
+				if not seen.has(b) and (ridden or (not raised.has(b) and can_step(a, b, reach, helps))):
 					seen.append(b)
 					queue.append(b)
 		# A wall door on a floor lane under a table he can reach leads to the floor lane of another room: from
@@ -184,7 +200,8 @@ static func unreachable(layout: MapLayoutScript, placed: Array[LayoutGeometryScr
 			if layout.door_lock_enforced and door.locked_until_flag != "" and flags_off.has(door.locked_until_flag):
 				continue # shut
 			entered.append(target.platform_id)
-			for t: LayoutGeometryScript.Placed in _hop_from_floor(target.platform_id, placed, reach):
+			var arrive_x: float = LayoutGeometryScript.item_x(placed, target, layout)
+			for t: LayoutGeometryScript.Placed in _hop_from_floor(target.platform_id, placed, reach, layout, arrive_x):
 				if nodes.has(t) and not seen.has(t):
 					seen.append(t)
 					queue.append(t)
@@ -213,12 +230,19 @@ static func _door_side_reached(platform_id: String, placed: Array[LayoutGeometry
 
 
 ## Everything he can get onto from a floor lane by hops, through its chair steps (the steps are in `placed`, not in
-## the graph's nodes), without using another floor lane: the tables among them are the way up.
-static func _hop_from_floor(lane_id: String, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[LayoutGeometryScript.Placed]:
+## the graph's nodes), without using another floor lane: the tables among them are the way up. Where a side worker
+## closes the floor, only the stretch he arrives on (`arrive_x`) counts.
+static func _hop_from_floor(lane_id: String, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
+		layout: MapLayoutScript = null, arrive_x: float = NAN) -> Array[LayoutGeometryScript.Placed]:
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, lane_id)
 	var out: Array[LayoutGeometryScript.Placed] = []
 	if lane == null:
 		return out
+	if layout != null and not is_nan(arrive_x):
+		for stretch: LayoutGeometryScript.Placed in LayoutGeometryScript.lane_stretches(lane, placed, layout, reach.m_per_cm):
+			if arrive_x >= stretch.left and arrive_x <= stretch.right:
+				lane = stretch
+				break
 	var seen: Array[LayoutGeometryScript.Placed] = [lane]
 	var queue: Array[LayoutGeometryScript.Placed] = [lane]
 	while not queue.is_empty():
@@ -237,6 +261,33 @@ static func _hop_from_floor(lane_id: String, placed: Array[LayoutGeometryScript.
 	return out
 
 
+# --- Side workers: a timed way across -----------------------------------------------------------------
+
+## Does his cycle really come round again and again, with a time to get off? (Else his hand is no way across.)
+static func lift_works(worker: SideWorkerPlacementScript) -> bool:
+	return worker.active() and worker.def.raise_s > 0.0 and worker.def.window_s > 0.0 and worker.def.telegraph_s >= 0.0 \
+		and worker.def.return_s >= 0.0 and worker.def.cooldown_s >= 0.0 and is_finite(worker.def.cooldown_s)
+
+
+## One readable line per soft-lock a side worker could make (empty = none): his cycle must repeat for ever, and from
+## every table of his section before him the table behind his back must be reachable.
+static func side_worker_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
+	var out: Array[String] = []
+	for worker: SideWorkerPlacementScript in LayoutGeometryScript.side_workers(layout):
+		if not lift_works(worker):
+			out.append("side worker '%s': his hand never takes anyone across (it needs a lift, a window and a finite cooldown)" % worker.id)
+		var right: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, worker.right_platform_id)
+		if right == null:
+			continue
+		for from: LayoutGeometryScript.Placed in placed:
+			if from.section_id != right.section_id or from.index >= right.index or not (from.chain and from.def.main_path):
+				continue
+			var cut: Array[String] = unreachable(layout, placed, reach, {}, from.def.id, [right.section_id] as Array[String])
+			if cut.has(right.def.id):
+				out.append("side worker '%s': from '%s' there is no way on to '%s'" % [worker.id, from.def.id, right.def.id])
+	return out
+
+
 # --- The check ---------------------------------------------------------------------------------------
 
 ## One readable line per soft-lock (empty = none): for every 단무지 entry and every way of wasting it, the
@@ -251,6 +302,7 @@ static func problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript
 	for entry: SpawnEntryScript in required_entries(layout):
 		if entry.respawn_delay_s <= 0.0:
 			out.append("%s on '%s': required_for_progress needs a respawn_delay_s above 0" % [_name(entry), entry.platform_id])
+	out.append_array(side_worker_problems(layout, placed, reach))
 	out.append_array(scenery_problems(layout, placed, reach))
 	out.append_array(door_problems(layout, placed, reach))
 	out.append_array(ramen_problems(layout, GameStateScript.FLAGS_SET_BY_GAME))

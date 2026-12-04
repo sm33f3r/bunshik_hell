@@ -46,6 +46,10 @@ var spawn_callable: Callable = Callable()
 var _sources: Array[Node] = []
 var _zones: Array[Vector2] = []
 var _lane: Vector2 = Vector2(-INF, INF)
+## Places (x) on the lane that neither he nor a 라면 walks past (a side worker): a spawn uses a source on his side of
+## them, and a 라면 left on the other side does not hold one of the places.
+var _barriers: Array[float] = []
+var _player_x: float = 0.0
 var _inside_zone: int = -1
 var _zone_entered: bool = false
 var _grab_ended: bool = false
@@ -71,7 +75,8 @@ func configure(p_def: RamenSpawnDefScript, p_seed: int, p_life: int) -> void:
 
 
 ## The sources it may pick from (nodes with the source interface), the zones (x ranges) and the lane (an x range).
-func bind(p_sources: Array[Node], p_zones: Array[Vector2], p_lane: Vector2) -> void:
+func bind(p_sources: Array[Node], p_zones: Array[Vector2], p_lane: Vector2, p_barriers: Array[float] = []) -> void:
+	_barriers = p_barriers
 	_sources = p_sources
 	_zones = p_zones
 	_lane = p_lane
@@ -131,6 +136,7 @@ func step(delta: float, player_x: float) -> void:
 	if not on_lane(player_x):
 		_inside_zone = -1 # coming back in is entering again
 		return
+	_player_x = player_x
 	notify_player_x(player_x)
 	elapsed += delta
 	match phase:
@@ -182,9 +188,17 @@ func alive_count() -> int:
 		var ramen: Node3D = _alive[i]
 		if not is_instance_valid(ramen) or not bool(ramen.get("alive")):
 			_alive.remove_at(i)
-		else:
+		elif _barriers.is_empty() or same_side(ramen.position.x):
 			count += 1
 	return count
+
+
+## Is x on the same side of every barrier as he is?
+func same_side(x: float) -> bool:
+	for barrier: float in _barriers:
+		if (x < barrier) != (_player_x < barrier):
+			return false
+	return true
 
 
 ## A random pick among `weights` (key -> weight), in key order so the same stream picks the same key.
@@ -208,7 +222,8 @@ func pick_weighted(weights: Dictionary) -> String:
 func available_of(kind: String) -> Array[Node]:
 	var out: Array[Node] = []
 	for source: Node in _sources:
-		if is_instance_valid(source) and String(source.call("source_kind")) == kind and bool(source.call("can_source")):
+		if is_instance_valid(source) and String(source.call("source_kind")) == kind and bool(source.call("can_source")) \
+				and (_barriers.is_empty() or not source is Node3D or same_side((source as Node3D).position.x)):
 			out.append(source)
 	return out
 
@@ -289,7 +304,9 @@ func bind_section(builder: Node, section_id: String, p_life: int) -> void:
 	if floor_plat != null:
 		lane = Vector2(float(floor_plat.get("left")), float(floor_plat.get("right")))
 	var sources: Array[Node] = builder.call("section_sources", section_id)
-	bind(sources, zones, lane)
+	var barriers: Array[float] = []
+	barriers.assign(builder.call("crossing_barriers", section_id))
+	bind(sources, zones, lane, barriers)
 	for source: Node in sources:
 		if source.has_signal("released") and not source.is_connected("released", _on_source_released):
 			source.connect("released", _on_source_released)

@@ -9,6 +9,7 @@ const JjigiPlacementScript := preload("res://maps/layout/jjigi_placement.gd")
 const FixturePlacementScript := preload("res://maps/layout/fixture_placement.gd")
 const BackWallDefScript := preload("res://maps/layout/back_wall_def.gd")
 const MarkerDefScript := preload("res://maps/layout/marker_def.gd")
+const SideWorkerPlacementScript := preload("res://maps/layout/side_worker_placement.gd")
 
 @export var id: String = ""
 ## Built and run by other code (the prologue): nothing to build from here.
@@ -21,6 +22,8 @@ const MarkerDefScript := preload("res://maps/layout/marker_def.gd")
 ## Fixed props he may use (the 정수기, the wall doors), and the room's back walls (decor).
 @export var fixtures: Array[FixturePlacementScript] = []
 @export var back_walls: Array[BackWallDefScript] = []
+## Workers sitting in the lane plane who are part of the way (and empty slots for more).
+@export var side_workers: Array[SideWorkerPlacementScript] = []
 ## Named spots, data only (nothing is built).
 @export var markers: Array[MarkerDefScript] = []
 @export var triggers: Array[PromptTriggerScript] = []

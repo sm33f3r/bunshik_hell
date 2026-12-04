@@ -17,3 +17,4 @@ player_half_width_m = 0.45
 pick_length_cm = 7.0
 pick_thickness_cm = 0.5
 hand_length_cm = 19.0
+rest_height_m = 6.0
