@@ -1,6 +1,7 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://maps/layout/map_layout.gd" id="s_layout"]
+[ext_resource type="AudioStream" uid="uid://chn7p47gp7mcs" path="res://audio/music/ep1-lunch-playlist.tres" id="r_music"]
 [ext_resource type="Script" path="res://maps/layout/map_section.gd" id="s_section"]
 [ext_resource type="Script" path="res://maps/layout/platform_def.gd" id="s_plat"]
 [ext_resource type="Script" path="res://maps/layout/spawn_entry.gd" id="s_spawn"]
@@ -292,6 +293,7 @@ beat = "e"
 script = ExtResource("s_section")
 id = "prologue"
 external = true
+music_silent = true
 
 [sub_resource type="Resource" id="sec_tutorial"]
 script = ExtResource("s_section")
@@ -1874,6 +1876,9 @@ door_lock_enforced = false
 ramen_follows_through_door = true
 ramen_follow_range_m = 12.0
 ramen_follow_delay_s = 1.5
+music = ExtResource("r_music")
+music_fade_in_s = 2.0
+music_fade_out_s = 1.0
 prompt_accept_text = "튜토리얼 하기"
 prompt_cancel_text = "건너뛰기"
 fade_out_s = 0.35

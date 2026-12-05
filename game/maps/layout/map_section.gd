@@ -14,6 +14,8 @@ const SideWorkerPlacementScript := preload("res://maps/layout/side_worker_placem
 @export var id: String = ""
 ## Built and run by other code (the prologue): nothing to build from here.
 @export var external: bool = false
+## true: becoming active does not start the map's music (the prologue).
+@export var music_silent: bool = false
 @export var platforms: Array[PlatformDefScript] = []
 @export var spawns: Array[SpawnEntryScript] = []
 @export var checkpoints: Array[CheckpointDefScript] = []

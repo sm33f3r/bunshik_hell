@@ -27,6 +27,11 @@ const MapSectionScript := preload("res://maps/layout/map_section.gd")
 @export var ramen_follows_through_door: bool = false
 @export var ramen_follow_range_m: float = 12.0
 @export var ramen_follow_delay_s: float = 1.5
+## The map's background music (null = none). It starts, fading in over music_fade_in_s, the first time a
+## section that is not music_silent becomes active; going back to a silent start fades it out.
+@export var music: AudioStream
+@export var music_fade_in_s: float = 2.0
+@export var music_fade_out_s: float = 1.0
 
 
 ## The fixture placed with this id; null when there is none.

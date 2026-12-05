@@ -118,6 +118,7 @@ func _ready() -> void:
 			if debug["screenshot"] != "":
 				DebugStartScript.screenshot_and_quit(get_tree(), debug["screenshot"])
 		return
+	flow.fade_out_music() # the prologue is silent, also when music is still playing from before a load
 	if _mandu.is_empty():
 		_respawn_mandu() # in the cutscene they are already on her plate
 	_sync_control()
@@ -217,6 +218,7 @@ func _pin_player() -> void:
 
 
 func _on_restarted() -> void:
+	flow.fade_out_music()
 	_set_world_open(false)
 	actor.reset_visual()
 	_squirm = 0.0

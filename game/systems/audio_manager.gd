@@ -55,6 +55,14 @@ func play_music(stream: AudioStream, fade_in_s: float = 0.0) -> void:
 	_music.play()
 
 
+## Plays `stream` unless it is already playing, so asking again never restarts or skips it. Music that
+## is fading out counts as stopped: it starts over.
+func ensure_music(stream: AudioStream, fade_in_s: float = 0.0) -> void:
+	if current_stream() == stream and is_music_playing() and fade_state != Fade.OUT:
+		return
+	play_music(stream, fade_in_s)
+
+
 ## Stops the music, now or after fading from its current level. Does nothing if none is playing.
 func stop_music(fade_out_s: float = 0.0) -> void:
 	if current_stream() == null:

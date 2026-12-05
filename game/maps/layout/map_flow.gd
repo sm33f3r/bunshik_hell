@@ -38,6 +38,7 @@ const EnemyDefScript := preload("res://enemies/enemy_def.gd")
 const EnemyBaseScript := preload("res://enemies/enemy_base.gd")
 const RamenScript := preload("res://enemies/ramen.gd")
 const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
+const AudioManagerScript := preload("res://systems/audio_manager.gd")
 
 const LAYOUT_PATH: String = "res://data/maps/ep01/map01_layout.tres"
 const WHEEL_DEF_PATH: String = "res://data/enemies/danmuji.tres"
@@ -58,6 +59,8 @@ var reach: JumpReachScript
 var placed: Array[LayoutGeometryScript.Placed] = []
 var builder: SectionBuilderScript
 var ui: TutorialUiScript
+## Plays the layout's music (null = no sound). Injected by tests; setup() falls back to the autoload.
+var audio_manager: AudioManagerScript
 var tracker: HintTrackerScript = HintTrackerScript.new()
 
 var phase: Phase = Phase.IDLE
@@ -99,6 +102,8 @@ func setup(p_player: DdeokScript, p_camera: Camera3D, p_game_state: GameStateScr
 	player = p_player
 	camera = p_camera
 	game_state = p_game_state
+	if audio_manager == null and is_inside_tree():
+		audio_manager = get_node_or_null("/root/AudioManager") as AudioManagerScript
 	layout = load(LAYOUT_PATH) as MapLayoutScript
 	var tuning: MovementTuningScript = player.tuning if player != null and player.tuning != null \
 		else load(TUNING_PATH) as MovementTuningScript
@@ -153,8 +158,10 @@ func _section_index(section_id: String) -> int:
 	return -1
 
 
-## Turns a section on: its enemies come out and its hints are live.
+## Turns a section on: its enemies come out and its hints are live. The music starts if it has not.
 func enable_section(section_id: String) -> void:
+	if layout != null:
+		start_music_for(layout.section(section_id))
 	if not enabled_sections.has(section_id):
 		enabled_sections.append(section_id)
 	if builder != null:
@@ -181,6 +188,22 @@ func reset_sections() -> void:
 		builder.spawn_section(section_id)
 
 
+# --- Music ------------------------------------------------------------------------------------------
+
+## `section` is active: the layout's music plays, unless the section is silent. Music that is already
+## playing goes on where it is. Death, respawn and menus never come here.
+func start_music_for(section: MapSectionScript) -> void:
+	if audio_manager == null or layout == null or section == null or section.music_silent:
+		return
+	audio_manager.ensure_music(layout.music, layout.music_fade_in_s)
+
+
+## Back to a silent start (the prologue).
+func fade_out_music() -> void:
+	if audio_manager != null and layout != null:
+		audio_manager.stop_music(layout.music_fade_out_s)
+
+
 # --- The prologue is over ---------------------------------------------------------------------------
 
 ## He landed on the next table: the tutorial's checkpoint, then (once per new game) the prompt.
@@ -191,6 +214,7 @@ func on_prologue_complete() -> void:
 	if tutorial_done or is_past_tutorial():
 		return # he is on the way on already: never back to the tutorial's start, never the prompt again
 	reach_checkpoint(tutorial.checkpoints[0])
+	start_music_for(tutorial) # he stands at the tutorial's start: the music does not wait for the prompt
 	if game_state.tutorial_prompt_shown:
 		begin_tutorial()
 		return

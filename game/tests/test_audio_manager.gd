@@ -1,5 +1,5 @@
 extends "res://tests/base_test.gd"
-## Task A1: AudioManager (fresh instances) and the M / N debug audition keys, with real key events.
+## Task A1: AudioManager (fresh instances) and the N debug audition key, with real key events.
 ## Streams are generated here: no asset is needed.
 
 const AudioManagerScript := preload("res://systems/audio_manager.gd")
@@ -138,6 +138,28 @@ func test_the_sfx_pool_is_capped_and_reuses_the_oldest() -> void:
 	check_eq(_players(manager, &"SFX").size(), AudioManagerScript.SFX_POOL_SIZE, "the pool did not grow")
 
 
+func test_ensure_music_never_restarts_what_is_already_playing() -> void:
+	var manager: AudioManagerScript = await _manager()
+	var stream: AudioStreamWAV = _stream()
+	manager.ensure_music(stream, 2.0)
+	check(manager.is_music_playing(), "starts it")
+	check_eq(manager.fade_state, AudioManagerScript.Fade.IN, "fading in")
+	manager.advance_fade(1.0)
+	manager.ensure_music(stream, 2.0)
+	check_eq(manager.fade_elapsed, 1.0, "asking again leaves the fade where it is")
+	manager.advance_fade(1.0)
+	manager.ensure_music(stream, 2.0)
+	check_eq(manager.music_gain, 1.0, "and the level")
+	check_eq(manager.fade_state, AudioManagerScript.Fade.NONE, "no new fade")
+	manager.stop_music(1.0)
+	manager.ensure_music(stream, 2.0)
+	check_eq(manager.fade_state, AudioManagerScript.Fade.IN, "music that was fading out starts over")
+	check_eq(manager.music_gain, 0.0, "from silence")
+	manager.stop_music()
+	manager.ensure_music(null, 2.0)
+	check(not manager.is_music_playing(), "no stream, no music")
+
+
 func test_it_keeps_working_while_the_tree_is_paused() -> void:
 	var manager: AudioManagerScript = await _manager(false)
 	tree.paused = true
@@ -163,16 +185,6 @@ func _tap(code: Key) -> void:
 		await tree.process_frame
 
 
-## A playlist made here, so the test does not depend on the untracked music files.
-func _temp_playlist() -> String:
-	var path: String = "user://test_playlist_tmp.tres"
-	var playlist: AudioStreamPlaylist = AudioStreamPlaylist.new()
-	playlist.stream_count = 1
-	playlist.set_list_stream(0, _stream())
-	ResourceSaver.save(playlist, path)
-	return path
-
-
 func test_the_beep_is_generated_pcm() -> void:
 	var beep: AudioStreamWAV = DebugKeysScript.make_beep()
 	check_eq(beep.format, AudioStreamWAV.FORMAT_16_BITS, "16 bit")
@@ -183,22 +195,17 @@ func test_the_beep_is_generated_pcm() -> void:
 	check(peak > 10000 and peak < 16000, "audible and not clipping: %d" % peak)
 
 
-func test_m_and_n_work_in_map_1_and_the_test_room_also_while_paused() -> void:
-	var path: String = _temp_playlist()
+func test_n_beeps_in_map_1_and_the_test_room_also_while_paused() -> void:
 	for scene_path: String in SCENES:
 		var manager: AudioManagerScript = await _manager()
 		var scene: Node = (load(scene_path) as PackedScene).instantiate()
 		var keys: Node = scene.get_node("DebugKeys")
 		keys.set("audio_manager", manager)
-		keys.set("playlist_path", path) # our own file in user://, written just above
 		tree.root.add_child(scene)
 		_nodes.append(scene)
 		await tree.process_frame
 		await _tap(KEY_M)
-		check(manager.is_music_playing(), "M starts the music: " + scene_path)
-		check(manager.current_stream() is AudioStreamPlaylist, "the playlist")
-		await _tap(KEY_M)
-		check(not manager.is_music_playing(), "M stops it")
+		check(not manager.is_music_playing(), "M is no longer a music key: " + scene_path)
 		tree.paused = true
 		await _tap(KEY_N)
 		var beeping: int = 0
@@ -206,8 +213,6 @@ func test_m_and_n_work_in_map_1_and_the_test_room_also_while_paused() -> void:
 			if player.stream is AudioStreamWAV:
 				beeping += 1
 		check_eq(beeping, 1, "N beeps on SFX while paused")
-		await _tap(KEY_M)
-		check(manager.is_music_playing(), "M works while paused")
 		var gs: Node = tree.root.get_node("GameState")
 		var hearts: int = gs.hearts
 		await _tap(KEY_4)
@@ -216,19 +221,4 @@ func test_m_and_n_work_in_map_1_and_the_test_room_also_while_paused() -> void:
 		gs.call("reset")
 		scene.free()
 		manager.free()
-	DirAccess.remove_absolute(path)
-
-
-func test_a_missing_playlist_does_nothing() -> void:
-	var manager: AudioManagerScript = await _manager()
-	var keys: Node = DebugKeysScript.new()
-	keys.set("audio_manager", manager)
-	keys.set("playlist_path", "res://audio/music/no_such_playlist.tres")
-	tree.root.add_child(keys)
-	_nodes.append(keys)
-	await _tap(KEY_M)
-	check(not manager.is_music_playing() and manager.current_stream() == null, "nothing happens")
-
-
-func test_the_default_playlist_path() -> void:
-	check_eq(DebugKeysScript.PLAYLIST_PATH, "res://audio/music/ep1-lunch-playlist.tres", "path")
+	(tree.root.get_node("AudioManager") as AudioManagerScript).stop_music()
