@@ -321,5 +321,43 @@ entries = {
 "damage": 0,
 "reaction": "absorb"
 }
+},
+"uncut_roll": {
+"foot": {
+"damage": 0,
+"reaction": "kill"
+},
+"heavy_object": {
+"damage": 0,
+"reaction": "kill"
+},
+"landing": {
+"damage": 0,
+"reaction": "bounce_off"
+},
+"roll": {
+"damage": 0,
+"reaction": "absorb"
+},
+"sauce": {
+"damage": 1,
+"reaction": "damage"
+},
+"slam": {
+"damage": 1,
+"reaction": "damage"
+},
+"stab": {
+"damage": 0,
+"reaction": "break_line"
+},
+"stomp": {
+"damage": 1,
+"reaction": "damage"
+},
+"water": {
+"damage": 0,
+"reaction": "absorb"
+}
 }
 }

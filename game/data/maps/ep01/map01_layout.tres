@@ -41,6 +41,7 @@
 [ext_resource type="PackedScene" path="res://hazards/back_worker.tscn" id="sc_wbody"]
 [ext_resource type="Script" path="res://maps/layout/side_worker_placement.gd" id="s_side"]
 [ext_resource type="Resource" path="res://data/workers/gap_worker.tres" id="d_gap"]
+[ext_resource type="PackedScene" path="res://hazards/kimbab_line.tscn" id="sc_kline"]
 
 [sub_resource type="Resource" id="plat_prologue_exit_table"]
 script = ExtResource("s_plat")
@@ -1775,13 +1776,99 @@ spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k1_chop_w1"), SubResourc
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_kitchen_room")])
 fixtures = Array[ExtResource("s_fix")]([SubResource("door_kitchen_arrival"), SubResource("fx_k1_cup_t1"), SubResource("fx_k1_bowl_t1"), SubResource("fx_k1_bowl_t2"), SubResource("fx_k1_cup_t2"), SubResource("fx_k1_cup_t3"), SubResource("fx_k1_bowl_t3"), SubResource("fx_k1_bowl_t4"), SubResource("fx_k1_cup_t4"), SubResource("fx_k1_ttukbaegi"), SubResource("fx_k1_pot"), SubResource("fx_k1_steel_bowl"), SubResource("fx_k1_ladle"), SubResource("fx_k1_spoon"), SubResource("fx_k1_chopsticks")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_kitchen_room")])
-end_wall_text = "[dev] 3c-ii"
-end_wall_after = "kitchen_room_floor"
 side_workers = Array[ExtResource("s_side")]([SubResource("side_gap"), SubResource("side_slot_2")])
+
+; ---------------------------------------------------------------------------------------------------
+; Task 3c-ii-b (K2): the kimbab prep counter at standing height (90 cm), with open legs so the floor lane
+; runs underneath. K1's temporary end wall is replaced by it; the new one stands at the end of K2's floor,
+; 60 m past where K1's floor ends. Two ways in: a short hop up from K1's table 4 onto the counter's landing
+; end (over K1's chair stairs), or from the floor up a stack of cardboard boxes in the break between the
+; landing and the line's counter. The line's stations, the cook and his clogs: data/kimbab/kimbab_line.tres.
+; The floor overlaps K1's under the landing (same height and colour).
+; ---------------------------------------------------------------------------------------------------
+
+[sub_resource type="Resource" id="plat_k2_floor"]
+script = ExtResource("s_plat")
+id = "k2_floor"
+kind = "floor"
+host = "kitchen_room_floor"
+after_gap_cm = -133.2
+length_cm = 477.0
+thickness_cm = 30
+chain = false
+main_path = false
+color = Color(0.230, 0.230, 0.240, 1)
+climb_spacing_max_m = 75.0
+
+[sub_resource type="Resource" id="plat_k2_counter_in"]
+script = ExtResource("s_plat")
+id = "k2_counter_in"
+kind = "table"
+host = "k1_t4"
+gap_cm = 14.3
+length_cm = 125.6
+rise_basis = "cm"
+rise_cm = 8.9
+color = Color(0.520, 0.560, 0.610, 1)
+depth_cm = 60.0
+
+[sub_resource type="Resource" id="plat_k2_counter_line"]
+script = ExtResource("s_plat")
+id = "k2_counter_line"
+kind = "table"
+gap_cm = 16.6
+length_cm = 323.3
+rise_basis = "cm"
+color = Color(0.480, 0.520, 0.570, 1)
+depth_cm = 60.0
+
+[sub_resource type="Resource" id="plat_k2_boxes"]
+script = ExtResource("s_plat")
+id = "k2_boxes"
+kind = "stairs"
+host = "k2_counter_in"
+along_cm = 0.5
+length_cm = 12.0
+thickness_cm = 2.0
+chain = false
+main_path = false
+color = Color(0.720, 0.560, 0.340, 1)
+cardboard = true
+leg_depth_cm = 14.0
+steps = 8
+side = "right"
+top_drop_cm = 10.0
+bottom_rise_cm = 8.0
+
+[sub_resource type="Resource" id="wall_k2"]
+script = ExtResource("s_wall")
+platform_id = "k2_floor"
+along_m = 63.2
+height_cm = 270.0
+color = Color(0.250, 0.260, 0.280, 1)
+extra_right_m = 40.0
+gap_cm = 111.0
+shelf_gap_cm = 8.0
+
+[sub_resource type="Resource" id="sp_k2_line"]
+script = ExtResource("s_spawn")
+platform_id = "k2_counter_line"
+scene = ExtResource("sc_kline")
+along_m = 15.3
+group = "kimbab_line"
+
+[sub_resource type="Resource" id="sec_kitchen_k2"]
+script = ExtResource("s_section")
+id = "kitchen_k2"
+platforms = Array[ExtResource("s_plat")]([SubResource("plat_k2_floor"), SubResource("plat_k2_counter_in"), SubResource("plat_k2_counter_line"), SubResource("plat_k2_boxes")])
+spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k2_line")])
+back_walls = Array[ExtResource("s_wall")]([SubResource("wall_k2")])
+end_wall_text = "[dev] 3c-ii"
+end_wall_after = "k2_floor"
 
 [resource]
 script = ExtResource("s_layout")
-sections = Array[ExtResource("s_section")]([SubResource("sec_prologue"), SubResource("sec_tutorial"), SubResource("sec_dining"), SubResource("sec_dining_room"), SubResource("sec_kitchen_front"), SubResource("sec_kitchen")])
+sections = Array[ExtResource("s_section")]([SubResource("sec_prologue"), SubResource("sec_tutorial"), SubResource("sec_dining"), SubResource("sec_dining_room"), SubResource("sec_kitchen_front"), SubResource("sec_kitchen"), SubResource("sec_kitchen_k2")])
 flags_provided_later = PackedStringArray()
 door_lock_enforced = false
 ramen_follows_through_door = true

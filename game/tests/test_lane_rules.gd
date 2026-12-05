@@ -162,7 +162,8 @@ func test_every_table_has_two_legs_and_every_chair_step_one_all_behind() -> void
 			check(body.get_node_or_null("Leg0") != null and body.get_node_or_null("Leg1") != null, "%s has two legs" % p.def.id)
 		elif p.def.kind == "block":
 			seats += 1
-			check(body.get_node_or_null("Leg0") != null, "%s has a leg" % p.def.id)
+			var carried: String = "Box0" if p.def.cardboard else "Leg0"
+			check(body.get_node_or_null(carried) != null, "%s has a leg (or its boxes)" % p.def.id)
 	check(tables > 20 and seats > 20, "tables %d, chair steps %d" % [tables, seats])
 
 

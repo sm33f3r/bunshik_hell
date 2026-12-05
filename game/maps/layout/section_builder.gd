@@ -56,6 +56,8 @@ const DOOR_PROUD_CM: float = 1.0
 const SHELF_CLEAR_M: float = 0.02
 const SHELF_END_M: float = 0.6
 const SHELF_THICKNESS_M: float = 0.25
+## About how tall one cardboard box of a stack is.
+const BOX_HEIGHT_M: float = 1.75
 const SHELF_COLOR: Color = Color(0.42, 0.3, 0.2)
 
 var layout: MapLayoutScript
@@ -435,9 +437,32 @@ func _build_platform(p: LayoutGeometryScript.Placed) -> StaticBody3D:
 		var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.floor_at(placed, p.center_x())
 		if lane != null:
 			var seat_h: float = maxf(p.top - p.thickness - lane.top, 0.1)
-			_add_leg(body, p, "Leg0", 0.0, -p.thickness * 0.5 - seat_h * 0.5, seat_h)
+			if p.def.cardboard:
+				_add_boxes(body, p, seat_h)
+			else:
+				_add_leg(body, p, "Leg0", 0.0, -p.thickness * 0.5 - seat_h * 0.5, seat_h)
 	add_child(body)
 	return body
+
+
+## The stack of cardboard boxes under a step (decor behind the lane): boxes one on another from the floor up to the step,
+## each with its tape.
+func _add_boxes(body: StaticBody3D, p: LayoutGeometryScript.Placed, height: float) -> void:
+	var width: float = p.length() * 0.97
+	var deep: float = p.def.leg_depth_cm * m_per_cm
+	var z: float = LaneRulesScript.decor_z(p.def.decor_layer, depth_m, p.def.decor_gap_cm * m_per_cm, deep)
+	var count: int = maxi(roundi(height / BOX_HEIGHT_M), 1)
+	var each: float = height / float(count)
+	var bottom: float = -p.thickness * 0.5 - height
+	var flap: Color = Color(0.88, 0.79, 0.56)
+	PrologueSetScript.add_mesh(body, "TopTape", PrologueSetScript.box_mesh(Vector3(width * 0.18, p.thickness + 0.02, depth_m - 0.02)),
+		flap, Vector3.ZERO)
+	for i: int in count:
+		var y: float = bottom + each * (float(i) + 0.5)
+		var tone: Color = p.def.color.darkened(0.1 + 0.12 * float((i + p.index) % 2))
+		PrologueSetScript.add_mesh(body, "Box%d" % i, PrologueSetScript.box_mesh(Vector3(width, each - 0.1, deep)), tone, Vector3(0.0, y, z))
+		PrologueSetScript.add_mesh(body, "Tape%d" % i, PrologueSetScript.box_mesh(Vector3(width * 0.18, each - 0.1, 0.04)),
+			Color(0.88, 0.79, 0.56), Vector3(0.0, y, z + deep * 0.5 + 0.03))
 
 
 ## How much further back than the lane a table's top runs.
@@ -584,7 +609,7 @@ func section_sources(section_id: String) -> Array[Node]:
 
 ## Puts one more thing into a section on top of its data entries (a 라면 that came out of a container): it goes
 ## away with the rest when the section starts over. Returns the new node.
-func spawn_extra(scene: PackedScene, section_id: String, at: Vector3, group: String) -> Node3D:
+func spawn_extra(scene: PackedScene, section_id: String, at: Vector3, group: String, params: Dictionary = {}) -> Node3D:
 	var node: Node3D = scene.instantiate() as Node3D
 	if node == null:
 		return null
@@ -596,6 +621,8 @@ func spawn_extra(scene: PackedScene, section_id: String, at: Vector3, group: Str
 		node.set("lanes", floor_lanes())
 	if "surfaces" in node:
 		node.set("surfaces", route_surfaces())
+	for key: Variant in params:
+		node.set(String(key), params[key])
 	add_child(node)
 	node.global_position = at
 	node.set_meta("section_id", section_id)

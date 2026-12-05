@@ -186,6 +186,9 @@ static func _expand_stairs(out: Array[Placed], def: PlatformDefScript, section_i
 		step_def.chain = false
 		step_def.main_path = false
 		step_def.color = def.color
+		step_def.cardboard = def.cardboard
+		step_def.leg_depth_cm = def.leg_depth_cm
+		step_def.decor_gap_cm = def.decor_gap_cm
 		var p: Placed = Placed.new()
 		p.def = step_def
 		p.section_id = section_id

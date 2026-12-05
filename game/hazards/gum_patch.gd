@@ -16,6 +16,9 @@ const USED_COLOR: Color = Color(0.7, 0.55, 0.6, 0.3)
 const TOUCH_HEIGHT_M: float = 0.35
 
 @export var def: StickDefScript
+## Its colour, ready and used up (the sticky rice of K2 is a white one).
+@export var color: Color = COLOR
+@export var used_color: Color = USED_COLOR
 ## Width of the patch in game metres (a spawn's size_cm sets it).
 @export var width_m: float = 2.5
 @export var m_per_cm: float = -1.0
@@ -43,7 +46,7 @@ func _ready() -> void:
 	shape.shape = box
 	shape.position = Vector3(0.0, TOUCH_HEIGHT_M * 0.5, 0.0)
 	add_child(shape)
-	_mesh = PrologueSetScript.add_mesh(self, "Mesh", PrologueSetScript.box_mesh(Vector3(width_m, 0.12, 1.0)), COLOR, Vector3(0.0, 0.06, 0.0))
+	_mesh = PrologueSetScript.add_mesh(self, "Mesh", PrologueSetScript.box_mesh(Vector3(width_m, 0.12, 1.0)), color, Vector3(0.0, 0.06, 0.0))
 
 
 func set_enabled(on: bool) -> void:
@@ -93,5 +96,5 @@ func _touching_player() -> Node3D:
 func _show_state() -> void:
 	if _mesh == null:
 		return
-	var material: StandardMaterial3D = PrologueSetScript.material(COLOR if armed else USED_COLOR)
+	var material: StandardMaterial3D = PrologueSetScript.material(color if armed else used_color)
 	_mesh.material_override = material

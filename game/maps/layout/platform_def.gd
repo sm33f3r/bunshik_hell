@@ -43,6 +43,8 @@ extends Resource
 ## On the way through the map (checked by the layout validation). Off-path platforms are extras.
 @export var main_path: bool = true
 @export var color: Color = Color(0.62, 0.45, 0.28)
+## A step (a "block", or each step of "stairs") drawn as the top of a stack of cardboard boxes behind the lane.
+@export var cardboard: bool = false
 
 @export_group("Decor")
 ## Where this platform's decor that is NOT a collider (a table's legs, a chair's legs) stands across the

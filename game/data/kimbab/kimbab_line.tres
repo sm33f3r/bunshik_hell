@@ -1,0 +1,155 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/kimbab_line_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/kimbab_station_def.gd" id="2_station"]
+[ext_resource type="Script" path="res://hazards/kimbab_strip_def.gd" id="3_strip"]
+[ext_resource type="Resource" path="res://data/hazards/sticky_rice.tres" id="4_stick"]
+[ext_resource type="Resource" path="res://data/hazards/cook_clog.tres" id="5_clog"]
+[ext_resource type="PackedScene" path="res://enemies/kimbab_roll_uncut.tscn" id="6_uncut"]
+[ext_resource type="PackedScene" path="res://enemies/gimbap_train.tscn" id="7_train"]
+
+[sub_resource type="Resource" id="st_rice"]
+script = ExtResource("2_station")
+id = "rice"
+kind = "rice"
+width_cm = 36.0
+gap_before_cm = 0.0
+work_s = 3.0
+
+[sub_resource type="Resource" id="st_fillings"]
+script = ExtResource("2_station")
+id = "fillings"
+kind = "fillings"
+width_cm = 62.0
+gap_before_cm = 8.0
+work_s = 3.0
+
+[sub_resource type="Resource" id="st_mat"]
+script = ExtResource("2_station")
+id = "mat"
+kind = "mat"
+width_cm = 26.0
+gap_before_cm = 8.0
+work_s = 0.0
+
+[sub_resource type="Resource" id="st_knife"]
+script = ExtResource("2_station")
+id = "knife"
+kind = "knife"
+width_cm = 42.0
+gap_before_cm = 8.0
+work_s = 0.0
+
+[sub_resource type="Resource" id="st_uncut"]
+script = ExtResource("2_station")
+id = "uncut"
+kind = "uncut"
+width_cm = 26.0
+gap_before_cm = 8.0
+work_s = 2.0
+
+[sub_resource type="Resource" id="strip_0"]
+script = ExtResource("3_strip")
+name = "우엉"
+effect = "none"
+width_cm = 10.0
+height_cm = 4.0
+color = Color(0.42, 0.27, 0.14, 1)
+
+[sub_resource type="Resource" id="strip_1"]
+script = ExtResource("3_strip")
+name = "시금치"
+effect = "slippery"
+width_cm = 10.0
+height_cm = 3.0
+color = Color(0.16, 0.42, 0.16, 1)
+
+[sub_resource type="Resource" id="strip_2"]
+script = ExtResource("3_strip")
+name = "햄"
+effect = "none"
+width_cm = 10.0
+height_cm = 6.0
+color = Color(0.9, 0.52, 0.5, 1)
+
+[sub_resource type="Resource" id="strip_3"]
+script = ExtResource("3_strip")
+name = "단무지"
+effect = "springy"
+width_cm = 10.0
+height_cm = 4.0
+color = Color(0.98, 0.84, 0.12, 1)
+
+[sub_resource type="Resource" id="strip_4"]
+script = ExtResource("3_strip")
+name = "계란"
+effect = "none"
+width_cm = 10.0
+height_cm = 7.0
+color = Color(0.99, 0.74, 0.28, 1)
+
+[resource]
+script = ExtResource("1_def")
+stations = Array[ExtResource("2_station")]([SubResource("st_rice"), SubResource("st_fillings"), SubResource("st_mat"), SubResource("st_knife"), SubResource("st_uncut")])
+entry_table_id = "k1_t4"
+landing_platform_id = "k2_counter_in"
+floor_platform_id = "k2_floor"
+tub_width_cm = 20.0
+tub_height_cm = 7.0
+patch_width_cm = 13.0
+stick = ExtResource("4_stick")
+strips = Array[ExtResource("3_strip")]([SubResource("strip_0"), SubResource("strip_1"), SubResource("strip_2"), SubResource("strip_3"), SubResource("strip_4")])
+strip_gap_cm = 3.0
+spring_multiplier = 1.0
+slip_linger_s = 0.25
+mat_width_cm = 24.0
+sheet_width_cm = 20.0
+mat_telegraph_s = 1.5
+mat_roll_s = 0.8
+mat_press_s = 1.2
+carry_height_cm = 11.0
+wiggle_required = 12
+sliced_kills = true
+sliced_damage_half_hearts = 4
+spit_s = 1.2
+roll_length_cm = 20.0
+roll_diameter_cm = 5.5
+board_width_cm = 42.0
+knife_blade_cm = 20.0
+knife_set_s = 0.8
+chops = 6
+knife_beat_s = 1.1
+knife_warn_s = 0.75
+knife_strike_s = 0.12
+knife_raise_cm = 18.0
+knife_zone_cm = 3.0
+knife_damage_half_hearts = 4
+slice_lifetime_s = 5.0
+sweep_s = 1.4
+slice_thickness_cm = 2.0
+slice_width_cm = 5.5
+uncut_chance = 0.4
+uncut_telegraph_s = 1.2
+uncut_scene = ExtResource("6_uncut")
+train_scene = ExtResource("7_train")
+jitter_s = 0.25
+beat_jitter_s = 0.1
+start_delay_s = 2.0
+stride_cm = 55.0
+shift_cm = 3.0
+clog = ExtResource("5_clog")
+hand_width_cm = 9.0
+hand_height_cm = 5.0
+hover_cm = 12.0
+hand_speed_cm_s = 90.0
+shoulder_height_cm = 138.0
+hip_height_cm = 88.0
+knee_height_cm = 48.0
+shoulder_breadth_cm = 44.0
+waist_breadth_cm = 33.0
+chest_depth_cm = 23.0
+head_height_cm = 23.0
+head_breadth_cm = 15.5
+upper_arm_cm = 32.0
+forearm_cm = 27.0
+counter_clear_cm = 3.0

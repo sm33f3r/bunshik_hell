@@ -288,6 +288,70 @@ static func side_worker_problems(layout: MapLayoutScript, placed: Array[LayoutGe
 	return out
 
 
+# --- The prep line: stations on a timer ---------------------------------------------------------------
+
+## Can he get from the floor lane `lane_id` up onto the platform `to_id` by hops through its steps?
+static func floor_way_up(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
+		lane_id: String, to_id: String) -> bool:
+	for p: LayoutGeometryScript.Placed in _hop_from_floor(lane_id, placed, reach, layout):
+		if p.def.id == to_id:
+			return true
+	return false
+
+
+## One readable line per soft-lock a kimbab line could make (empty = none): both ways in must work (the hop from its
+## entry table over the landing, and the way up from the floor), every solid thing on the counter must be one he can
+## jump onto, the sticky patch one he can jump over and that lets go, and the cycle must repeat with a time to cross
+## each station that is busy.
+static func prep_line_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
+	var out: Array[String] = []
+	for section: MapSectionScript in layout.sections:
+		for entry: SpawnEntryScript in section.spawns:
+			var def: Resource = def_of(entry)
+			if def == null or not def.has_method("station_spans_cm"):
+				continue
+			var label: String = "prep line on '%s'" % entry.platform_id
+			var counter: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, entry.platform_id)
+			var table: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, def.entry_table_id)
+			var landing: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, def.landing_platform_id)
+			if counter == null or table == null or landing == null:
+				out.append("%s: its counter, entry table or landing is not there" % label)
+				continue
+			if not LayoutGeometryScript.can_hop(table, landing, reach) or not LayoutGeometryScript.can_hop(landing, counter, reach):
+				out.append("%s: no way in by hops from '%s'" % [label, table.def.id])
+			for to: LayoutGeometryScript.Placed in [landing, counter]:
+				if not floor_way_up(layout, placed, reach, def.floor_platform_id, to.def.id):
+					out.append("%s: no way up from the floor '%s' to '%s'" % [label, def.floor_platform_id, to.def.id])
+			var start: float = LayoutGeometryScript.item_x(placed, entry, layout)
+			var end: float = start + def.length_cm() * reach.m_per_cm
+			if start < counter.left or end > counter.right:
+				out.append("%s: the stations (%.1f..%.1f m) do not fit on it (%.1f..%.1f m)" % [label, start, end, counter.left, counter.right])
+			var solids: Dictionary = {"the rice tub": def.tub_height_cm, "the roll": def.roll_diameter_cm,
+				"a hand on the counter": def.hand_height_cm,
+				"the slice stack": def.slice_thickness_cm * float(def.chops - maxi(def.chops / 3, 1))}
+			for strip: Resource in def.strips:
+				solids["the %s strips" % strip.name] = strip.height_cm
+			for what: String in solids:
+				if float(solids[what]) * reach.m_per_cm > reach.max_rise("jump") + LayoutGeometryScript.EPS:
+					out.append("%s: %s (%.1f cm) is more than he can jump onto" % [label, what, solids[what]])
+			if def.patch_width_cm * reach.m_per_cm > reach.max_gap():
+				out.append("%s: the sticky rice is too wide to jump over" % label)
+			if def.stick == null or def.stick.timeout_s <= 0.0 or not is_finite(def.stick.timeout_s):
+				out.append("%s: the sticky rice must let go by itself" % label)
+			for kind: String in ["rice", "fillings", "mat", "knife", "uncut"]:
+				if def.station_index(kind) < 0:
+					continue
+				var width: float = def.stations[def.station_index(kind)].width_cm * reach.m_per_cm
+				var busy: float = def.knife_busy_max_s() if kind == "knife" else (def.mat_busy_max_s() if kind == "mat" else 0.0)
+				var free: float = def.cycle_min_s() - busy
+				var cross: float = width / reach.tuning.max_speed
+				if not is_finite(def.cycle_min_s()) or free < cross * 2.0 + 1.0:
+					out.append("%s: no window to cross the %s (%.1f s free in a cycle)" % [label, kind, free])
+			if def.station_index("knife") >= 0 and def.chops <= 0:
+				out.append("%s: the knife needs at least one chop" % label)
+	return out
+
+
 # --- The check ---------------------------------------------------------------------------------------
 
 ## One readable line per soft-lock (empty = none): for every 단무지 entry and every way of wasting it, the
@@ -303,6 +367,7 @@ static func problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript
 		if entry.respawn_delay_s <= 0.0:
 			out.append("%s on '%s': required_for_progress needs a respawn_delay_s above 0" % [_name(entry), entry.platform_id])
 	out.append_array(side_worker_problems(layout, placed, reach))
+	out.append_array(prep_line_problems(layout, placed, reach))
 	out.append_array(scenery_problems(layout, placed, reach))
 	out.append_array(door_problems(layout, placed, reach))
 	out.append_array(ramen_problems(layout, GameStateScript.FLAGS_SET_BY_GAME))

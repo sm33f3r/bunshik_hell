@@ -144,7 +144,7 @@ func test_the_kitchen_front_goes_on_from_the_last_dining_table_and_the_whole_map
 	var ids: Array[String] = []
 	for section: MapSectionScript in layout.sections:
 		ids.append(section.id)
-	check_eq(ids.slice(-2), ["kitchen_front", "kitchen"] as Array[String], "the kitchen front, then the kitchen behind its door")
+	check_eq(ids.slice(-3), ["kitchen_front", "kitchen", "kitchen_k2"] as Array[String], "the kitchen front, then the kitchen behind its door")
 	check_eq(layout.section("dining_room").end_wall_text, "", "the dining room's end wall is gone")
 	var first: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "kf_t1")
 	var last_dining: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "r_t15")
@@ -430,7 +430,7 @@ func test_the_spout_door_and_ramen_marker_stand_at_the_data_distances() -> void:
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "kitchen_floor")
 	# Open floor: no platform but the lane itself from the last stair on to the end of the stub.
 	for p: LayoutGeometryScript.Placed in placed:
-		if p != lane and p.section_id != "kitchen":
+		if p != lane and p.section_id not in ["kitchen", "kitchen_k2"]:
 			check(p.right <= last_step.right + 0.001, "no platform in the fight space: " + p.def.id)
 	for c: Resource in _bottle_entry().candidates:
 		check(LayoutGeometryScript.item_x(placed, c) < last_step.right, "no bottle spot in it either: " + c.id)

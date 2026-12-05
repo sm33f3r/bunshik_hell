@@ -333,7 +333,7 @@ func set_controlled(on: bool) -> void:
 		grounded = false
 		_coyote_timer = 0.0
 		_buffer_timer = 0.0
-		_prev_bottom = global_position.y - body_half_height
+		_prev_bottom = (global_position.y if is_inside_tree() else position.y) - body_half_height
 		_set_state(State.FALL)
 
 
@@ -398,6 +398,19 @@ func burn(half_hearts: int) -> bool:
 	if game_state == null or state == State.DEAD or held_by != null:
 		return false
 	game_state.take_hit(half_hearts)
+	return true
+
+
+## A springy thing under his feet (the 단무지 strips of K2): the bounce boost's launch, times `multiplier`. Nothing
+## while he is held, stuck or dead.
+func spring(multiplier: float) -> bool:
+	_ensure_tuning()
+	if state == State.DEAD or held_by != null or stuck != null:
+		return false
+	velocity.y = tuning.bounce_velocity * tuning.bounce_boost_multiplier * multiplier
+	_jump_cut_allowed = false
+	grounded = false
+	_set_state(State.JUMP)
 	return true
 
 
