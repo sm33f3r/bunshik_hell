@@ -17,6 +17,8 @@ signal lash_struck
 signal absorbed
 ## The swell stage changed (0 = back to normal).
 signal swell_changed(swell_stage: int)
+## One swell stage wore off.
+signal swell_worn(swell_stage: int)
 ## The pin ended and it got away with this many body points.
 signal torn(points_left: int)
 ## It crouches to hop; it leaves the ground; it comes down.
@@ -575,6 +577,7 @@ func _step_wear(delta: float) -> void:
 	wear_left = rdef().swell_wear_off_s if swell_stage > 0 else 0.0
 	_apply_size()
 	swell_changed.emit(swell_stage)
+	swell_worn.emit(swell_stage)
 
 
 # --- Pinned by a heavy object, then torn ---------------------------------------------------------------

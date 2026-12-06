@@ -7,6 +7,12 @@ signal sauce_changed(sauce: int, max_sauce: int)
 signal sodium_changed(sodium: int, max_sodium: int)
 signal skill_unlocked(skill_id: String)
 signal died
+## Hearts were lost to damage / gained by healing (half-hearts actually changed). A respawn, a new game
+## and a loaded save change the hearts without either.
+signal damaged(half_hearts: int)
+signal healed(half_hearts: int)
+## The coat took a hit instead of his hearts.
+signal coat_blocked
 signal checkpoint_changed(id: String)
 ## A 찜기 was used for the first time (its placement id).
 signal jjigi_used(id: String)
@@ -241,6 +247,7 @@ func take_damage(half_hearts: int) -> void:
 	hearts = clampi(hearts - half_hearts, 0, MAX_HEARTS)
 	if hearts != before:
 		hearts_changed.emit(hearts, MAX_HEARTS)
+		damaged.emit(before - hearts)
 	if before > 0 and hearts == 0:
 		died.emit()
 
@@ -253,6 +260,7 @@ func heal(half_hearts: int) -> void:
 	hearts = clampi(hearts + half_hearts, 0, MAX_HEARTS)
 	if hearts != before:
 		hearts_changed.emit(hearts, MAX_HEARTS)
+		healed.emit(hearts - before)
 
 
 ## A hit that the coat may absorb. Returns true if the coat blocked the damage (the coat is
@@ -260,6 +268,7 @@ func heal(half_hearts: int) -> void:
 func take_hit(half_hearts: int) -> bool:
 	if half_hearts > 0 and coat:
 		_set_coat(false)
+		coat_blocked.emit()
 		return true
 	take_damage(half_hearts)
 	return false

@@ -6,6 +6,8 @@ extends CharacterBody3D
 
 signal hurt(hp: int)
 signal died
+## One reaction of the table was applied to it (a ReactionTable.REACTION_* id): once per reaction of a hit.
+signal reacted(reaction_id: String)
 ## The death rolled these drops: Array of {"kind": String, "amount": int} (may be empty).
 signal drops_rolled(drops: Array)
 
@@ -170,6 +172,7 @@ func receive_attack(attack: String, hit_dir: float = 1.0, params: Dictionary = {
 		names.append(reaction)
 		if alive:
 			_apply_reaction(reaction, result["damage"], hit_dir, params)
+			reacted.emit(reaction)
 	return {"reaction": names[0], "reactions": names, "damage": cell[0]["damage"], "killed": not alive}
 
 

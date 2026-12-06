@@ -272,7 +272,8 @@ func test_the_audio_page_changes_every_row_and_saves_at_once() -> void:
 	check_eq(menu.screen, PauseMenuScript.Screen.SETTINGS, "right does not open it")
 	await press(["ui_accept"] as Array[String])
 	check_eq(menu.screen, PauseMenuScript.Screen.AUDIO, "the audio page")
-	for row: String in ["> Master volume: 100%", "Music volume: 100%", "Music: ON", "SFX volume: 100%", "SFX: ON", "Back"]:
+	for row: String in ["> Master volume: 100%", "Music volume: 100%", "Music: ON", "SFX volume: 100%", "SFX: ON",
+			"Dialogue volume: 100%", "Dialogue: ON", "Back"]:
 		check(menu.screen_text().contains(row), "row " + row)
 
 	# Master volume.
@@ -317,7 +318,25 @@ func test_the_audio_page_changes_every_row_and_saves_at_once() -> void:
 	check(not settings.sfx_enabled and _bus_muted("SFX"), "confirm turns sfx off")
 	check(menu.screen_text().contains("> SFX: OFF"), "label OFF")
 
+	# Dialogue volume, then Dialogue on / off.
+	await press(["look_down"] as Array[String])
+	await press(["move_left"] as Array[String])
+	await press(["move_left"] as Array[String])
+	check(menu.screen_text().contains("> Dialogue volume: 80%"), "dialogue label")
+	check(is_equal_approx(_bus_db("Dialogue"), linear_to_db(settings.dialogue_volume)), "Dialogue bus applied")
+	await press(["look_down"] as Array[String])
+	await press(["move_left"] as Array[String])
+	check(not settings.dialogue_enabled and _bus_muted("Dialogue"), "left turns dialogue off")
+	check(menu.screen_text().contains("> Dialogue: OFF"), "label OFF")
+	await press(["move_right"] as Array[String])
+	check(settings.dialogue_enabled and not _bus_muted("Dialogue"), "right turns it on")
+	await press(["ui_accept"] as Array[String])
+	check(not settings.dialogue_enabled, "confirm toggles it")
+	check(not settings.sfx_enabled, "SFX is its own switch")
+
 	fresh = _saved()
+	check(absf(fresh.dialogue_volume - 0.8) < 0.001, "dialogue saved")
+	check_eq(fresh.dialogue_enabled, false, "dialogue off saved")
 	check(absf(fresh.master_volume - 0.9) < 0.001, "master saved")
 	check(absf(fresh.music_volume - 0.9) < 0.001, "music saved")
 	check(absf(fresh.sfx_volume - 0.9) < 0.001, "sfx saved")

@@ -2,6 +2,9 @@ extends Area3D
 ## A static 참기름 smudge placed on a surface in the level. Same heal on touch (only if hurt),
 ## used up once, and it does not come back (only debug key 3 restores it).
 
+## It healed him.
+signal healed
+
 const GameStateScript := preload("res://systems/game_state.gd")
 const SesameOilTuningScript := preload("res://items/sesame_oil_tuning.gd")
 const Layers := preload("res://systems/layers.gd")
@@ -50,6 +53,7 @@ func try_use() -> bool:
 	if not game_state.heal_if_hurt(tuning.heal_half_hearts):
 		return false
 	used = true
+	healed.emit()
 	visible = false
 	set_deferred("monitoring", false)
 	return true

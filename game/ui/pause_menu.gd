@@ -11,12 +11,18 @@ extends CanvasLayer
 ## closes THEM and never opens this menu. Whatever closes a menu must not reach the game (see
 ## GameplayInput), so closing swallows the press.
 ##
+## navigated / confirmed / backed say what a press did in the menu (the UI sounds hang on them).
+##
 ## "Restart" emits restart_requested after closing: the map decides what the last checkpoint is
 ## (in the prologue, the 맛있겠다 moment). "Quit" asks yes/no first, then calls quit_action.
 
 signal restart_requested
 signal opened
 signal closed
+## The highlight moved / a choice was taken or a value changed / he went back one level.
+signal navigated
+signal confirmed
+signal backed
 
 enum Screen { NONE, MAIN, SETTINGS, CONFIRM_QUIT, CONTROLS, AUDIO }
 
@@ -40,13 +46,15 @@ const SETTING_AUDIO: int = 1
 const SETTING_HEAL: int = 2
 const SETTING_CONTROLS: int = 3
 const SETTING_BACK: int = 4
-const AUDIO_ITEMS: int = 6
+const AUDIO_ITEMS: int = 8
 const AUDIO_MASTER_VOLUME: int = 0
 const AUDIO_MUSIC_VOLUME: int = 1
 const AUDIO_MUSIC_ENABLED: int = 2
 const AUDIO_SFX_VOLUME: int = 3
 const AUDIO_SFX_ENABLED: int = 4
-const AUDIO_BACK: int = 5
+const AUDIO_DIALOGUE_VOLUME: int = 5
+const AUDIO_DIALOGUE_ENABLED: int = 6
+const AUDIO_BACK: int = 7
 
 ## Injected by tests; fall back to the autoloads in _ready().
 var game_state: GameStateScript
@@ -167,12 +175,11 @@ func _process_main() -> void:
 	if _back_pressed():
 		close()
 	elif _up_pressed():
-		selected = posmod(selected - 1, MAIN_ITEMS)
-		_refresh()
+		_move(-1, MAIN_ITEMS)
 	elif _down_pressed():
-		selected = posmod(selected + 1, MAIN_ITEMS)
-		_refresh()
+		_move(1, MAIN_ITEMS)
 	elif Input.is_action_just_pressed("ui_accept"):
+		confirmed.emit()
 		choose_main(selected)
 
 
@@ -193,26 +200,36 @@ func choose_main(item: int) -> void:
 
 func _process_settings() -> void:
 	if _back_pressed():
+		backed.emit()
 		_go(Screen.MAIN, ITEM_SETTINGS)
 	elif _up_pressed():
-		selected = posmod(selected - 1, SETTINGS_ITEMS)
-		_refresh()
+		_move(-1, SETTINGS_ITEMS)
 	elif _down_pressed():
-		selected = posmod(selected + 1, SETTINGS_ITEMS)
-		_refresh()
+		_move(1, SETTINGS_ITEMS)
 	elif _left_pressed():
-		change_setting(selected, -1)
+		_change_setting_by_press(-1)
 	elif _right_pressed():
-		change_setting(selected, 1)
+		_change_setting_by_press(1)
 	elif Input.is_action_just_pressed("ui_accept"):
 		if selected == SETTING_BACK:
+			backed.emit()
 			_go(Screen.MAIN, ITEM_SETTINGS)
 		elif selected == SETTING_CONTROLS:
+			confirmed.emit()
 			_go(Screen.CONTROLS)
 		elif selected == SETTING_AUDIO:
+			confirmed.emit()
 			_go(Screen.AUDIO)
 		else:
-			change_setting(selected, 1)
+			_change_setting_by_press(1)
+
+
+## Left / right / confirm on a row with a value (the other rows do nothing, and say nothing).
+func _change_setting_by_press(step: int) -> void:
+	if selected != SETTING_FULLSCREEN and selected != SETTING_HEAL:
+		return
+	change_setting(selected, step)
+	confirmed.emit()
 
 
 ## Changes one setting by a step (-1 / +1), applies it, and saves it.
@@ -239,22 +256,31 @@ func _apply_and_save() -> void:
 
 func _process_audio() -> void:
 	if _back_pressed():
+		backed.emit()
 		_go(Screen.SETTINGS, SETTING_AUDIO)
 	elif _up_pressed():
-		selected = posmod(selected - 1, AUDIO_ITEMS)
-		_refresh()
+		_move(-1, AUDIO_ITEMS)
 	elif _down_pressed():
-		selected = posmod(selected + 1, AUDIO_ITEMS)
-		_refresh()
+		_move(1, AUDIO_ITEMS)
 	elif _left_pressed():
-		change_audio(selected, -1)
+		_change_audio_by_press(-1)
 	elif _right_pressed():
-		change_audio(selected, 1)
+		_change_audio_by_press(1)
 	elif Input.is_action_just_pressed("ui_accept"):
 		if selected == AUDIO_BACK:
+			backed.emit()
 			_go(Screen.SETTINGS, SETTING_AUDIO)
 		else:
-			change_audio(selected, 1)
+			_change_audio_by_press(1)
+
+
+## Left / right / confirm on an audio row. The signal comes after the change, so the click is heard at the
+## new volume.
+func _change_audio_by_press(step: int) -> void:
+	if selected == AUDIO_BACK:
+		return
+	change_audio(selected, step)
+	confirmed.emit()
 
 
 ## Steps a volume (-1 / +1) or flips a switch, applies it, and saves it.
@@ -272,6 +298,10 @@ func change_audio(item: int, step: int) -> void:
 			settings.set_sfx_volume(_stepped(settings.sfx_volume, step))
 		AUDIO_SFX_ENABLED:
 			settings.set_sfx_enabled(not settings.sfx_enabled)
+		AUDIO_DIALOGUE_VOLUME:
+			settings.set_dialogue_volume(_stepped(settings.dialogue_volume, step))
+		AUDIO_DIALOGUE_ENABLED:
+			settings.set_dialogue_enabled(not settings.dialogue_enabled)
 		_:
 			return
 	_apply_and_save()
@@ -285,6 +315,7 @@ func _stepped(volume: float, step: int) -> float:
 
 func _process_controls() -> void:
 	if _back_pressed() or Input.is_action_just_pressed("ui_accept"):
+		backed.emit()
 		_go(Screen.SETTINGS, SETTING_CONTROLS)
 
 
@@ -292,14 +323,18 @@ func _process_controls() -> void:
 
 func _process_confirm() -> void:
 	if _back_pressed():
+		backed.emit()
 		_go(Screen.MAIN, ITEM_QUIT)
 	elif _up_pressed() or _down_pressed() or _left_pressed() or _right_pressed():
 		selected = 1 - selected
 		_refresh()
+		navigated.emit()
 	elif Input.is_action_just_pressed("ui_accept"):
 		if selected == 0:
+			confirmed.emit()
 			confirm_quit()
 		else:
+			backed.emit()
 			_go(Screen.MAIN, ITEM_QUIT)
 
 
@@ -314,6 +349,12 @@ func _quit_game() -> void:
 
 
 # --- Shared --------------------------------------------------------------------------------------------
+
+func _move(step: int, items: int) -> void:
+	selected = posmod(selected + step, items)
+	_refresh()
+	navigated.emit()
+
 
 func _back_pressed() -> bool:
 	return Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("pause")
@@ -354,12 +395,16 @@ func _audio_rows() -> Array[String]:
 	var sfx: float = settings.sfx_volume if settings != null else 1.0
 	var music_on: bool = settings.music_enabled if settings != null else true
 	var sfx_on: bool = settings.sfx_enabled if settings != null else true
+	var dialogue: float = settings.dialogue_volume if settings != null else 1.0
+	var dialogue_on: bool = settings.dialogue_enabled if settings != null else true
 	return [
 		"%s: %d%%" % [tr("Master volume"), int(roundf(master * 100.0))],
 		"%s: %d%%" % [tr("Music volume"), int(roundf(music * 100.0))],
 		"%s: %s" % [tr("Music"), tr("ON") if music_on else tr("OFF")],
 		"%s: %d%%" % [tr("SFX volume"), int(roundf(sfx * 100.0))],
 		"%s: %s" % [tr("SFX"), tr("ON") if sfx_on else tr("OFF")],
+		"%s: %d%%" % [tr("Dialogue volume"), int(roundf(dialogue * 100.0))],
+		"%s: %s" % [tr("Dialogue"), tr("ON") if dialogue_on else tr("OFF")],
 		tr("Back"),
 	]
 

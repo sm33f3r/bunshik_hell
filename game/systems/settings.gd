@@ -12,11 +12,13 @@ var heal_default: String = "lowest"
 var fullscreen: bool = false
 ## Master volume, 0.0 (silent) to 1.0 (full).
 var master_volume: float = 1.0
-## Music and SFX bus volumes, 0.0 to 1.0, and their on/off switches (off = the bus is muted).
+## Music, SFX and Dialogue bus volumes, 0.0 to 1.0, and their on/off switches (off = the bus is muted).
 var music_volume: float = 1.0
 var sfx_volume: float = 1.0
+var dialogue_volume: float = 1.0
 var music_enabled: bool = true
 var sfx_enabled: bool = true
+var dialogue_enabled: bool = true
 var on_chain: bool = false
 ## The language of translated text (localization/*.po). No menu entry yet; not saved.
 var language: String = "en"
@@ -74,12 +76,20 @@ func set_sfx_volume(value: float) -> void:
 	sfx_volume = clampf(value, 0.0, 1.0)
 
 
+func set_dialogue_volume(value: float) -> void:
+	dialogue_volume = clampf(value, 0.0, 1.0)
+
+
 func set_music_enabled(value: bool) -> void:
 	music_enabled = value
 
 
 func set_sfx_enabled(value: bool) -> void:
 	sfx_enabled = value
+
+
+func set_dialogue_enabled(value: bool) -> void:
+	dialogue_enabled = value
 
 
 ## Pushes fullscreen and volumes to the window and the audio buses. Not called by the setters, so
@@ -92,8 +102,10 @@ func apply_to_system() -> void:
 	_apply_bus_volume("Master", master_volume)
 	_apply_bus_volume("Music", music_volume)
 	_apply_bus_volume("SFX", sfx_volume)
+	_apply_bus_volume("Dialogue", dialogue_volume)
 	_apply_bus_enabled("Music", music_enabled)
 	_apply_bus_enabled("SFX", sfx_enabled)
+	_apply_bus_enabled("Dialogue", dialogue_enabled)
 
 
 func _apply_bus_volume(bus_name: String, volume: float) -> void:
@@ -111,7 +123,8 @@ func _apply_bus_enabled(bus_name: String, enabled: bool) -> void:
 func to_dict() -> Dictionary:
 	return {"heal_default": heal_default, "on_chain": on_chain, "fullscreen": fullscreen,
 		"master_volume": master_volume, "music_volume": music_volume, "sfx_volume": sfx_volume,
-		"music_enabled": music_enabled, "sfx_enabled": sfx_enabled}
+		"music_enabled": music_enabled, "sfx_enabled": sfx_enabled,
+		"dialogue_volume": dialogue_volume, "dialogue_enabled": dialogue_enabled}
 
 
 func save_settings() -> bool:
@@ -145,10 +158,14 @@ func load_settings() -> bool:
 		set_music_volume(float(data["music_volume"]))
 	if data.get("sfx_volume") is float or data.get("sfx_volume") is int:
 		set_sfx_volume(float(data["sfx_volume"]))
+	if data.get("dialogue_volume") is float or data.get("dialogue_volume") is int:
+		set_dialogue_volume(float(data["dialogue_volume"]))
 	if data.get("music_enabled") is bool:
 		set_music_enabled(data["music_enabled"])
 	if data.get("sfx_enabled") is bool:
 		set_sfx_enabled(data["sfx_enabled"])
+	if data.get("dialogue_enabled") is bool:
+		set_dialogue_enabled(data["dialogue_enabled"])
 	if data.get("on_chain") is bool:
 		set_on_chain(data["on_chain"])
 	return true

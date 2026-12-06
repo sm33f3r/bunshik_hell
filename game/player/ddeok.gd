@@ -5,6 +5,12 @@ extends CharacterBody3D
 
 signal state_changed(old_state: int, new_state: int)
 signal landed(impact_speed: float)
+## He left the ground with his own jump (not a bounce or a spring).
+signal jumped
+## A slam came down (on the floor or on an enemy), whether or not it hit anything.
+signal slammed
+## A `stick` status (gum) took hold of him.
+signal stuck_started
 signal attacked(attack: String, reaction: String)
 signal respawned
 ## He got free of a `stick` (reason: "wiggle" | "enemy_hits" | "timeout").
@@ -346,6 +352,7 @@ func apply_stick(def: StickDefScript, source: Object = null) -> bool:
 		return false
 	stuck = StuckStatusScript.new(def, source)
 	velocity.x = 0.0
+	stuck_started.emit()
 	return true
 
 
@@ -650,6 +657,7 @@ func _start_jump() -> void:
 	_coyote_timer = 0.0
 	grounded = false
 	_set_state(State.JUMP)
+	jumped.emit()
 
 
 func _start_drop_through() -> void:
@@ -774,6 +782,7 @@ func _only_absorbed(result: Dictionary) -> bool:
 
 ## Slam landing: hits every living enemy within slam_radius of the landing point.
 func _slam_impact() -> void:
+	slammed.emit()
 	if is_inside_tree():
 		var origin: Vector2 = Vector2(global_position.x, global_position.y)
 		for node: Node in get_tree().get_nodes_in_group("enemies"):

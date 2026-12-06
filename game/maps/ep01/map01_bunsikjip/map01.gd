@@ -19,6 +19,7 @@ const EnemyBaseScript := preload("res://enemies/enemy_base.gd")
 const ManduRespawnScript := preload("res://prologue/mandu_respawn.gd")
 const MapFlowScript := preload("res://maps/layout/map_flow.gd")
 const DebugStartScript := preload("res://systems/debug_start.gd")
+const SfxRouterScript := preload("res://systems/sfx_router.gd")
 ## The id this map has in MapCatalog and in the save.
 const MAP_ID: String = "map01"
 const MANDU_SCENE: PackedScene = preload("res://enemies/mandu.tscn")
@@ -77,6 +78,11 @@ func _ready() -> void:
 	director.completed.connect(_on_completed)
 	director.wiggle_pressed.connect(_on_wiggle_pressed)
 	player.respawned.connect(director.on_player_respawned)
+	# Sounds: it only listens to signals. Here, before director.begin(), so that her first line is heard.
+	var sfx: SfxRouterScript = SfxRouterScript.new()
+	sfx.name = "SfxRouter"
+	add_child(sfx)
+	sfx.watch_director(director)
 	var pause_menu: Node = get_node_or_null("PauseMenu")
 	if pause_menu != null and pause_menu.has_signal("restart_requested"):
 		pause_menu.connect("restart_requested", _on_restart_requested)

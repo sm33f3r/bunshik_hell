@@ -2,6 +2,9 @@ extends Area3D
 ## Sauce pool (gray box): while the 떡 stands in it, +1 sauce every pool_refill_interval_s,
 ## up to the cap.
 
+## He drew one sauce from it.
+signal refilled
+
 const GameStateScript := preload("res://systems/game_state.gd")
 const SauceTuningScript := preload("res://systems/sauce_tuning.gd")
 const Layers := preload("res://systems/layers.gd")
@@ -49,4 +52,5 @@ func step(delta: float, player_inside: bool) -> int:
 		var before: int = game_state.sauce
 		game_state.add_sauce(1)
 		added += game_state.sauce - before
+		refilled.emit()
 	return added

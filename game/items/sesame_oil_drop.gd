@@ -3,6 +3,9 @@ extends Area3D
 ## that lasts puddle_lifetime_s, then soaks away. Touching a drop or a puddle heals ½ heart IF
 ## the 떡 is hurt and uses it up; at full hearts it is left alone.
 
+## It healed him (the drop or its puddle).
+signal healed
+
 const GameStateScript := preload("res://systems/game_state.gd")
 const SesameOilTuningScript := preload("res://items/sesame_oil_tuning.gd")
 const Layers := preload("res://systems/layers.gd")
@@ -63,6 +66,7 @@ func step(delta: float, touching_player: bool) -> bool:
 		return false
 	_ensure_tuning()
 	if touching_player and game_state.heal_if_hurt(tuning.heal_half_hearts):
+		healed.emit()
 		_remove()
 		return true
 	if landed:

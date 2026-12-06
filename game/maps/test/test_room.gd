@@ -5,6 +5,7 @@ extends Node3D
 const GameStateScript := preload("res://systems/game_state.gd")
 const DdeokScript := preload("res://player/ddeok.gd")
 const SteamerScript := preload("res://items/steamer.gd")
+const SfxRouterScript := preload("res://systems/sfx_router.gd")
 
 ## The id this map has in MapCatalog and in the save.
 const MAP_ID: String = "test_room"
@@ -16,6 +17,9 @@ const MAP_ID: String = "test_room"
 
 
 func _ready() -> void:
+	var sfx: SfxRouterScript = SfxRouterScript.new()
+	sfx.name = "SfxRouter"
+	add_child(sfx)
 	var game_state: GameStateScript = get_node_or_null("/root/GameState") as GameStateScript
 	if game_state == null or player == null:
 		return

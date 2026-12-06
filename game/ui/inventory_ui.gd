@@ -10,6 +10,13 @@ extends CanvasLayer
 ##   `drop_item` or cancel = drop it and close.
 ##   Whatever closes a menu, the closing press must not reach the game: see GameplayInputScript (systems/gameplay_input.gd).
 
+## The screen opened / closed, and what a press did on it or on the popup (the UI sounds hang on these).
+signal opened
+signal closed
+signal navigated
+signal confirmed
+signal backed
+
 const GameStateScript := preload("res://systems/game_state.gd")
 const ItemCatalogScript := preload("res://systems/item_catalog.gd")
 const GameplayInputScript := preload("res://systems/gameplay_input.gd")
@@ -86,6 +93,7 @@ func open_screen() -> void:
 	_guard = OPEN_GUARD_FRAMES
 	_set_paused(true)
 	_refresh()
+	opened.emit()
 
 
 func close_screen() -> void:
@@ -94,6 +102,7 @@ func close_screen() -> void:
 	GameplayInputScript.swallow()
 	_set_paused(false)
 	_refresh()
+	closed.emit()
 
 
 func _process_screen() -> void:
@@ -107,14 +116,20 @@ func _process_screen() -> void:
 		selected = posmod(selected - 1, slots)
 		message = ""
 		_refresh()
+		navigated.emit()
 	elif _pressed_down():
 		selected = posmod(selected + 1, slots)
 		message = ""
 		_refresh()
+		navigated.emit()
 	elif Input.is_action_just_pressed("ui_accept"):
-		use_selected()
+		if use_selected():
+			confirmed.emit()
+		else:
+			backed.emit() # an empty slot, or it would do nothing
 	elif Input.is_action_just_pressed("drop_item"):
-		drop_selected()
+		if drop_selected():
+			confirmed.emit()
 
 
 func use_selected() -> bool:
@@ -160,14 +175,18 @@ func _process_popup() -> void:
 	if Input.is_action_just_pressed("drop_item") or Input.is_action_just_pressed("ui_cancel") \
 			or Input.is_action_just_pressed("inventory"):
 		game_state.resolve_popup(false) # closing the popup = drop it
+		backed.emit()
 		return
 	if _pressed_up() or _pressed_down() or Input.is_action_just_pressed("ui_left") \
 			or Input.is_action_just_pressed("ui_right") or Input.is_action_just_pressed("move_left") \
 			or Input.is_action_just_pressed("move_right"):
 		popup_choice = 1 - popup_choice
 		_refresh()
+		navigated.emit()
 	elif Input.is_action_just_pressed("ui_accept"):
 		confirm_popup()
+		if not game_state.popup_open():
+			confirmed.emit()
 
 
 ## Applies the highlighted choice. "Use it now" is refused while greyed out.

@@ -3,6 +3,9 @@ extends Area3D
 ## so an item that could not be taken is taken as soon as it can be, while still standing on it.
 ## A taken pickup hides instead of freeing, so debug key 3 can bring it back (reset()).
 
+## It was taken (picked up, or used from the "full" popup).
+signal collected
+
 const GameStateScript := preload("res://systems/game_state.gd")
 const Layers := preload("res://systems/layers.gd")
 
@@ -80,6 +83,7 @@ func _consume() -> void:
 	consumed = true
 	visible = false
 	set_deferred("monitoring", false)
+	collected.emit()
 	if dropped and is_inside_tree():
 		queue_free()
 

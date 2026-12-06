@@ -645,13 +645,18 @@ func test_her_reaction_shows_as_a_subtitle_in_the_real_scene() -> void:
 
 # --- Pause menu in the real map -------------------------------------------------------------------------
 
+## A menu press. The menus count their input guard in drawn frames, and after a hitch (the sections
+## switching on) several physics ticks run inside one of those: so wait for both kinds.
 func _press(actions: Array[String]) -> void:
 	for action: String in actions:
 		Input.action_press(action)
 	await frames(2)
+	await tree.process_frame
 	for action: String in actions:
 		Input.action_release(action)
 	await frames(4)
+	for i: int in 4:
+		await tree.process_frame
 
 
 func test_pausing_mid_stab_freezes_the_pick_and_resuming_continues_it() -> void:

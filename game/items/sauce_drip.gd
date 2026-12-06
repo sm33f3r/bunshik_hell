@@ -2,6 +2,9 @@ extends Area3D
 ## Sauce drip pickup (gray box): +drip_amount sauce on touch, then removed.
 ## At the cap it stays where it is and is picked up later, once there is room.
 
+## He took it (+sauce).
+signal collected
+
 const GameStateScript := preload("res://systems/game_state.gd")
 const SauceTuningScript := preload("res://systems/sauce_tuning.gd")
 const Layers := preload("res://systems/layers.gd")
@@ -43,6 +46,7 @@ func try_collect() -> bool:
 		return false
 	game_state.add_sauce(tuning.drip_amount)
 	consumed = true
+	collected.emit()
 	if is_inside_tree():
 		queue_free()
 	return true

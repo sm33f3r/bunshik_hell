@@ -1,0 +1,701 @@
+[gd_resource type="Resource" script_class="SfxCatalog" format=3]
+
+[ext_resource type="Script" path="res://systems/sfx_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://systems/sfx_catalog.gd" id="2_cat"]
+
+[sub_resource type="Resource" id="s_jump"]
+script = ExtResource("1_def")
+id = "jump"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_land"]
+script = ExtResource("1_def")
+id = "land"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_land_hard"]
+script = ExtResource("1_def")
+id = "land_hard"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_roll"]
+script = ExtResource("1_def")
+id = "roll"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_slam"]
+script = ExtResource("1_def")
+id = "slam"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_stomp"]
+script = ExtResource("1_def")
+id = "stomp"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.15
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_flick"]
+script = ExtResource("1_def")
+id = "flick"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_flick_empty"]
+script = ExtResource("1_def")
+id = "flick_empty"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_special"]
+script = ExtResource("1_def")
+id = "special"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_special_refused"]
+script = ExtResource("1_def")
+id = "special_refused"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_hurt"]
+script = ExtResource("1_def")
+id = "hurt"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_heal"]
+script = ExtResource("1_def")
+id = "heal"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_death"]
+script = ExtResource("1_def")
+id = "death"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 1
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_respawn"]
+script = ExtResource("1_def")
+id = "respawn"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 1
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_stuck_gum"]
+script = ExtResource("1_def")
+id = "stuck_gum"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_wiggle_free"]
+script = ExtResource("1_def")
+id = "wiggle_free"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_coat_block"]
+script = ExtResource("1_def")
+id = "coat_block"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_bounce"]
+script = ExtResource("1_def")
+id = "bounce"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_enemy_hit"]
+script = ExtResource("1_def")
+id = "enemy_hit"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_enemy_kill"]
+script = ExtResource("1_def")
+id = "enemy_kill"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.08
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_absorb"]
+script = ExtResource("1_def")
+id = "absorb"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.08
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_swell"]
+script = ExtResource("1_def")
+id = "swell"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_pin"]
+script = ExtResource("1_def")
+id = "pin"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_tear"]
+script = ExtResource("1_def")
+id = "tear"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_deteriorate"]
+script = ExtResource("1_def")
+id = "deteriorate"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_spill"]
+script = ExtResource("1_def")
+id = "spill"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_ramen_lash"]
+script = ExtResource("1_def")
+id = "ramen_lash"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_danmuji_knock"]
+script = ExtResource("1_def")
+id = "danmuji_knock"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_gimbap_break"]
+script = ExtResource("1_def")
+id = "gimbap_break"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_ramen_lash_warn"]
+script = ExtResource("1_def")
+id = "ramen_lash_warn"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_ramen_hop"]
+script = ExtResource("1_def")
+id = "ramen_hop"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_ramen_swell_wear"]
+script = ExtResource("1_def")
+id = "ramen_swell_wear"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_chopsticks_grab"]
+script = ExtResource("1_def")
+id = "chopsticks_grab"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_falling_land"]
+script = ExtResource("1_def")
+id = "falling_land"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.08
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_feet_stomp"]
+script = ExtResource("1_def")
+id = "feet_stomp"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.08
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_ganjang_knock"]
+script = ExtResource("1_def")
+id = "ganjang_knock"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_ganjang_squirt"]
+script = ExtResource("1_def")
+id = "ganjang_squirt"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_heavy_drop"]
+script = ExtResource("1_def")
+id = "heavy_drop"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_bottle_empty"]
+script = ExtResource("1_def")
+id = "bottle_empty"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_toothpick_stab"]
+script = ExtResource("1_def")
+id = "toothpick_stab"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_knife_chop"]
+script = ExtResource("1_def")
+id = "knife_chop"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.08
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_kimbab_roll_in"]
+script = ExtResource("1_def")
+id = "kimbab_roll_in"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_worker_swallow"]
+script = ExtResource("1_def")
+id = "worker_swallow"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_hot_burn"]
+script = ExtResource("1_def")
+id = "hot_burn"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_pickup_item"]
+script = ExtResource("1_def")
+id = "pickup_item"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_pickup_sodium"]
+script = ExtResource("1_def")
+id = "pickup_sodium"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_oil_heal"]
+script = ExtResource("1_def")
+id = "oil_heal"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_inventory_full"]
+script = ExtResource("1_def")
+id = "inventory_full"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 1
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_pickup_sauce"]
+script = ExtResource("1_def")
+id = "pickup_sauce"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_jjigi_use"]
+script = ExtResource("1_def")
+id = "jjigi_use"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 1
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_checkpoint"]
+script = ExtResource("1_def")
+id = "checkpoint"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 1
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_door"]
+script = ExtResource("1_def")
+id = "door"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 1
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_skill_unlock"]
+script = ExtResource("1_def")
+id = "skill_unlock"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 1
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_pour_water"]
+script = ExtResource("1_def")
+id = "pour_water"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_door_locked"]
+script = ExtResource("1_def")
+id = "door_locked"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_pour_no_target"]
+script = ExtResource("1_def")
+id = "pour_no_target"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_ui_move"]
+script = ExtResource("1_def")
+id = "ui_move"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 2
+min_interval_s = 0.03
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_ui_confirm"]
+script = ExtResource("1_def")
+id = "ui_confirm"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 2
+min_interval_s = 0.03
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_ui_back"]
+script = ExtResource("1_def")
+id = "ui_back"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 2
+min_interval_s = 0.03
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_pause_open"]
+script = ExtResource("1_def")
+id = "pause_open"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 2
+min_interval_s = 0.03
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_pause_close"]
+script = ExtResource("1_def")
+id = "pause_close"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 2
+min_interval_s = 0.03
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_stab_small"]
+script = ExtResource("1_def")
+id = "stab_small"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_stab_big"]
+script = ExtResource("1_def")
+id = "stab_big"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_stab_miss"]
+script = ExtResource("1_def")
+id = "stab_miss"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_pick_lift"]
+script = ExtResource("1_def")
+id = "pick_lift"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_wiggle"]
+script = ExtResource("1_def")
+id = "wiggle"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_eaten"]
+script = ExtResource("1_def")
+id = "eaten"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 1
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_dumpling_stab"]
+script = ExtResource("1_def")
+id = "dumpling_stab"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.05
+max_instances = 3
+min_interval_s = 0.05
+bus = "SFX"
+
+[sub_resource type="Resource" id="s_exit_open"]
+script = ExtResource("1_def")
+id = "exit_open"
+streams = Array[AudioStream]([])
+volume_db = 0.0
+pitch_variation = 0.0
+max_instances = 1
+min_interval_s = 0.05
+bus = "SFX"
+
+[resource]
+script = ExtResource("2_cat")
+sounds = Array[ExtResource("1_def")]([SubResource("s_jump"), SubResource("s_land"), SubResource("s_land_hard"), SubResource("s_roll"), SubResource("s_slam"), SubResource("s_stomp"), SubResource("s_flick"), SubResource("s_flick_empty"), SubResource("s_special"), SubResource("s_special_refused"), SubResource("s_hurt"), SubResource("s_heal"), SubResource("s_death"), SubResource("s_respawn"), SubResource("s_stuck_gum"), SubResource("s_wiggle_free"), SubResource("s_coat_block"), SubResource("s_bounce"), SubResource("s_enemy_hit"), SubResource("s_enemy_kill"), SubResource("s_absorb"), SubResource("s_swell"), SubResource("s_pin"), SubResource("s_tear"), SubResource("s_deteriorate"), SubResource("s_spill"), SubResource("s_ramen_lash"), SubResource("s_danmuji_knock"), SubResource("s_gimbap_break"), SubResource("s_ramen_lash_warn"), SubResource("s_ramen_hop"), SubResource("s_ramen_swell_wear"), SubResource("s_chopsticks_grab"), SubResource("s_falling_land"), SubResource("s_feet_stomp"), SubResource("s_ganjang_knock"), SubResource("s_ganjang_squirt"), SubResource("s_heavy_drop"), SubResource("s_bottle_empty"), SubResource("s_toothpick_stab"), SubResource("s_knife_chop"), SubResource("s_kimbab_roll_in"), SubResource("s_worker_swallow"), SubResource("s_hot_burn"), SubResource("s_pickup_item"), SubResource("s_pickup_sodium"), SubResource("s_oil_heal"), SubResource("s_inventory_full"), SubResource("s_pickup_sauce"), SubResource("s_jjigi_use"), SubResource("s_checkpoint"), SubResource("s_door"), SubResource("s_skill_unlock"), SubResource("s_pour_water"), SubResource("s_door_locked"), SubResource("s_pour_no_target"), SubResource("s_ui_move"), SubResource("s_ui_confirm"), SubResource("s_ui_back"), SubResource("s_pause_open"), SubResource("s_pause_close"), SubResource("s_stab_small"), SubResource("s_stab_big"), SubResource("s_stab_miss"), SubResource("s_pick_lift"), SubResource("s_wiggle"), SubResource("s_eaten"), SubResource("s_dumpling_stab"), SubResource("s_exit_open")])
+hearing_range_m = 30.0
+land_min_speed_mps = 2.0
+hard_landing_speed_mps = 18.0

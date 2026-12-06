@@ -40,6 +40,8 @@ signal state_changed(new_state: int)
 signal line_shown(key: String, text: String)
 signal telegraph_started(stab: Stab)
 signal stab_landed(stab: Stab)
+## The pick has come down and what it did is settled: `hit` = it caught him as it landed.
+signal impact_resolved(stab: Stab, hit: bool)
 ## A stab or drag hurt him (`half_hearts` was applied; false = ignored by i-frames).
 signal stab_hit(stab: Stab, half_hearts: int, applied: bool)
 signal count_changed(count: int)
@@ -672,6 +674,7 @@ func _impact(s: Stab) -> void:
 			exit_open = true
 			_enter_phase(s, Phase.HOLD, data.hold_s)
 			_set_state(State.EXIT_OPEN)
+			impact_resolved.emit(s, false)
 			exit_opened.emit()
 			return
 		KIND_MANDU:
@@ -699,6 +702,7 @@ func _impact(s: Stab) -> void:
 			_try_hit_column(s)
 			if state == State.STAB:
 				_enter_phase(s, Phase.HOLD, data.hold_s)
+	impact_resolved.emit(s, s.hit_done)
 	_update_stage()
 
 
