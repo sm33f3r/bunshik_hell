@@ -254,6 +254,44 @@ entries = {
 "reaction": "absorb"
 }
 },
+"stove_knob": {
+"foot": {
+"damage": 0,
+"reaction": "absorb"
+},
+"heavy_object": {
+"damage": 0,
+"reaction": "absorb"
+},
+"landing": {
+"damage": 0,
+"reaction": "absorb"
+},
+"roll": {
+"damage": 0,
+"reaction": "absorb"
+},
+"sauce": {
+"damage": 0,
+"reaction": "absorb"
+},
+"slam": {
+"damage": 0,
+"reaction": "toggle"
+},
+"stab": {
+"damage": 0,
+"reaction": "absorb"
+},
+"stomp": {
+"damage": 0,
+"reaction": "toggle"
+},
+"water": {
+"damage": 0,
+"reaction": "absorb"
+}
+},
 "tall_rigid": {
 "heavy_object": {
 "damage": 0,

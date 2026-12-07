@@ -98,6 +98,8 @@ var used_jjigi: Array[String] = []
 ## Ids of every data checkpoint reached, so one is never "reached" again and an earlier one never
 ## replaces a later respawn point. Saved.
 var reached_checkpoints: Array[String] = []
+## True after a --start-at to a debug-only checkpoint (CheckpointDef.debug_only): never written to disk, never persisted.
+var debug_only_start: bool = false
 ## Id of the map he is in ("map01", "test_room"; see MapCatalog). Saved.
 var current_map: String = ""
 ## The tutorial was finished (or skipped past). Saved.
@@ -159,6 +161,7 @@ func reset() -> void:
 	checkpoint_position = Vector3.ZERO
 	respawn_type = RESPAWN_CHECKPOINT
 	used_jjigi = []
+	debug_only_start = false
 	reached_checkpoints = []
 	current_map = ""
 	tutorial_done = false

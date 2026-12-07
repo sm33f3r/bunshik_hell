@@ -345,7 +345,22 @@ func _chase(target: Node3D) -> void:
 			return
 		velocity.x = signf(away) * def.creep_speed_mps * speed_factor()
 	if velocity.x != 0.0:
+		if _stove_hot_ahead(signf(velocity.x)):
+			velocity.x = 0.0 # it keeps off a lit grate, a flame and a boiling pot's steam (K3): it waits where it is
+			return
 		_hop_what_blocks(signf(velocity.x), target)
+
+
+
+## A lit burner or a boiling pot's steam just ahead of it on a stove range (group "stove_ranges"): it will not walk or hop into them.
+func _stove_hot_ahead(dir: float) -> bool:
+	if not is_inside_tree():
+		return false
+	var half: float = body_size().x * 0.5
+	for range_node: Node in get_tree().get_nodes_in_group("stove_ranges"):
+		if range_node.has_method("hot_at") and bool(range_node.call("hot_at", global_position.x + dir * (PROBE_M + half), global_position.y, half * 0.5)):
+			return true
+	return false
 
 
 func _route_step(target: Node3D) -> HopRouteScript.Step:

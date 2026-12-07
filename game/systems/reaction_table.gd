@@ -41,6 +41,8 @@ const REACTION_SWELL: String = "swell"
 const REACTION_PIN: String = "pin"
 ## A knocked-over bottle squirts once (the 간장 bottle; see GanjangBottle). The bottle decides if it can.
 const REACTION_SQUIRT: String = "squirt"
+## A stomp or a slam on a K3 stove knob: the burner it is linked to turns on or off (see StoveKnob). The knob decides what that means.
+const REACTION_TOGGLE: String = "toggle"
 
 ## material -> attack -> {"reaction": String, "damage": int} or an Array of those
 @export var entries: Dictionary = {}

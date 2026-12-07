@@ -208,6 +208,8 @@ func _apply_reaction(reaction: String, damage: int, hit_dir: float, params: Dict
 			_handle_break_line(hit_dir)
 		ReactionTableScript.REACTION_SQUIRT:
 			_handle_squirt(hit_dir)
+		ReactionTableScript.REACTION_TOGGLE:
+			_handle_toggle(hit_dir)
 		ReactionTableScript.REACTION_ABSORB:
 			_play_slurp()
 		ReactionTableScript.REACTION_DETERIORATE:
@@ -329,6 +331,11 @@ func _handle_spill() -> void:
 
 ## Override: the enemy squirts (a knocked-over 간장 bottle that is hit by a slam or a stomp).
 func _handle_squirt(_hit_dir: float) -> void:
+	pass
+
+
+## Override: a stove knob that is stomped or slammed flips its burner.
+func _handle_toggle(_hit_dir: float) -> void:
 	pass
 
 

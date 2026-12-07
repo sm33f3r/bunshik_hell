@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://enemies/enemy_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "stove_knob"
+material = "stove_knob"
+max_hp = 1
+contact_damage_half_hearts = 0

@@ -43,6 +43,7 @@
 [ext_resource type="Script" path="res://maps/layout/side_worker_placement.gd" id="s_side"]
 [ext_resource type="Resource" path="res://data/workers/gap_worker.tres" id="d_gap"]
 [ext_resource type="PackedScene" path="res://hazards/kimbab_line.tscn" id="sc_kline"]
+[ext_resource type="PackedScene" path="res://hazards/stove_range.tscn" id="sc_stove"]
 
 [sub_resource type="Resource" id="plat_prologue_exit_table"]
 script = ExtResource("s_plat")
@@ -1865,12 +1866,172 @@ id = "kitchen_k2"
 platforms = Array[ExtResource("s_plat")]([SubResource("plat_k2_floor"), SubResource("plat_k2_counter_in"), SubResource("plat_k2_counter_line"), SubResource("plat_k2_boxes")])
 spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k2_line")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_k2")])
-end_wall_text = "[dev] 3c-ii"
-end_wall_after = "k2_floor"
+
+; ---------------------------------------------------------------------------------------------------
+; Task 3c-ii-c1 (K3, the stove line, part 1): a commercial gas range along the back of the lane, 85 cm high (5 cm lower
+; than K2's counter, so the way in is a short hop down), 260 cm long, with three burners, two big stock pots, three knobs
+; and the steps beside the pots (all of that: data/stove/stove_range.tres). K2's temporary end wall is gone; the K3 floor
+; carries on from K2's (they overlap 8 cm) and ends in a new temporary wall. Over the burners: a pot rack (an optional
+; ledge, reached by the steam of the pot that boils from the start) and the hood ledge, the way on, 44 cm over the range
+; top, which only the steam of the second pot reaches (light its burner with the knob, wait for the boil, ride the steam).
+; Ways up from the floor: the cardboard stack at the range's right end.
+; The named slots for the next tasks (c2, c3) are the k3_slot_* markers: nothing is built there yet.
+; ---------------------------------------------------------------------------------------------------
+
+[sub_resource type="Resource" id="plat_k3_floor"]
+script = ExtResource("s_plat")
+id = "k3_floor"
+kind = "floor"
+host = "k2_floor"
+after_gap_cm = -8.0
+length_cm = 347.5
+thickness_cm = 30
+chain = false
+main_path = false
+color = Color(0.230, 0.230, 0.240, 1)
+climb_spacing_max_m = 75.0
+
+[sub_resource type="Resource" id="plat_k3_range"]
+script = ExtResource("s_plat")
+id = "k3_range"
+kind = "table"
+host = "k2_counter_line"
+gap_cm = 8.0
+length_cm = 260.0
+rise_basis = "cm"
+rise_cm = -5.0
+color = Color(0.620, 0.640, 0.680, 1)
+depth_cm = 75.0
+leg_width_cm = 0.05
+leg_depth_cm = 0.05
+
+[sub_resource type="Resource" id="plat_k3_boxes"]
+script = ExtResource("s_plat")
+id = "k3_boxes"
+kind = "stairs"
+host = "k3_range"
+along_cm = 0.5
+length_cm = 10.0
+thickness_cm = 2.0
+chain = false
+main_path = false
+color = Color(0.720, 0.560, 0.340, 1)
+cardboard = true
+leg_depth_cm = 14.0
+steps = 8
+side = "right"
+top_drop_cm = 10.0
+bottom_rise_cm = 8.0
+
+[sub_resource type="Resource" id="plat_k3_rack"]
+script = ExtResource("s_plat")
+id = "k3_rack"
+kind = "table"
+host = "k3_range"
+anchor = "at"
+along_cm = 70.0
+length_cm = 58.0
+rise_basis = "cm"
+rise_cm = 37.0
+chain = false
+main_path = false
+color = Color(0.560, 0.580, 0.620, 1)
+depth_cm = 75.0
+leg_width_cm = 0.05
+leg_depth_cm = 0.05
+
+[sub_resource type="Resource" id="plat_k3_hood"]
+script = ExtResource("s_plat")
+id = "k3_hood"
+kind = "table"
+host = "k3_range"
+anchor = "at"
+along_cm = 188.0
+length_cm = 150.0
+rise_basis = "cm"
+rise_cm = 44.0
+chain = false
+main_path = false
+color = Color(0.560, 0.580, 0.620, 1)
+depth_cm = 75.0
+leg_width_cm = 0.05
+leg_depth_cm = 0.05
+
+[sub_resource type="Resource" id="wall_k3"]
+script = ExtResource("s_wall")
+platform_id = "k3_floor"
+along_m = 41.4
+height_cm = 270.0
+color = Color(0.250, 0.260, 0.280, 1)
+extra_right_m = 40.0
+gap_cm = 111.0
+shelf_gap_cm = 8.0
+
+[sub_resource type="Resource" id="sp_k3_range"]
+script = ExtResource("s_spawn")
+platform_id = "k3_range"
+scene = ExtResource("sc_stove")
+along_m = 0.0
+group = "stove_range"
+
+[sub_resource type="Resource" id="cp_k3_debug"]
+script = ExtResource("s_cp")
+id = "kitchen_k3_start"
+platform_id = "k3_range"
+along_m = 3.0
+lift_m = 0.5
+debug_only = true
+
+[sub_resource type="Resource" id="mark_k3_fry_tray"]
+script = ExtResource("s_mark")
+id = "k3_slot_frozen_fry_tray"
+platform_id = "k3_range"
+along_m = 37.5
+
+[sub_resource type="Resource" id="mark_k3_splash"]
+script = ExtResource("s_mark")
+id = "k3_slot_pot_tip_splash_path"
+platform_id = "k3_range"
+along_m = 30.0
+
+[sub_resource type="Resource" id="mark_k3_rail"]
+script = ExtResource("s_mark")
+id = "k3_slot_utensil_rail"
+platform_id = "k3_hood"
+along_m = 4.0
+
+[sub_resource type="Resource" id="mark_k3_printer"]
+script = ExtResource("s_mark")
+id = "k3_slot_order_printer"
+platform_id = "k3_hood"
+along_m = 22.0
+
+[sub_resource type="Resource" id="mark_k3_rabokki"]
+script = ExtResource("s_mark")
+id = "k3_slot_rabokki_pan"
+platform_id = "k3_hood"
+along_m = 12.0
+
+[sub_resource type="Resource" id="mark_k3_mozzarella"]
+script = ExtResource("s_mark")
+id = "k3_slot_mozzarella_bag"
+platform_id = "k3_hood"
+along_m = 18.0
+
+[sub_resource type="Resource" id="sec_kitchen_k3"]
+script = ExtResource("s_section")
+id = "kitchen_k3"
+platforms = Array[ExtResource("s_plat")]([SubResource("plat_k3_floor"), SubResource("plat_k3_range"), SubResource("plat_k3_boxes"), SubResource("plat_k3_rack"), SubResource("plat_k3_hood")])
+spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k3_range")])
+checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_k3_debug")])
+back_walls = Array[ExtResource("s_wall")]([SubResource("wall_k3")])
+markers = Array[ExtResource("s_mark")]([SubResource("mark_k3_fry_tray"), SubResource("mark_k3_splash"), SubResource("mark_k3_rail"), SubResource("mark_k3_printer"), SubResource("mark_k3_rabokki"), SubResource("mark_k3_mozzarella")])
+end_wall_text = "[dev] 3c-ii-c2"
+end_wall_after = "k3_floor"
 
 [resource]
 script = ExtResource("s_layout")
-sections = Array[ExtResource("s_section")]([SubResource("sec_prologue"), SubResource("sec_tutorial"), SubResource("sec_dining"), SubResource("sec_dining_room"), SubResource("sec_kitchen_front"), SubResource("sec_kitchen"), SubResource("sec_kitchen_k2")])
+sections = Array[ExtResource("s_section")]([SubResource("sec_prologue"), SubResource("sec_tutorial"), SubResource("sec_dining"), SubResource("sec_dining_room"), SubResource("sec_kitchen_front"), SubResource("sec_kitchen"), SubResource("sec_kitchen_k2"), SubResource("sec_kitchen_k3")])
 flags_provided_later = PackedStringArray()
 door_lock_enforced = false
 ramen_follows_through_door = true

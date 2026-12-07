@@ -138,6 +138,8 @@ func index_layout(anchor: Dictionary) -> void:
 		for trigger: PromptTriggerScript in section.triggers:
 			_zones.append({"def": trigger, "rect": LayoutGeometryScript.trigger_rect(placed, trigger), "section": section.id})
 		for checkpoint: CheckpointDefScript in section.checkpoints:
+			if checkpoint.debug_only:
+				continue # a start for the debug option only
 			_checkpoints.append(checkpoint)
 
 

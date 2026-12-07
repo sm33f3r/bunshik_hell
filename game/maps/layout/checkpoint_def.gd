@@ -11,3 +11,5 @@ extends Resource
 @export var finishes_tutorial: bool = false
 ## A story flag (GameState) without which standing here does nothing: not a respawn point yet.
 @export var requires_flag: String = ""
+## A debug start only (--start-at=<id>, debug builds): standing here reaches nothing and it is never a respawn point on its own.
+@export var debug_only: bool = false

@@ -102,6 +102,7 @@ static func apply(state: GameStateScript, flow: Node, id: String) -> void:
 				state.reached_checkpoints.append(other.id)
 	if checkpoint != null:
 		state.set_checkpoint_snapshot(id, LayoutGeometryScript.checkpoint_position(placed, checkpoint))
+		state.debug_only_start = bool(checkpoint.get("debug_only"))
 		return
 	var builder: Node = flow.get("builder")
 	var steamer: Node = builder.get("jjigi_nodes").get(id) if builder != null else null

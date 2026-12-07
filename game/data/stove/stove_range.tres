@@ -1,0 +1,145 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/stove_range_def.gd" id="1_range"]
+[ext_resource type="Script" path="res://hazards/stove_burner_def.gd" id="2_burner"]
+[ext_resource type="Script" path="res://hazards/stove_pot_def.gd" id="3_pot"]
+[ext_resource type="Script" path="res://hazards/stove_knob_def.gd" id="4_knob"]
+[ext_resource type="Script" path="res://hazards/stove_step_def.gd" id="5_step"]
+[ext_resource type="Resource" path="res://data/props/stove_knob.tres" id="6_knob_def"]
+
+; The K3 gas range (task 3c-ii-c1). x is real centimetres from the range's left end; the range is 260 cm (45 m) long
+; and 85 cm high (a 분식집 commercial range 🔍). Three burners, two with big stock pots:
+;   b1 (lit, its pot P1 already boiling): the pot's steam lifts him to the pot rack above b2 (an optional shortcut)
+;   b2 (lit, no pot): a hot grate in the way (put it out with its knob, or ride P1's steam over it)
+;   b3 (off, its pot P3 cold): the way up. Light it (knob k_b3), wait for the boil, ride the steam to the hood ledge.
+; Every number 🟡.
+
+[sub_resource type="Resource" id="b1"]
+script = ExtResource("2_burner")
+id = "b1"
+x_cm = 54.0
+grate_width_cm = 30.0
+start_on = true
+color = Color(0.95, 0.75, 0.2, 1)
+
+[sub_resource type="Resource" id="b2"]
+script = ExtResource("2_burner")
+id = "b2"
+x_cm = 112.0
+grate_width_cm = 30.0
+start_on = true
+color = Color(0.9, 0.3, 0.3, 1)
+
+[sub_resource type="Resource" id="b3"]
+script = ExtResource("2_burner")
+id = "b3"
+x_cm = 173.0
+grate_width_cm = 30.0
+start_on = false
+color = Color(0.3, 0.7, 0.95, 1)
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("3_pot")
+id = "p1"
+burner_id = "b1"
+width_cm = 26.0
+height_cm = 22.0
+handle_height_cm = 17.0
+handle_length_cm = 7.0
+handle_thick_cm = 1.2
+heat_up_s = 4.0
+cool_down_s = 3.0
+side_half_hearts = 1
+side_interval_s = 1.0
+side_margin_m = 0.15
+steam_width_fraction = 0.8
+steam_top_cm = 19.5
+lift_speed_mps = 7.0
+steam_half_hearts = 1
+steam_interval_s = 1.0
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("3_pot")
+id = "p3"
+burner_id = "b3"
+width_cm = 26.0
+height_cm = 22.0
+handle_height_cm = 17.0
+handle_length_cm = 7.0
+handle_thick_cm = 1.2
+heat_up_s = 4.0
+cool_down_s = 3.0
+side_half_hearts = 1
+side_interval_s = 1.0
+side_margin_m = 0.15
+steam_width_fraction = 0.8
+steam_top_cm = 28.5
+lift_speed_mps = 7.0
+steam_half_hearts = 1
+steam_interval_s = 1.0
+
+[sub_resource type="Resource" id="k_b1"]
+script = ExtResource("4_knob")
+id = "k_b1"
+burner_id = "b1"
+x_cm = 34.0
+width_cm = 5.0
+height_cm = 5.0
+
+[sub_resource type="Resource" id="k_b2"]
+script = ExtResource("4_knob")
+id = "k_b2"
+burner_id = "b2"
+x_cm = 91.0
+width_cm = 5.0
+height_cm = 5.0
+
+[sub_resource type="Resource" id="k_b3"]
+script = ExtResource("4_knob")
+id = "k_b3"
+burner_id = "b3"
+x_cm = 133.0
+width_cm = 5.0
+height_cm = 5.0
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("5_step")
+id = "s1"
+x_cm = 23.0
+width_cm = 8.0
+height_cm = 8.0
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("5_step")
+id = "s2"
+x_cm = 77.0
+width_cm = 8.0
+height_cm = 8.0
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("5_step")
+id = "s3"
+x_cm = 142.0
+width_cm = 8.0
+height_cm = 8.0
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("5_step")
+id = "s4"
+x_cm = 196.0
+width_cm = 8.0
+height_cm = 8.0
+
+[resource]
+script = ExtResource("1_range")
+length_cm = 260.0
+entry_platform_id = "k2_counter_line"
+floor_platform_id = "k3_floor"
+exit_platform_id = "k3_hood"
+optional_platform_ids = PackedStringArray("k3_rack")
+burners = Array[ExtResource("2_burner")]([SubResource("b1"), SubResource("b2"), SubResource("b3")])
+pots = Array[ExtResource("3_pot")]([SubResource("p1"), SubResource("p3")])
+knobs = Array[ExtResource("4_knob")]([SubResource("k_b1"), SubResource("k_b2"), SubResource("k_b3")])
+steps = Array[ExtResource("5_step")]([SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4")])
+knob_enemy_def = ExtResource("6_knob_def")
+slot_ids = PackedStringArray("k3_slot_frozen_fry_tray", "k3_slot_pot_tip_splash_path", "k3_slot_utensil_rail", "k3_slot_order_printer", "k3_slot_rabokki_pan", "k3_slot_mozzarella_bag")

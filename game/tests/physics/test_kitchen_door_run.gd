@@ -79,8 +79,8 @@ func test_the_kitchen_is_walled_at_both_ends() -> void:
 	await walk_to(door().global_position.x)
 	await press_w()
 	var lane: LayoutGeometryScript.Placed = plat("kitchen_room_floor")
-	# K1 and K2 have tables, steps and feet in the way now: he starts just before the right end, past K2's line.
-	var last: LayoutGeometryScript.Placed = plat("k2_floor")
+	# K1, K2 and K3 have tables, steps and feet in the way now: he starts just before the right end, past K3's range.
+	var last: LayoutGeometryScript.Placed = plat("k3_floor")
 	teleport(last.right - 1.6, last.top + 0.5)
 	await until(func() -> bool: return player.get("grounded"), 90)
 	Input.action_press("move_right")

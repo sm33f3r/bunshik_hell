@@ -166,6 +166,10 @@ func route_surfaces() -> Array[HopRouteScript.Surface]:
 		var block: Vector2 = node.frame.floor_block()
 		var top: float = node.frame.thigh.end.y
 		out.append(HopRouteScript.Surface.new(block.x, block.y, top, top - node.frame.floor_y))
+	for list: Variant in _spawned.values(): # the stove range: its steps, handles and lids
+		for item: Variant in list:
+			if is_instance_valid(item) and (item as Node).has_method("route_surfaces"):
+				out.append_array((item as Node).call("route_surfaces"))
 	return out
 
 

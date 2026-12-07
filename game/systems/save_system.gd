@@ -25,6 +25,8 @@ func save_game(state: GameStateScript = null) -> bool:
 	var gs: GameStateScript = _resolve(state)
 	if gs == null:
 		return _fail("no game state available")
+	if gs.debug_only_start:
+		return _fail("a debug-only start is never saved")
 	var dir_path: String = save_path.get_base_dir()
 	if DirAccess.make_dir_recursive_absolute(dir_path) != OK:
 		return _fail("cannot create directory " + dir_path)

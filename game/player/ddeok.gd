@@ -105,6 +105,8 @@ var _hurt_timer: float = 0.0
 var _roll_timer: float = 0.0
 ## The stomp has landed and is over after the next contact check (see _after_move).
 var _stomp_landed: bool = false
+## The speed of the steam column he is in this tick (0 = none): see steam_lift.
+var _lift_speed: float = 0.0
 ## Letting go of jump cuts the rise only of a jump he made himself, never a bounce off an enemy.
 var _jump_cut_allowed: bool = true
 var _roll_cooldown: float = 0.0
@@ -421,6 +423,22 @@ func spring(multiplier: float) -> bool:
 	return true
 
 
+## A steam column under him (K3): carries him up at `speed` this tick. A hazard calls it every tick he is in the column, so
+## it stops when he is out of it. It never lifts him through a stomp or slam (he can plunge out), nor while he is held, stuck or dead.
+func steam_lift(speed: float) -> void:
+	_lift_speed = maxf(_lift_speed, speed)
+
+
+func _apply_steam_lift() -> void:
+	var speed: float = _lift_speed
+	_lift_speed = 0.0
+	if speed <= 0.0 or state == State.DEAD or state == State.STOMP or state == State.SLAM or held_by != null or stuck != null:
+		return
+	if velocity.y < speed:
+		velocity.y = speed
+		grounded = false
+
+
 ## The floor under him is slippery for this many more seconds (a patch refreshes it every tick).
 func apply_slip(seconds: float) -> void:
 	slip_left = maxf(slip_left, seconds)
@@ -469,6 +487,7 @@ func _physics_process(delta: float) -> void:
 		_:
 			_step_free(delta, Input.get_axis(ACTION_LEFT, ACTION_RIGHT))
 
+	_apply_steam_lift()
 	_update_one_way_mask()
 	velocity.z = 0.0
 	_last_vy = velocity.y
