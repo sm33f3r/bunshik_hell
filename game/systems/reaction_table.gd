@@ -17,6 +17,8 @@ const ATTACK_HEAVY_OBJECT: String = "heavy_object"
 const ATTACK_FOOT: String = "foot"
 ## A worker's toothpick stabbing down (a hazard, not the 떡's doing).
 const ATTACK_STAB: String = "stab"
+## A boiling wave or puddle from a tipped pot of the K3 range (a hazard, not the 떡's doing): it kills fried food.
+const ATTACK_BOILING_WATER: String = "boiling_water"
 
 const REACTION_DAMAGE: String = "damage"
 const REACTION_KILL: String = "kill"

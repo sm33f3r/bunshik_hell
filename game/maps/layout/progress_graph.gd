@@ -381,13 +381,15 @@ static func _stove_place(id: String, left: float, right: float, top: float, sect
 
 ## The places of a stove range on its platform: the stretches of the stove top between the pot bodies (a pot is a wall),
 ## and the steps, handles and lids.
-static func stove_places(def: Resource, stove: LayoutGeometryScript.Placed, left_x: float, m_per_cm: float) -> Array[LayoutGeometryScript.Placed]:
+static func stove_places(def: Resource, stove: LayoutGeometryScript.Placed, left_x: float, m_per_cm: float, tipped_pot_id: String = "") -> Array[LayoutGeometryScript.Placed]:
 	var out: Array[LayoutGeometryScript.Placed] = []
 	var walls: Array[Vector2] = []
 	for pot: Resource in def.pots:
 		var burner: Resource = def.burner(pot.burner_id)
 		if burner != null:
-			walls.append(Vector2(burner.x_cm - pot.width_cm * 0.5, burner.x_cm + pot.width_cm * 0.5))
+			# A pot that has gone over lies on the same spot as a low box: still a wall, with one place on top and no handles or lid.
+			var wide: float = pot.tipped_width_cm if pot.id == tipped_pot_id else pot.width_cm
+			walls.append(Vector2(burner.x_cm - wide * 0.5, burner.x_cm + wide * 0.5))
 	walls.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 	var from: float = 0.0
 	var i: int = 0
@@ -397,8 +399,15 @@ static func stove_places(def: Resource, stove: LayoutGeometryScript.Placed, left
 		i += 1
 	out.append(_stove_place("%s_top_%d" % [stove.def.id, i], left_x + from * m_per_cm, stove.right, stove.top, stove.section_id))
 	for place: Dictionary in def.places():
+		if tipped_pot_id != "" and String(place["id"]).begins_with(tipped_pot_id + "_"):
+			continue
 		out.append(_stove_place(String(place["id"]), left_x + float(place["left"]) * m_per_cm, left_x + float(place["right"]) * m_per_cm,
 			stove.top + float(place["top"]) * m_per_cm, stove.section_id))
+	for pot: Resource in def.pots:
+		var burner: Resource = def.burner(pot.burner_id)
+		if pot.id == tipped_pot_id and burner != null:
+			out.append(_stove_place("%s_tipped" % pot.id, left_x + (burner.x_cm - pot.tipped_width_cm * 0.5) * m_per_cm,
+				left_x + (burner.x_cm + pot.tipped_width_cm * 0.5) * m_per_cm, stove.top + pot.tipped_height_cm * m_per_cm, stove.section_id))
 	return out
 
 
@@ -438,9 +447,11 @@ static func stove_reached(start: Array[LayoutGeometryScript.Placed], universe: A
 ## (the ledges included) he can always get back to that knob, which is never used up. The steps up to a lid, the knob's
 ## height and the steam's reach are measured with the same hop rules as the rest of the map.
 static func stove_def_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
-		def: Resource, platform_id: String, left_x: float) -> Array[String]:
+		def: Resource, platform_id: String, left_x: float, tipped_pot_id: String = "") -> Array[String]:
 	var out: Array[String] = []
 	var label: String = "stove range on '%s'" % platform_id
+	if tipped_pot_id != "":
+		label += " with pot '%s' tipped over" % tipped_pot_id
 	var stove: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, platform_id)
 	var entry: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, def.entry_platform_id)
 	var exit_p: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, def.exit_platform_id)
@@ -449,7 +460,7 @@ static func stove_def_problems(layout: MapLayoutScript, placed: Array[LayoutGeom
 		return out
 	if absf((stove.right - stove.left) - def.length_cm * reach.m_per_cm) > 0.01:
 		out.append("%s: the range is %.2f m but its data says %.2f m" % [label, stove.right - stove.left, def.length_cm * reach.m_per_cm])
-	var places: Array[LayoutGeometryScript.Placed] = stove_places(def, stove, left_x, reach.m_per_cm)
+	var places: Array[LayoutGeometryScript.Placed] = stove_places(def, stove, left_x, reach.m_per_cm, tipped_pot_id)
 	var universe: Array[LayoutGeometryScript.Placed] = places.duplicate()
 	for p: LayoutGeometryScript.Placed in placed:
 		if p.section_id == stove.section_id and p.def.kind != "floor" and p.def.kind != "block" and p != stove:
@@ -461,6 +472,8 @@ static func stove_def_problems(layout: MapLayoutScript, placed: Array[LayoutGeom
 	# The steam of every pot that can boil (its burner lit from the start, or one a knob lights).
 	var lifts: Array[Dictionary] = []
 	for pot: Resource in def.pots:
+		if pot.id == tipped_pot_id:
+			continue # it has gone over: no lid, no steam
 		var burner: Resource = def.burner(pot.burner_id)
 		var lid: LayoutGeometryScript.Placed = null
 		for p: LayoutGeometryScript.Placed in places:
@@ -482,6 +495,11 @@ static func stove_def_problems(layout: MapLayoutScript, placed: Array[LayoutGeom
 			"top": lid.top + pot.steam_top_cm * reach.m_per_cm})
 	var without: Array[LayoutGeometryScript.Placed] = stove_reached(starts, universe, reach, [] as Array[Dictionary])
 	var with_all: Array[LayoutGeometryScript.Placed] = stove_reached(starts, universe, reach, lifts)
+	if tipped_pot_id != "":
+		# The pot lies as a solid box in the lane: he must be able to hop up onto it (from a step beside it) to get past.
+		var lying: LayoutGeometryScript.Placed = LayoutGeometryScript.find(universe, "%s_tipped" % tipped_pot_id)
+		if lying == null or not stove_reached(starts, universe, reach, [] as Array[Dictionary]).has(lying):
+			out.append("%s: the pot lies as a wall he cannot hop up onto" % label)
 	if without.has(exit_p):
 		out.append("%s: '%s' can be reached without any steam: no lift is needed" % [label, exit_p.def.id])
 	if not with_all.has(exit_p):
@@ -492,6 +510,8 @@ static func stove_def_problems(layout: MapLayoutScript, placed: Array[LayoutGeom
 			var others: Array[Dictionary] = lifts.filter(func(l: Dictionary) -> bool: return l != lift)
 			if not stove_reached(starts, universe, reach, others).has(exit_p):
 				required.append(lift["pot"].id)
+				if lift["pot"].get("tippable"):
+					out.append("%s: pot '%s' is the required steam lift and can be tipped over, which would take the way on away" % [label, lift["pot"].id])
 				var burner: Resource = def.burner(lift["pot"].burner_id)
 				if def.knobs_of(burner.id).is_empty():
 					out.append("%s: no knob lights burner '%s' of pot '%s', and the way on needs its steam" % [label, burner.id, lift["pot"].id])
@@ -521,6 +541,13 @@ static func stove_def_problems(layout: MapLayoutScript, placed: Array[LayoutGeom
 	# The way up from the floor reaches the stove too.
 	if not floor_way_up(layout, placed, reach, def.floor_platform_id, stove.def.id):
 		out.append("%s: no way up from the floor '%s' onto the range" % [label, def.floor_platform_id])
+	# A pot that can go over lies as a low step (no handles, no lid, no steam): the same proofs must hold without it.
+	if tipped_pot_id == "":
+		for pot: Resource in def.pots:
+			var burner_def: Resource = def.burner(pot.burner_id)
+			if not pot.get("tippable") or burner_def == null:
+				continue
+			out.append_array(stove_def_problems(layout, placed, reach, def, platform_id, left_x, pot.id))
 	return out
 
 

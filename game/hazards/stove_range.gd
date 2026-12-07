@@ -20,6 +20,9 @@ const PotDefScript := preload("res://hazards/stove_pot_def.gd")
 const KnobScript := preload("res://hazards/stove_knob.gd")
 const KnobDefScript := preload("res://hazards/stove_knob_def.gd")
 const StepDefScript := preload("res://hazards/stove_step_def.gd")
+const TrayDefScript := preload("res://hazards/fry_tray_def.gd")
+const TrayScript := preload("res://hazards/fry_tray.gd")
+const SplashScript := preload("res://hazards/pot_splash.gd")
 const HopRouteScript := preload("res://enemies/hop_route.gd")
 const SetScript := preload("res://prologue/prologue_set.gd")
 const WorldScaleScript := preload("res://systems/world_scale.gd")
@@ -35,6 +38,9 @@ const TRAY_M: float = 0.32
 var burners: Dictionary = {}
 var pots: Dictionary = {}
 var knobs: Dictionary = {}
+## The tray of frozen 튀김 (null without one) and the splashes of the pots that have gone over.
+var tray: TrayScript = null
+var splashes: Array[SplashScript] = []
 ## World places: the left end of the range top, the floor lane under it.
 var left_x: float = 0.0
 var top_y: float = 0.0
@@ -112,6 +118,7 @@ func setup(p_left_x: float, p_top_y: float, p_floor_y: float, lane_depth: float 
 		add_child(pot)
 		pot.setup(pot_def, burner, m_per_cm)
 		pots[pot_def.id] = pot
+		pot.poured.connect(_on_poured.bind(pot_def.id))
 		var half: float = pot.width_m() * 0.5
 		burner.pot_span = Vector2(left_x + _cm(def.burner(pot_def.burner_id).x_cm) - half, left_x + _cm(def.burner(pot_def.burner_id).x_cm) + half)
 	for step: StepDefScript in def.steps:
@@ -127,6 +134,13 @@ func setup(p_left_x: float, p_top_y: float, p_floor_y: float, lane_depth: float 
 		knob.pressed.connect(toggle_burner)
 		add_child(knob)
 		knobs[knob_def.id] = knob
+	if def.tray != null:
+		tray = TrayScript.new()
+		tray.name = "FryTray"
+		tray.position = Vector3(_cm(def.tray.x_cm), 0.0, 0.0)
+		add_child(tray)
+		tray.setup(def.tray, m_per_cm, burners)
+		tray.target_player = target_player
 	_build_body()
 	_sync_parts()
 
@@ -135,6 +149,10 @@ func setup(p_left_x: float, p_top_y: float, p_floor_y: float, lane_depth: float 
 func _sync_parts() -> void:
 	for node: Node3D in _all_parts():
 		node.set("target_player", target_player)
+	if tray != null:
+		tray.set_player(target_player)
+	for splash: SplashScript in splashes:
+		splash.target_player = target_player
 
 
 func _all_parts() -> Array[Node3D]:
@@ -183,8 +201,36 @@ func set_enabled(on: bool) -> void:
 		pot.set_physics_process(on)
 
 
+## A pot has gone over: its wave runs from its mouth along the top (data: the pot's splash group) and leaves its puddle.
+func _on_poured(pot_id: String) -> void:
+	var pot: PotScript = pots.get(pot_id)
+	if pot == null:
+		return
+	var splash: SplashScript = SplashScript.new()
+	splash.name = "Splash_%s" % pot_id
+	add_child(splash)
+	splash.setup(pot.def, m_per_cm, pot.mouth_x(), left_x + _cm(pot.def.splash_end_cm), top_y)
+	splash.target_player = target_player
+	splash.finished.connect(_on_splash_finished.bind(pot_id, splash))
+	splashes.append(splash)
+
+
+func _on_splash_finished(pot_id: String, splash: SplashScript) -> void:
+	splashes.erase(splash)
+	splash.queue_free()
+	var pot: PotScript = pots.get(pot_id)
+	if pot != null and pot.def.reusable:
+		pot.reset() # data switch: the pot stands up full again
+
+
 ## Every life starts over (the section is built again, but a test may call it).
 func reset() -> void:
+	for splash: SplashScript in splashes:
+		if is_instance_valid(splash):
+			splash.queue_free()
+	splashes.clear()
+	if tray != null:
+		tray.reset()
 	for burner: BurnerScript in burners.values():
 		burner.reset()
 	for pot: PotScript in pots.values():
@@ -199,8 +245,17 @@ func reset() -> void:
 func world_places() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for place: Dictionary in def.places():
-		out.append({"id": place["id"], "left": left_x + _cm(float(place["left"])), "right": left_x + _cm(float(place["right"])),
-			"top": top_y + _cm(float(place["top"]))})
+		var gone: bool = false
+		for pot: PotScript in pots.values():
+			if pot.is_tipped() and String(place["id"]).begins_with(pot.pot_id() + "_"):
+				gone = true # a pot that has gone over has no handles and no lid: it lies as a low step
+		if not gone:
+			out.append({"id": place["id"], "left": left_x + _cm(float(place["left"])), "right": left_x + _cm(float(place["right"])),
+				"top": top_y + _cm(float(place["top"]))})
+	for pot: PotScript in pots.values():
+		if pot.is_tipped():
+			out.append({"id": "%s_tipped" % pot.pot_id(), "left": pot.center_x() - _cm(pot.def.tipped_width_cm) * 0.5,
+				"right": pot.center_x() + _cm(pot.def.tipped_width_cm) * 0.5, "top": pot.tipped_top_y()})
 	return out
 
 
@@ -222,6 +277,9 @@ func hot_at(x: float, feet_y: float, half_width: float) -> bool:
 	for pot: PotScript in pots.values():
 		if pot.boiling and absf(x - pot.center_x()) <= pot.steam_half_width_m() + half_width and feet_y >= pot.lid_y() - 0.2 and feet_y < pot.steam_top_y():
 			return true
+	for splash: SplashScript in splashes:
+		if is_instance_valid(splash) and splash.hot_at(x, feet_y, half_width):
+			return true # a boiling puddle on the top, like a lit grate
 	return false
 
 

@@ -6,6 +6,13 @@
 [ext_resource type="Script" path="res://hazards/stove_knob_def.gd" id="4_knob"]
 [ext_resource type="Script" path="res://hazards/stove_step_def.gd" id="5_step"]
 [ext_resource type="Resource" path="res://data/props/stove_knob.tres" id="6_knob_def"]
+[ext_resource type="Script" path="res://hazards/fry_tray_def.gd" id="7_tray"]
+[ext_resource type="Resource" path="res://data/enemies/fried_small.tres" id="8_small"]
+[ext_resource type="Resource" path="res://data/enemies/fried_medium.tres" id="9_medium"]
+[ext_resource type="Resource" path="res://data/enemies/fried_large.tres" id="10_large"]
+[ext_resource type="Resource" path="res://data/props/pot_handle.tres" id="11_handle"]
+[ext_resource type="Resource" path="res://data/props/pot_side.tres" id="12_side"]
+[ext_resource type="Script" path="res://enemies/enemy_def.gd" id="13_edef"]
 
 ; The K3 gas range (task 3c-ii-c1). x is real centimetres from the range's left end; the range is 260 cm (45 m) long
 ; and 85 cm high (a 분식집 commercial range 🔍). Three burners, two with big stock pots:
@@ -57,6 +64,25 @@ steam_top_cm = 19.5
 lift_speed_mps = 7.0
 steam_half_hearts = 1
 steam_interval_s = 1.0
+tippable = true
+tip_direction = 1.0
+tip_time_s = 0.6
+tipped_width_cm = 26.0
+tipped_height_cm = 16.0
+slam_reach_x_cm = 6.0
+slam_reach_y_cm = 6.0
+side_slab_cm = 0.9
+reusable = false
+handle_enemy_def = ExtResource("11_handle")
+side_enemy_def = ExtResource("12_side")
+splash_end_cm = 258.0
+splash_speed_mps = 9.0
+splash_height_cm = 12.0
+splash_half_hearts = 2
+puddle_phase_end_s = PackedFloat32Array(10.0, 20.0, 30.0)
+puddle_phase_half_hearts = PackedInt32Array(1, 1, 1)
+puddle_phase_interval_s = PackedFloat32Array(1.0, 2.0, 3.0)
+puddle_kill_until_s = 10.0
 
 [sub_resource type="Resource" id="p3"]
 script = ExtResource("3_pot")
@@ -130,6 +156,25 @@ x_cm = 196.0
 width_cm = 8.0
 height_cm = 8.0
 
+; Task 3c-ii-c2: the tray of frozen 튀김 (slot k3_slot_frozen_fry_tray), right of the third burner (b3, 32 cm from its near end,
+; inside the 50 cm heat range; b1 and b2 are too far). 7 pieces from the left, they wake in this order: 군만두 (small) x4, 김말이
+; (medium) x2 and one large; 52 cm is a stainless gastronorm tray 🔍. First shake at 20 s (+4 s each), 3x faster with b3 lit.
+; The pot that tips is p1 (boiling from the start): a slam on its handle or a roll into its side pours it to the RIGHT along
+; the top, over the tray; p3 (the required steam) is not tippable.
+[sub_resource type="Resource" id="tray"]
+script = ExtResource("7_tray")
+slot_id = "k3_slot_frozen_fry_tray"
+x_cm = 205.0
+length_cm = 52.0
+gap_cm = 0.4
+pieces = Array[ExtResource("13_edef")]([ExtResource("8_small"), ExtResource("9_medium"), ExtResource("8_small"), ExtResource("10_large"), ExtResource("8_small"), ExtResource("9_medium"), ExtResource("8_small")])
+thaw_base_s = 20.0
+thaw_stagger_s = 4.0
+heat_rate = 3.0
+heat_range_cm = 50.0
+telegraph_s = 1.0
+activate_range_m = 40.0
+
 [resource]
 script = ExtResource("1_range")
 length_cm = 260.0
@@ -141,5 +186,6 @@ burners = Array[ExtResource("2_burner")]([SubResource("b1"), SubResource("b2"), 
 pots = Array[ExtResource("3_pot")]([SubResource("p1"), SubResource("p3")])
 knobs = Array[ExtResource("4_knob")]([SubResource("k_b1"), SubResource("k_b2"), SubResource("k_b3")])
 steps = Array[ExtResource("5_step")]([SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4")])
+tray = SubResource("tray")
 knob_enemy_def = ExtResource("6_knob_def")
 slot_ids = PackedStringArray("k3_slot_frozen_fry_tray", "k3_slot_pot_tip_splash_path", "k3_slot_utensil_rail", "k3_slot_order_printer", "k3_slot_rabokki_pan", "k3_slot_mozzarella_bag")

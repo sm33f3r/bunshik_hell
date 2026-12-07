@@ -75,3 +75,24 @@ const DropEntryScript := preload("res://systems/drop_entry.gd")
 @export var knock_slide_m: float = 0.0
 @export var knock_slide_speed_mps: float = 0.0
 @export var platform_duration_s: float = 0.0
+
+@export_group("Fried (군만두, 김말이튀김)")
+## Real centimetres (times the world scale) 🔍: length along x and height of the piece. 0 = not a fried piece.
+@export var fry_length_cm: float = 0.0
+@export var fry_height_cm: float = 0.0
+## The material it reads while it is still frozen on the tray (a row of the reaction table). "" = its own.
+@export var frozen_material: String = ""
+## "hop": quick hops at him (hop_velocity_mps, hop_cooldown_s, walk_speed_mps in the air). "slide": slides at
+## walk_speed_mps and lunges.
+@export_enum("hop", "slide") var fry_style: String = "hop"
+## It only comes for him when he is this close (metres).
+@export var fry_notice_m: float = 30.0
+## Blocked by a step or a pot while on the floor: it hops this fast to get over (m/s).
+@export var climb_hop_mps: float = 10.5
+## A slider lunges when he is this close (metres): a wind-up (stands and shakes), the lunge at this speed for this long,
+## then a rest. lunge_range_m 0 = never.
+@export var lunge_range_m: float = 0.0
+@export var lunge_windup_s: float = 0.55
+@export var lunge_speed_mps: float = 9.0
+@export var lunge_time_s: float = 0.35
+@export var lunge_rest_s: float = 0.9

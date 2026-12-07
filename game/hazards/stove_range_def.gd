@@ -7,6 +7,7 @@ const BurnerDefScript := preload("res://hazards/stove_burner_def.gd")
 const PotDefScript := preload("res://hazards/stove_pot_def.gd")
 const KnobDefScript := preload("res://hazards/stove_knob_def.gd")
 const StepDefScript := preload("res://hazards/stove_step_def.gd")
+const TrayDefScript := preload("res://hazards/fry_tray_def.gd")
 
 @export_group("Range")
 ## The range's length (a test keeps it equal to the layout platform's), and the depth of the steel body behind the lane.
@@ -31,14 +32,16 @@ const StepDefScript := preload("res://hazards/stove_step_def.gd")
 @export var pots: Array[PotDefScript] = []
 @export var knobs: Array[KnobDefScript] = []
 @export var steps: Array[StepDefScript] = []
+## The tray of frozen 튀김 (slot k3_slot_frozen_fry_tray). null = none.
+@export var tray: TrayDefScript
 ## The knob's EnemyDef (material "stove_knob" in the reaction table).
 @export var knob_enemy_def: Resource
 @export var knob_color: Color = Color(0.16, 0.16, 0.18)
 @export var knob_off_color: Color = Color(0.3, 0.3, 0.32)
 @export var knob_on_color: Color = Color(1.0, 0.55, 0.1)
 
-@export_group("Later (c2, c3)")
-## Named slots of what the next tasks put here; nothing is built for them now. Each is a marker of the layout
+@export_group("Slots")
+## Named slots of what the tasks put here (c2 built the frozen tray and the pot-tip splash path; the rest are for c3 and nothing is built for them now). Each is a marker of the layout
 ## (k3_slot_*): a frozen-튀김 tray next to the burners, a pot-tip splash path, an overhead utensil rail, an order
 ## printer, a 라볶이 pan and a mozzarella bag on a shelf.
 @export var slot_ids: PackedStringArray = PackedStringArray()
