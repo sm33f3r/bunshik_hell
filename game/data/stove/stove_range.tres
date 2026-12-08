@@ -13,6 +13,11 @@
 [ext_resource type="Resource" path="res://data/props/pot_handle.tres" id="11_handle"]
 [ext_resource type="Resource" path="res://data/props/pot_side.tres" id="12_side"]
 [ext_resource type="Script" path="res://enemies/enemy_def.gd" id="13_edef"]
+[ext_resource type="Script" path="res://hazards/utensil_def.gd" id="14_utensil"]
+[ext_resource type="Script" path="res://hazards/utensil_rail_def.gd" id="15_rail"]
+[ext_resource type="Script" path="res://hazards/printer_def.gd" id="16_printer"]
+[ext_resource type="Script" path="res://hazards/rabokki_def.gd" id="17_rabokki"]
+[ext_resource type="Script" path="res://hazards/mozzarella_def.gd" id="18_mozz"]
 
 ; The K3 gas range (task 3c-ii-c1). x is real centimetres from the range's left end; the range is 260 cm (45 m) long
 ; and 85 cm high (a 분식집 commercial range 🔍). Three burners, two with big stock pots:
@@ -175,6 +180,118 @@ heat_range_cm = 50.0
 telegraph_s = 1.0
 activate_range_m = 40.0
 
+
+; Task 3c-ii-c3: the hood things. The hood ledge (layout k3_hood) is 188 cm to 338 cm from the range's left end and 44 cm over its top.
+; All of it optional: the rail is an upper route over the hood, the slips and the DDEOK on them are a side trip, the pan and the bag are
+; scenery. Real cm 🔍 (a 국자 is about 33 cm with a 10 cm bowl; a 뒤집개 about 35 cm, blade 9.5 cm; a 뜰채 with a 12 cm basket; 집게 about
+; 30 cm); every number 🟡. The rail's height over the hood top is 38 cm, so each utensil's standing surface is (38 - drop) cm over it.
+[sub_resource type="Resource" id="u_ladle"]
+script = ExtResource("14_utensil")
+id = "ladle"
+kind = "ladle"
+hook_x_cm = 204.0
+drop_cm = 29.0
+width_cm = 10.0
+thickness_cm = 1.0
+swing = true
+
+; The loose hook: the flipper (the second one) lets go 1.5 s after he starts standing on it.
+[sub_resource type="Resource" id="u_flipper"]
+script = ExtResource("14_utensil")
+id = "flipper"
+kind = "flipper"
+hook_x_cm = 226.0
+drop_cm = 31.0
+width_cm = 9.5
+thickness_cm = 0.8
+swing = true
+loose = true
+loose_after_s = 1.5
+
+[sub_resource type="Resource" id="u_strainer"]
+script = ExtResource("14_utensil")
+id = "strainer"
+kind = "strainer"
+hook_x_cm = 249.0
+drop_cm = 28.0
+width_cm = 12.0
+thickness_cm = 0.8
+net_depth_cm = 3.0
+sink_speed_mps = 0.9
+
+[sub_resource type="Resource" id="u_tongs"]
+script = ExtResource("14_utensil")
+id = "tongs"
+kind = "tongs"
+hook_x_cm = 272.0
+drop_cm = 29.0
+width_cm = 7.0
+thickness_cm = 1.0
+open_s = 3.0
+telegraph_s = 0.9
+closed_s = 1.0
+grab_height_cm = 8.0
+wiggle_required = 4
+hold_max_s = 4.0
+rearm_s = 2.0
+
+[sub_resource type="Resource" id="rail"]
+script = ExtResource("15_rail")
+slot_id = "k3_slot_utensil_rail"
+left_cm = 198.0
+right_cm = 310.0
+height_cm = 38.0
+utensils = Array[ExtResource("14_utensil")]([SubResource("u_ladle"), SubResource("u_flipper"), SubResource("u_strainer"), SubResource("u_tongs")])
+
+; The order printer: behind the lane at the hood's far end (314 cm); its slips hang to its left (306, 296 and 286 cm). pool_path is the JSON.
+[sub_resource type="Resource" id="printer"]
+script = ExtResource("16_printer")
+slot_id = "k3_slot_order_printer"
+pool_path = "res://data/messages/ep01_k3_order_slips.json"
+x_cm = 314.0
+width_cm = 15.0
+height_cm = 15.0
+slip_height_cm = 6.0
+first_slot_gap_cm = 8.0
+slot_spacing_cm = 10.0
+range_m = 16.0
+interval_min_s = 4.0
+interval_max_s = 7.0
+max_hanging = 3
+first_print_s = 1.0
+beep_sfx_id = "special_refused"
+slip_width_cm = 8.0
+slip_thickness_cm = 0.8
+print_in_s = 0.5
+sag_m = 0.5
+sag_s = 1.5
+tear_after_s = 3.0
+drop_unused_s = 8.0
+show_slip_card = true
+slip_card_s = 3.0
+
+[sub_resource type="Resource" id="rabokki"]
+script = ExtResource("17_rabokki")
+slot_id = "k3_slot_rabokki_pan"
+x_cm = 262.0
+pan_diameter_cm = 30.0
+pan_height_cm = 6.0
+
+[sub_resource type="Resource" id="mozzarella"]
+script = ExtResource("18_mozz")
+slot_id = "k3_slot_mozzarella_bag"
+x_cm = 283.0
+shelf_height_cm = 30.0
+bag_width_cm = 22.0
+bag_height_cm = 30.0
+head_width_cm = 14.0
+form_interval_min_s = 8.0
+form_interval_max_s = 12.0
+form_s = 0.6
+hold_s = 2.0
+sink_s = 0.6
+variants = PackedStringArray("scream", "toothy_grin", "eyeless", "two_faced", "cow", "melting", "ddeok_dude", "boss_maw", "many_eyes", "long_jaw")
+
 [resource]
 script = ExtResource("1_range")
 length_cm = 260.0
@@ -189,3 +306,10 @@ steps = Array[ExtResource("5_step")]([SubResource("s1"), SubResource("s2"), SubR
 tray = SubResource("tray")
 knob_enemy_def = ExtResource("6_knob_def")
 slot_ids = PackedStringArray("k3_slot_frozen_fry_tray", "k3_slot_pot_tip_splash_path", "k3_slot_utensil_rail", "k3_slot_order_printer", "k3_slot_rabokki_pan", "k3_slot_mozzarella_bag")
+hood_left_cm = 188.0
+hood_length_cm = 150.0
+hood_rise_cm = 44.0
+rail = SubResource("rail")
+printer = SubResource("printer")
+rabokki = SubResource("rabokki")
+mozzarella = SubResource("mozzarella")

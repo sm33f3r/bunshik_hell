@@ -23,6 +23,11 @@ const StepDefScript := preload("res://hazards/stove_step_def.gd")
 const TrayDefScript := preload("res://hazards/fry_tray_def.gd")
 const TrayScript := preload("res://hazards/fry_tray.gd")
 const SplashScript := preload("res://hazards/pot_splash.gd")
+const RailScript := preload("res://hazards/utensil_rail.gd")
+const PrinterScript := preload("res://hazards/message_printer.gd")
+const RabokkiScript := preload("res://hazards/rabokki_pan.gd")
+const MozzarellaScript := preload("res://hazards/mozzarella_bag.gd")
+const SpawnPickScript := preload("res://systems/spawn_pick.gd")
 const HopRouteScript := preload("res://enemies/hop_route.gd")
 const SetScript := preload("res://prologue/prologue_set.gd")
 const WorldScaleScript := preload("res://systems/world_scale.gd")
@@ -40,6 +45,13 @@ var pots: Dictionary = {}
 var knobs: Dictionary = {}
 ## The tray of frozen 튀김 (null without one) and the splashes of the pots that have gone over.
 var tray: TrayScript = null
+## The hood's things (task 3c-ii-c3): each null without its def.
+var rail: RailScript = null
+var printer: PrinterScript = null
+var rabokki: RabokkiScript = null
+var mozzarella: MozzarellaScript = null
+## Which life this range was built for (a new one every life: it seeds the slips and the heads).
+var life: int = 0
 var splashes: Array[SplashScript] = []
 ## World places: the left end of the range top, the floor lane under it.
 var left_x: float = 0.0
@@ -77,6 +89,7 @@ func bind_section(builder: Node, _section_id: String, _life: int) -> void:
 	var counter: Object = builder.call("platform", platform_id)
 	var depth: float = float(builder.get("depth_m"))
 	var extra: float = maxf(float((counter.get("def") as Resource).get("depth_cm")) * _scale() - depth, 0.0)
+	life = _life
 	counter_left = float(counter.get("left"))
 	counter_right = float(counter.get("right"))
 	setup(global_position.x, float(counter.get("top")), float(builder.call("floor_top_at", global_position.x)), depth, extra)
@@ -142,6 +155,7 @@ func setup(p_left_x: float, p_top_y: float, p_floor_y: float, lane_depth: float 
 		tray.setup(def.tray, m_per_cm, burners)
 		tray.target_player = target_player
 	_build_body()
+	_build_hood_things()
 	_sync_parts()
 
 
@@ -151,8 +165,48 @@ func _sync_parts() -> void:
 		node.set("target_player", target_player)
 	if tray != null:
 		tray.set_player(target_player)
+	if rail != null:
+		rail.set_player(target_player)
+	if printer != null:
+		printer.set_player(target_player)
 	for splash: SplashScript in splashes:
 		splash.target_player = target_player
+
+
+## The rail, the printer, the pan and the bag stand on the hood ledge (task 3c-ii-c3): behind the lane, or hanging over it. The
+## printer and the bag are seeded from this run's seed and this life, so every life prints and forms something else.
+func _build_hood_things() -> void:
+	var hood_y: float = _cm(def.hood_rise_cm)
+	var lane_half: float = _lane_depth * 0.5
+	var run_seed: int = 1
+	var state: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if state != null:
+		run_seed = int(state.call("run_seed"))
+	if def.rail != null:
+		rail = RailScript.new()
+		rail.name = "UtensilRail"
+		rail.position = Vector3(0.0, hood_y, 0.0)
+		add_child(rail)
+		rail.setup(def.rail, m_per_cm)
+	if def.printer != null:
+		printer = PrinterScript.new()
+		printer.name = "OrderPrinter"
+		printer.position = Vector3(0.0, hood_y, 0.0)
+		add_child(printer)
+		printer.setup(def.printer, m_per_cm, SpawnPickScript.mix(run_seed, def.printer.slot_id, life), -(lane_half + 1.2 + def.printer.width_cm * m_per_cm * 0.5))
+	if def.rabokki != null:
+		rabokki = RabokkiScript.new()
+		rabokki.name = "RabokkiPan"
+		rabokki.position = Vector3(0.0, hood_y, 0.0)
+		add_child(rabokki)
+		rabokki.setup(def.rabokki, m_per_cm, -(lane_half + def.rabokki.behind_m + def.rabokki.pan_diameter_cm * m_per_cm * 0.5))
+		rabokki.position.y = hood_y
+	if def.mozzarella != null:
+		mozzarella = MozzarellaScript.new()
+		mozzarella.name = "MozzarellaBag"
+		add_child(mozzarella)
+		mozzarella.setup(def.mozzarella, m_per_cm, SpawnPickScript.mix(run_seed, def.mozzarella.slot_id, life), -(lane_half + def.mozzarella.behind_m + 0.45))
+		mozzarella.position.y = hood_y
 
 
 func _all_parts() -> Array[Node3D]:
@@ -231,6 +285,12 @@ func reset() -> void:
 	splashes.clear()
 	if tray != null:
 		tray.reset()
+	if rail != null:
+		rail.reset()
+	if printer != null:
+		printer.reset()
+	if mozzarella != null:
+		mozzarella.reset()
 	for burner: BurnerScript in burners.values():
 		burner.reset()
 	for pot: PotScript in pots.values():

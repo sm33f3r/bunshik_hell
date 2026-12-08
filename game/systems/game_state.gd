@@ -106,6 +106,8 @@ var current_map: String = ""
 var tutorial_done: bool = false
 ## DDEOK, off-chain only for now (ChainBridge is a stub). Saved.
 var ddeok: int = 0
+## Ids of the printed-message lines (data/messages/*.json) that already paid their DDEOK: each pays once per save file. Saved.
+var paid_reward_lines: Array[String] = []
 ## Id of the selected sauce type (see data/sauce_types.tres).
 var sauce_type_id: String = DEFAULT_SAUCE_TYPE
 ## Ids of enemy defs defeated at least once. Drives "unlock on first defeat".
@@ -166,6 +168,7 @@ func reset() -> void:
 	current_map = ""
 	tutorial_done = false
 	ddeok = 0
+	paid_reward_lines = []
 	sauce_type_id = DEFAULT_SAUCE_TYPE
 	defeated_enemies = []
 	drops.reset()
@@ -598,6 +601,21 @@ func register_defeat(enemy_id: String, unlock_skill_id: String = "") -> bool:
 	return true
 
 
+## Has this printed-message line already paid its DDEOK in this save file?
+func is_reward_paid(line_id: String) -> bool:
+	return paid_reward_lines.has(line_id)
+
+
+## A reward slip was touched: `amount` DDEOK (off-chain) and the line is marked paid. Each line pays once per save file; false
+## (and nothing paid) for an empty id, an amount of 0 or a line that paid already.
+func pay_reward(line_id: String, amount: int) -> bool:
+	if line_id == "" or amount <= 0 or paid_reward_lines.has(line_id):
+		return false
+	paid_reward_lines.append(line_id)
+	ddeok += amount
+	return true
+
+
 func add_sodium(n: int) -> void:
 	if n <= 0:
 		return
@@ -655,6 +673,7 @@ func to_dict() -> Dictionary:
 		"tutorial_prompt_shown": tutorial_prompt_shown,
 		"skill_sources": skill_sources.duplicate(),
 		"ddeok": ddeok,
+		"paid_reward_lines": paid_reward_lines.duplicate(),
 		"sauce_type": sauce_type_id,
 		"defeated_enemies": defeated_enemies.duplicate(),
 		"prologue_intro_seen": prologue_intro_seen,
@@ -732,6 +751,8 @@ func from_dict(data: Dictionary) -> void:
 	tutorial_done = data.get("tutorial_done") is bool and data["tutorial_done"]
 	tutorial_prompt_shown = data.get("tutorial_prompt_shown") is bool and data["tutorial_prompt_shown"]
 	ddeok = maxi(_to_int(data.get("ddeok"), 0), 0)
+	# Added with the order printer (still save_version 1: a new key, empty when absent).
+	paid_reward_lines = _string_list(data.get("paid_reward_lines"))
 	skill_sources = {}
 	var saved_sources: Variant = data.get("skill_sources")
 	if saved_sources is Dictionary:

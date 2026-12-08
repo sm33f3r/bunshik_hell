@@ -8,6 +8,10 @@ const PotDefScript := preload("res://hazards/stove_pot_def.gd")
 const KnobDefScript := preload("res://hazards/stove_knob_def.gd")
 const StepDefScript := preload("res://hazards/stove_step_def.gd")
 const TrayDefScript := preload("res://hazards/fry_tray_def.gd")
+const RailDefScript := preload("res://hazards/utensil_rail_def.gd")
+const PrinterDefScript := preload("res://hazards/printer_def.gd")
+const RabokkiDefScript := preload("res://hazards/rabokki_def.gd")
+const MozzarellaDefScript := preload("res://hazards/mozzarella_def.gd")
 
 @export_group("Range")
 ## The range's length (a test keeps it equal to the layout platform's), and the depth of the steel body behind the lane.
@@ -34,6 +38,22 @@ const TrayDefScript := preload("res://hazards/fry_tray_def.gd")
 @export var steps: Array[StepDefScript] = []
 ## The tray of frozen 튀김 (slot k3_slot_frozen_fry_tray). null = none.
 @export var tray: TrayDefScript
+
+@export_group("Hood (task 3c-ii-c3)")
+## The hood ledge above the range (the layout platform k3_hood; a test keeps these equal to it): where it starts and how long it is
+## (real cm from the range's left end), and how high its top is over the range top. The rail, the printer and the two bits of
+## scenery stand on it.
+@export var hood_left_cm: float = 188.0
+@export var hood_length_cm: float = 150.0
+@export var hood_rise_cm: float = 44.0
+## The utensil rail (slot k3_slot_utensil_rail), the order printer (k3_slot_order_printer), the 라볶이 pan (k3_slot_rabokki_pan) and the
+## mozzarella bag (k3_slot_mozzarella_bag). null = none. None of them is needed to get on.
+@export var rail: RailDefScript
+@export var printer: PrinterDefScript
+@export var rabokki: RabokkiDefScript
+@export var mozzarella: MozzarellaDefScript
+
+@export_group("Parts, continued")
 ## The knob's EnemyDef (material "stove_knob" in the reaction table).
 @export var knob_enemy_def: Resource
 @export var knob_color: Color = Color(0.16, 0.16, 0.18)
