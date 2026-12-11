@@ -19,6 +19,8 @@ const ATTACK_FOOT: String = "foot"
 const ATTACK_STAB: String = "stab"
 ## A boiling wave or puddle from a tipped pot of the K3 range (a hazard, not the 떡's doing): it kills fried food.
 const ATTACK_BOILING_WATER: String = "boiling_water"
+## A fried enemy coming into the K4 fryer's oil (a hazard, not the 떡's doing): it is re-fried.
+const ATTACK_FRYER_OIL: String = "fryer_oil"
 
 const REACTION_DAMAGE: String = "damage"
 const REACTION_KILL: String = "kill"
@@ -45,6 +47,8 @@ const REACTION_PIN: String = "pin"
 const REACTION_SQUIRT: String = "squirt"
 ## A stomp or a slam on a K3 stove knob: the burner it is linked to turns on or off (see StoveKnob). The knob decides what that means.
 const REACTION_TOGGLE: String = "toggle"
+## Re-fried in the K4 fryer's oil: a 튀김 with reduced durability is back to full (deteriorate undone), with a short cue.
+const REACTION_REFRY: String = "refry"
 
 ## material -> attack -> {"reaction": String, "damage": int} or an Array of those
 @export var entries: Dictionary = {}

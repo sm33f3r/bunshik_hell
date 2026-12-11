@@ -113,6 +113,14 @@ func set_thaw(fraction: float) -> void:
 		_ice.transparency = clampf(0.1 + 0.6 * fraction, 0.0, 0.95)
 
 
+## Alive at once, no thaw and no telegraph: a piece that comes out of the K4 fryer's oil hot.
+func wake_now() -> void:
+	if not alive or phase == Phase.ALIVE:
+		return
+	shake_left = 0.0
+	_wake()
+
+
 func _wake() -> void:
 	_set_phase(Phase.ALIVE)
 	_hop_rest = 0.3

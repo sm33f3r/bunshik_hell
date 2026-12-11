@@ -563,6 +563,125 @@ static func stove_problems(layout: MapLayoutScript, placed: Array[LayoutGeometry
 	return out
 
 
+# --- The fryer: the oil always has a quick way out (task 3c-ii-d) --------------------------------------------
+
+## How far apart (metres) the oil surface is sampled.
+const OIL_SAMPLE_M: float = 0.1
+
+
+## The vats of a fryer def as Placed-like x ranges with the surface he floats at: [{"left", "right", "float_y", "rim_y"}].
+## Empty when a rim is missing.
+static func fryer_vats(def: Resource, placed: Array[LayoutGeometryScript.Placed], m_per_cm: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var rims: Array[LayoutGeometryScript.Placed] = []
+	for id: String in def.rim_platform_ids:
+		var rim: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, id)
+		if rim == null:
+			return [] as Array[Dictionary]
+		rims.append(rim)
+	for i: int in rims.size() - 1:
+		out.append({"left": rims[i].right, "right": rims[i + 1].left, "rim_y": rims[i].top,
+			"float_y": rims[i].top - float(def.call("float_drop_cm")) * m_per_cm})
+	return out
+
+
+## The exit within one plain jump from a point of the oil surface (x, float_y): a platform of `exits` he can jump up onto
+## from there (not lower than the oil, a rise at most his jump at the margin, and its nearest edge within the distance that
+## rise allows at the margin). "" = none.
+static func oil_exit(x: float, float_y: float, exits: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> String:
+	for p: LayoutGeometryScript.Placed in exits:
+		var rise: float = p.top - float_y
+		if rise < 0.0 or rise > reach.max_rise("jump") + LayoutGeometryScript.EPS:
+			continue # out of a vat is up: over its wall onto something no higher than his jump
+		var gap: float = maxf(0.0, maxf(p.left - x, x - p.right))
+		var allowed: float = JumpReachScript.SAFETY * reach.distance_for_rise(rise)
+		if gap <= allowed + LayoutGeometryScript.EPS:
+			return p.def.id
+	return ""
+
+
+## One readable line per problem of a fryer (empty = none). The exit rule: from EVERY point of every vat's oil surface a rim or
+## another standable platform (not a floor lane) is within one plain jump, so the oil (1 heart a second) always has a quick
+## way out. Also: the rims are there, level, left to right with room for a vat between; the oil is under the rims; every
+## landing range of its 튀김 is open floor of the fryer's floor lane (no platform over it, clear of the fryer); the arc goes
+## over the rims; the rims are as thick as the fryer's body.
+static func fryer_def_problems(def: Resource, entry_platform_id: String, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
+	var out: Array[String] = []
+	var label: String = "fryer on '%s'" % entry_platform_id
+	var m: float = reach.m_per_cm
+	var rims: Array[LayoutGeometryScript.Placed] = []
+	for id: String in def.rim_platform_ids:
+		var rim: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, id)
+		if rim == null:
+			out.append("%s: no rim platform '%s'" % [label, id])
+			return out
+		rims.append(rim)
+	if rims.size() < 2:
+		out.append("%s: needs at least two rims (one vat)" % label)
+		return out
+	if rims[0].def.id != entry_platform_id:
+		out.append("%s: it must stand on its first rim '%s'" % [label, rims[0].def.id])
+	for i: int in rims.size():
+		if absf(rims[i].top - rims[0].top) > LayoutGeometryScript.EPS:
+			out.append("%s: rim '%s' is not level with the others" % [label, rims[i].def.id])
+		if absf(rims[i].thickness - float(def.body_height_cm) * m) > 0.01:
+			out.append("%s: rim '%s' is %.2f m thick, the fryer's body %.2f m" % [label, rims[i].def.id, rims[i].thickness, float(def.body_height_cm) * m])
+		if i > 0 and rims[i].left <= rims[i - 1].right + LayoutGeometryScript.EPS:
+			out.append("%s: no vat between '%s' and '%s'" % [label, rims[i - 1].def.id, rims[i].def.id])
+	if float(def.oil_below_rim_cm) <= 0.0 or float(def.call("float_drop_cm")) >= float(def.body_height_cm):
+		out.append("%s: the oil must be under the rims and over the stand" % label)
+	# The exit rule. What he can get out onto: every platform that is not a floor lane.
+	var exits: Array[LayoutGeometryScript.Placed] = []
+	for p: LayoutGeometryScript.Placed in placed:
+		if p.def.kind != "floor" and p.def.kind != "existing":
+			exits.append(p)
+	var vat_index: int = 0
+	for vat: Dictionary in fryer_vats(def, placed, m):
+		var x: float = float(vat["left"])
+		while x <= float(vat["right"]) + LayoutGeometryScript.EPS:
+			if oil_exit(minf(x, float(vat["right"])), float(vat["float_y"]), exits, reach) == "":
+				out.append("%s: from x=%.2f m in vat %d (%.2f..%.2f m) no rim or ledge is within one jump: the oil has no quick way out" % [
+					label, x, vat_index, float(vat["left"]), float(vat["right"])])
+				break
+			x += OIL_SAMPLE_M
+		vat_index += 1
+	# The spawner's landing ranges: open floor of its floor lane, clear of the fryer.
+	var spawn_def: Resource = def.spawner
+	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, def.floor_platform_id)
+	if spawn_def != null:
+		if lane == null:
+			out.append("%s: no floor lane '%s' for its 튀김 to land on" % [label, def.floor_platform_id])
+		elif float(spawn_def.apex_over_rim_cm) <= 0.0:
+			out.append("%s: the 튀김's arc must go over the rims" % label)
+		for r: Vector2 in spawn_def.landing_ranges_cm:
+			var a: float = rims[0].left + minf(r.x, r.y) * m
+			var b: float = rims[0].left + maxf(r.x, r.y) * m
+			var where: String = "%s: landing range %.0f..%.0f cm" % [label, r.x, r.y]
+			if lane != null and (a < lane.left - LayoutGeometryScript.EPS or b > lane.right + LayoutGeometryScript.EPS):
+				out.append("%s is not on the floor lane '%s'" % [where, lane.def.id])
+			if b > rims[0].left and a < rims[-1].right:
+				out.append("%s is under the fryer" % where)
+			for p: LayoutGeometryScript.Placed in placed:
+				if p.def.kind != "floor" and p.right > a and p.left < b:
+					out.append("%s: '%s' stands over it (not open floor)" % [where, p.def.id])
+		for id: String in spawn_def.weights:
+			if spawn_def.piece_def(String(id)) == null:
+				out.append("%s: no piece def '%s' for its weight" % [label, id])
+	return out
+
+
+## The fryers of the map (a spawn whose def has an oil surface), each checked with its def from the data.
+static func fryer_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
+	var out: Array[String] = []
+	for section: MapSectionScript in layout.sections:
+		for entry: SpawnEntryScript in section.spawns:
+			var def: Resource = def_of(entry)
+			if def == null or not def.has_method("float_drop_cm"):
+				continue
+			out.append_array(fryer_def_problems(def, entry.platform_id, placed, reach))
+	return out
+
+
 # --- The check ---------------------------------------------------------------------------------------
 
 ## One readable line per soft-lock (empty = none): for every 단무지 entry and every way of wasting it, the
@@ -580,6 +699,7 @@ static func problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript
 	out.append_array(side_worker_problems(layout, placed, reach))
 	out.append_array(prep_line_problems(layout, placed, reach))
 	out.append_array(stove_problems(layout, placed, reach))
+	out.append_array(fryer_problems(layout, placed, reach))
 	out.append_array(scenery_problems(layout, placed, reach))
 	out.append_array(door_problems(layout, placed, reach))
 	out.append_array(ramen_problems(layout, GameStateScript.FLAGS_SET_BY_GAME))

@@ -4,6 +4,7 @@ extends "res://tests/map1_base.gd"
 ## keeps the flag; W does nothing outside the zone or while the game is paused.
 
 const WallDoorScript := preload("res://maps/layout/wall_door.gd")
+const SectionBuilderScript := preload("res://maps/layout/section_builder.gd")
 
 const FLAG: String = "ramen1_defeated"
 
@@ -79,14 +80,26 @@ func test_the_kitchen_is_walled_at_both_ends() -> void:
 	await walk_to(door().global_position.x)
 	await press_w()
 	var lane: LayoutGeometryScript.Placed = plat("kitchen_room_floor")
-	# K1, K2 and K3 have tables, steps and feet in the way now: he starts just before the right end, past K3's range.
-	var last: LayoutGeometryScript.Placed = plat("k3_floor")
-	teleport(last.right - 1.6, last.top + 0.5)
+	# The kitchen's temporary end wall moves as sections are added (K3, then K4): read it from the builder.
+	# Every section before it has tables, steps and feet in the way, so he starts just before the wall.
+	var wall: Node3D = null
+	for id: String in flow.builder.end_walls:
+		var node: Node3D = flow.builder.end_walls[id]
+		if id.begins_with("kitchen") and node != null and (wall == null or node.global_position.x > wall.global_position.x):
+			wall = node
+	check(wall != null, "the kitchen has an end wall")
+	if wall == null:
+		return
+	var wall_x: float = wall.global_position.x - SectionBuilderScript.WALL_THICKNESS_M * 0.5
+	var start_x: float = wall_x - 1.6
+	var floor_top: float = lane.top
+	teleport(start_x, floor_top + 0.5)
 	await until(func() -> bool: return player.get("grounded"), 90)
 	Input.action_press("move_right")
-	await frames(300)
+	await until(func() -> bool: return player.global_position.x >= wall_x - 0.9, int(ceil(((wall_x - start_x) / 4.0) * 60.0)) + 240)
+	await frames(60)
 	Input.action_release("move_right")
-	check(player.global_position.x < last.right and player.global_position.x > last.right - 2.0, "the end wall: " + describe())
+	check(player.global_position.x < wall_x and player.global_position.x > wall_x - 2.0, "the end wall: " + describe())
 	teleport(lane.left + 10.0, lane.top + 0.5)
 	await until(func() -> bool: return player.get("grounded"), 90)
 	Input.action_press("move_left")

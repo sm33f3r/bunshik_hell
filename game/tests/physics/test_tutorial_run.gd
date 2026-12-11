@@ -142,7 +142,7 @@ func test_the_cross_starts_the_tutorial() -> void:
 	check_eq(flow.phase, MapFlowScript.Phase.IDLE, "the prompt is gone")
 	check(not tree.paused, "the game runs")
 	check(not flow.ui.prompt_visible(), "and it is hidden")
-	check_eq(flow.enabled_sections, ["tutorial", "dining_room_start", "dining_room", "kitchen_front", "kitchen", "kitchen_k2", "kitchen_k3"] as Array[String], "the tutorial and what follows are live")
+	check_eq(flow.enabled_sections, ["tutorial", "dining_room_start", "dining_room", "kitchen_front", "kitchen", "kitchen_k2", "kitchen_k3", "kitchen_k4"] as Array[String], "the tutorial and what follows are live")
 	check_eq(flow.builder.enemies_of("tutorial").size(), 6, "the tutorial's enemies are out")
 	check_eq(flow.builder.enemies_of("dining_room_start").size(), 1, "and the second 단무지")
 	check(flow.ui.hint_visible() and "이동" in flow.ui.hint_text(), "the first hint (move and jump): " + flow.ui.hint_text())

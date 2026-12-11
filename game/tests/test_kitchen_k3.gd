@@ -118,9 +118,9 @@ func test_k3_follows_k2_and_replaces_its_end_wall() -> void:
 	var ids: Array[String] = []
 	for section: Resource in layout.sections:
 		ids.append(section.id)
-	check_eq(ids.slice(-2), ["kitchen_k2", "kitchen_k3"] as Array[String], "K3 comes after K2")
+	check_eq(ids.slice(-3, -1), ["kitchen_k2", "kitchen_k3"] as Array[String], "K3 comes after K2")
 	check_eq(String(layout.section("kitchen_k2").end_wall_after), "", "K2's temporary end wall is gone")
-	check_eq(String(layout.section("kitchen_k3").end_wall_after), "k3_floor", "K3 has the temporary end wall")
+	check_eq(String(layout.section("kitchen_k3").end_wall_after), "", "K3's moved on to K4 (Task 3c-ii-d)")
 
 
 func test_the_range_is_85_cm_high_about_60_m_long_and_the_numbers_are_reported() -> void:

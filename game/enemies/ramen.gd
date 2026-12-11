@@ -352,14 +352,16 @@ func _chase(target: Node3D) -> void:
 
 
 
-## A lit burner or a boiling pot's steam just ahead of it on a stove range (group "stove_ranges"): it will not walk or hop into them.
+## A lit burner or a boiling pot's steam just ahead of it on a stove range (group "stove_ranges"), or the K4 fryer's oil (group
+## "hot_places", task 3c-ii-d): it will not walk or hop into them.
 func _stove_hot_ahead(dir: float) -> bool:
 	if not is_inside_tree():
 		return false
 	var half: float = body_size().x * 0.5
-	for range_node: Node in get_tree().get_nodes_in_group("stove_ranges"):
-		if range_node.has_method("hot_at") and bool(range_node.call("hot_at", global_position.x + dir * (PROBE_M + half), global_position.y, half * 0.5)):
-			return true
+	for group: String in ["stove_ranges", "hot_places"]:
+		for range_node: Node in get_tree().get_nodes_in_group(group):
+			if range_node.has_method("hot_at") and bool(range_node.call("hot_at", global_position.x + dir * (PROBE_M + half), global_position.y, half * 0.5)):
+				return true
 	return false
 
 

@@ -154,6 +154,10 @@ entries = {
 "damage": 0,
 "reaction": "kill"
 },
+"fryer_oil": {
+"damage": 0,
+"reaction": "refry"
+},
 "heavy_object": {
 "damage": 0,
 "reaction": "kill"
@@ -198,6 +202,10 @@ entries = {
 "foot": {
 "damage": 0,
 "reaction": "absorb"
+},
+"fryer_oil": {
+"damage": 0,
+"reaction": "refry"
 },
 "heavy_object": {
 "damage": 0,

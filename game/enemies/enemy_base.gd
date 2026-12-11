@@ -10,6 +10,8 @@ signal died
 signal reacted(reaction_id: String)
 ## The death rolled these drops: Array of {"kind": String, "amount": int} (may be empty).
 signal drops_rolled(drops: Array)
+## Re-fried (the K4 fryer's oil): its durability is back to full.
+signal refried
 
 const EnemyDefScript := preload("res://enemies/enemy_def.gd")
 const ReactionTableScript := preload("res://systems/reaction_table.gd")
@@ -32,6 +34,8 @@ const STAGE_TINTS: Array[Color] = [
 ]
 const JAM_TINT: Color = Color(0.1, 0.1, 0.12, 0.55)
 const SLURP_TINT: Color = Color(1.0, 0.95, 0.4, 0.85)
+## Gray-box: the gold flash of a re-fried 튀김.
+const REFRY_TINT: Color = Color(1.0, 0.75, 0.15, 0.8)
 ## Gray-box: a pinned enemy is tinted blue-gray and squashed; a swelling one is tinted watery.
 const PIN_TINT: Color = Color(0.2, 0.3, 0.65, 0.6)
 const SWELL_TINT: Color = Color(0.35, 0.65, 1.0, 0.4)
@@ -217,6 +221,8 @@ func _apply_reaction(reaction: String, damage: int, hit_dir: float, params: Dict
 		ReactionTableScript.REACTION_JAM:
 			jammed = true
 			_refresh_visual()
+		ReactionTableScript.REACTION_REFRY:
+			_refry(float(params.get("cue_s", 0.4)))
 
 
 ## One hit toward the next stage; def.hits_per_stage hits per stage. Soggy = dead.
@@ -232,6 +238,29 @@ func _deteriorate(hit_dir: float) -> void:
 		_die(false, hit_dir)
 	else:
 		hurt.emit(hp)
+
+
+## How much of its durability it has lost: deteriorate hits taken toward soggy (0 = whole).
+func durability_lost() -> int:
+	return stage * maxi(def.hits_per_stage if def != null else 1, 1) + _stage_hits
+
+
+## Re-fried: back to full durability (stage fresh, no hits toward the next), with a short gold flash. A whole one is left
+## as it is (no cue).
+func _refry(cue_s: float) -> void:
+	if durability_lost() == 0:
+		return
+	stage = 0
+	_stage_hits = 0
+	_refresh_visual()
+	refried.emit()
+	if _overlay == null or not is_inside_tree():
+		return
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_overlay.albedo_color = REFRY_TINT
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(_overlay, "albedo_color", _rest_tint(), maxf(cue_s, 0.05))
 
 
 ## Holds the enemy in place for `seconds`. A second pin keeps the longer of the two.

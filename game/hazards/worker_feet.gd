@@ -170,7 +170,7 @@ func step(delta: float) -> void:
 	build()
 	_clock += delta
 	for foot: Foot in feet:
-		if enabled:
+		if enabled and def.stomps:
 			_step_foot(foot, delta)
 		_release_passing(foot)
 		foot.body.position = Vector3(foot.offset_x, foot.rise, 0.0)

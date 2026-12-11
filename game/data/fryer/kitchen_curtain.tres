@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/kitchen_curtain_def.gd" id="1_def"]
+
+; Task 3c-ii-d (K4): the curtain doorway between the stove line and the fryer room (hazards/kitchen_curtain.gd).
+; 🔍 real cm: an interior doorway 90 x 200 cm in a 12 cm wall, ceiling 270 cm; 6 cloth strips (15 cm wide each) 197 cm
+; long (3 cm clear of the floor), 1 cm cloth. 🟡: the sway, the reveal point (the doorway's middle) and its 0.6 s fade.
+[resource]
+script = ExtResource("1_def")
+width_cm = 90.0
+height_cm = 200.0
+wall_cm = 12.0
+ceiling_cm = 270.0
+wall_color = Color(0.25, 0.26, 0.28, 1)
+frame_color = Color(0.42, 0.32, 0.22, 1)
+strip_count = 6
+strip_length_cm = 197.0
+strip_gap_cm = 1.0
+strip_thickness_cm = 1.0
+strip_colors = Array[Color]([Color(0.18, 0.3, 0.55, 1), Color(0.85, 0.85, 0.8, 1)])
+push = 0.35
+stiffness = 1.5
+damping = 1.2
+max_angle_deg = 25.0
+reveal_at_cm = 0.0
+fade_s = 0.6
+room_platform_id = "k4_floor"
+occluder_extra_m = 3.0
+occluder_color = Color(0.07, 0.065, 0.06, 1)

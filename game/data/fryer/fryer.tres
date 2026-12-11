@@ -1,0 +1,78 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/fryer_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/fryer_cook_def.gd" id="2_cook"]
+[ext_resource type="Script" path="res://hazards/fryer_spawn_def.gd" id="3_spawn"]
+[ext_resource type="Resource" path="res://data/hazards/fryer_cook_clog.tres" id="4_clog"]
+[ext_resource type="Resource" path="res://data/enemies/fried_small.tres" id="5_small"]
+[ext_resource type="Resource" path="res://data/enemies/fried_medium.tres" id="6_medium"]
+[ext_resource type="Resource" path="res://data/enemies/fried_large.tres" id="7_large"]
+[ext_resource type="Script" path="res://enemies/enemy_def.gd" id="8_edef"]
+
+; Task 3c-ii-d (K4): the two-vat fryer (hazards/fryer.gd), its cook and its 튀김.
+; 🔍 real cm: a countertop two-tank fryer on a stainless stand; rims 90 cm over the floor (the layout's k4_rim_*: 3 rims of
+; 8 cm, 2 vats of 28 cm, 80 cm in all), 35 cm high over the stand (stand top 55 cm, 3 cm slab), 60 cm front to back;
+; the oil 7 cm under the rim, 25 cm deep; the cook 170 cm, clogs 28 x 9 cm.
+; 🟡: he floats 1.5 cm under the oil's surface; burns 0.25 s after getting in, then every 1.0 s, 1 heart (2 half-hearts);
+; the spawner (6-10 s, at most 3 alive, 1.0 s bubbles, 60/30/10, landing ranges, arc 30 cm over the rims).
+
+[sub_resource type="Resource" id="cook"]
+script = ExtResource("2_cook")
+center_cm = 40.0
+behind_cm = 6.0
+height_cm = 170.0
+shoulder_height_cm = 142.0
+hip_height_cm = 92.0
+knee_height_cm = 48.0
+shoulder_breadth_cm = 42.0
+waist_breadth_cm = 32.0
+chest_depth_cm = 24.0
+head_height_cm = 23.0
+head_breadth_cm = 16.0
+upper_arm_cm = 31.0
+forearm_cm = 27.0
+hand_width_cm = 9.0
+hand_height_cm = 4.0
+hands_apart_cm = 36.0
+foot = ExtResource("4_clog")
+idle_sway_cm = 1.2
+idle_period_s = 3.4
+
+[sub_resource type="Resource" id="spawner"]
+script = ExtResource("3_spawn")
+interval_min_s = 6.0
+interval_max_s = 10.0
+max_alive = 3
+telegraph_s = 1.0
+weights = {
+"fried_large": 10.0,
+"fried_medium": 30.0,
+"fried_small": 60.0
+}
+piece_defs = Array[ExtResource("8_edef")]([ExtResource("5_small"), ExtResource("6_medium"), ExtResource("7_large")])
+landing_ranges_cm = Array[Vector2]([Vector2(-115, -90), Vector2(90, 125)])
+apex_over_rim_cm = 30.0
+wall_margin_cm = 5.0
+active_range_m = 45.0
+bubble_count = 7
+bubble_size_cm = 1.4
+bubble_spread_cm = 6.0
+
+[resource]
+script = ExtResource("1_def")
+rim_platform_ids = PackedStringArray("k4_rim_1", "k4_rim_2", "k4_rim_3")
+floor_platform_id = "k4_floor"
+body_height_cm = 35.0
+stand_slab_cm = 3.0
+depth_cm = 60.0
+panel_height_cm = 14.0
+oil_below_rim_cm = 7.0
+float_sink_cm = 1.5
+oil_depth_cm = 25.0
+first_tick_s = 0.25
+tick_interval_s = 1.0
+damage_half_hearts = 2
+hot_band_m = 0.4
+refry_cue_s = 0.45
+cook = SubResource("cook")
+spawner = SubResource("spawner")

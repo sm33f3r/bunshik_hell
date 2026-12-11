@@ -20,6 +20,8 @@ extends Resource
 ## Seconds between a stomp (its end) and the next lift: a random value in this range, per foot.
 @export var interval_min_s: float = 3.0
 @export var interval_max_s: float = 7.0
+## false: the feet never lift or stomp (always there, solid and standable): the K4 fryer cook's clogs (task 3c-ii-d) 🟡.
+@export var stomps: bool = true
 ## Half-hearts and the flat stun (seconds) of a stomp on him.
 @export var damage_half_hearts: int = 2
 @export var stun_s: float = 0.6

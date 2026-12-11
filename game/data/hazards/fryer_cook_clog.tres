@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/worker_foot_def.gd" id="1_def"]
+
+; The K4 fryer cook's clogs (task 3c-ii-d): an adult kitchen clog, 28 x 9 cm 🔍 (size 270 mm). Always there, solid and
+; standable; `stomps` off: no lift and no stomp in this task 🟡. The stomp numbers below are the K2 cook's, unused while off.
+[resource]
+script = ExtResource("1_def")
+width_cm = 28.0
+height_cm = 9.0
+pair_gap_cm = 8.0
+lift_m = 1.3
+lift_s = 0.9
+hold_s = 0.2
+stomp_s = 0.1
+down_s = 0.4
+interval_min_s = 4.0
+interval_max_s = 9.0
+stomps = false
+damage_half_hearts = 2
+stun_s = 0.6
+shoe_color = Color(0.16, 0.16, 0.18, 1)
+sole_color = Color(0.08, 0.08, 0.09, 1)
