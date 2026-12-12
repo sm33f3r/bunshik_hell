@@ -2035,9 +2035,10 @@ markers = Array[ExtResource("s_mark")]([SubResource("mark_k3_fry_tray"), SubReso
 ; (they overlap 8 cm) and ends in the new temporary wall. In it: the curtain doorway 5 m into K4 (data/fryer/kitchen_curtain.tres;
 ; the strips never block, the room is hidden until he is halfway through), then floor, a stack of cardboard boxes up to the
 ; fryer, the two-vat fryer (3 steel rims of 8 cm with 2 vats of 28 cm between, 90 cm high, solid down to the stand at 55 cm:
-; data/fryer/fryer.tres builds the oil, the stand, the cook behind it and the spawner), and floor on to the end wall. The floor
-; lane runs on under the fryer's stand (the cook's clogs stand on it). The rims are not on the chain (no plain hop crosses a
-; vat: the oil, or task 3c-ii-e's basket and spatula); the way on to the end wall is the floor.
+; data/fryer/fryer.tres builds the oil, the cabinet, the baskets, the cook behind it and the spawner), and floor on to the end wall.
+; Task 3c-ii-e1: the stand is a solid cabinet (floor to fryer), so the floor lane is closed under the fryer; the way on is over the
+; top: boxes, rim 1, basket A, rim 2, basket B, rim 3, down to the floor on the right (the baskets are timed platforms:
+; fryer_basket_def.gd, checked in progress_graph.gd fryer_route_problems). The rims are not on the chain (no plain hop crosses a vat).
 ; kitchen_k4_start: a debug-only start (--start-at) on the floor just before the curtain, like kitchen_k3_start.
 ; ---------------------------------------------------------------------------------------------------
 

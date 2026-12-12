@@ -1,12 +1,13 @@
 extends Resource
-## The K4 two-vat fryer (hazards/fryer.gd), as data. A countertop fryer on a stainless stand, the floor lane open under the
-## stand (like the K3 range): three steel rims (layout platforms, left to right) with a vat of hot oil between each two of
+## The K4 two-vat fryer (hazards/fryer.gd), as data. A countertop fryer on a stainless cabinet that closes the floor lane under
+## it (the way on is over the top, by the baskets): three steel rims (layout platforms, left to right) with a vat of hot oil between each two of
 ## them. The oil surface sits below the rims; he floats at it (a solid surface just under the oil) and jumps out as usual,
 ## and it burns. The cook stands behind the vats (FryerCookDef) and the fryer keeps putting out 튀김 (FryerSpawnDef).
 ## Sizes are real centimetres (times the world scale) 🔍; every gameplay number 🟡. Data: data/fryer/fryer.tres.
 
 const CookDefScript := preload("res://hazards/fryer_cook_def.gd")
 const SpawnDefScript := preload("res://hazards/fryer_spawn_def.gd")
+const BasketDefScript := preload("res://hazards/fryer_basket_def.gd")
 
 @export_group("Fryer")
 ## The rims, left to right (layout platforms; the spawn entry stands on the first one, at its left end). A vat is the
@@ -25,6 +26,12 @@ const SpawnDefScript := preload("res://hazards/fryer_spawn_def.gd")
 @export var body_color: Color = Color(0.66, 0.68, 0.72)
 @export var stand_color: Color = Color(0.55, 0.57, 0.61)
 @export var panel_color: Color = Color(0.36, 0.38, 0.42)
+
+@export_group("Cabinet")
+## The stand is a solid cabinet from the floor up to the fryer (the full depth of the lane): the floor route under the fryer is
+## closed and the only way on is over the top, by the rims and the baskets (task 3c-ii-e1) 🟡.
+@export var cabinet: bool = true
+@export var cabinet_color: Color = Color(0.5, 0.52, 0.56)
 
 @export_group("Oil")
 ## The oil surface is this far under the rim top 🔍 (the fill line of a fryer vat).
@@ -51,6 +58,8 @@ const SpawnDefScript := preload("res://hazards/fryer_spawn_def.gd")
 @export var cook: CookDefScript
 ## The 튀김 the fryer keeps putting out.
 @export var spawner: SpawnDefScript
+## The fry basket in each vat (null: none).
+@export var basket: BasketDefScript
 
 
 ## From the rim top down to the surface he floats at (real cm).

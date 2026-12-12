@@ -8,6 +8,7 @@
 [ext_resource type="Resource" path="res://data/enemies/fried_medium.tres" id="6_medium"]
 [ext_resource type="Resource" path="res://data/enemies/fried_large.tres" id="7_large"]
 [ext_resource type="Script" path="res://enemies/enemy_def.gd" id="8_edef"]
+[ext_resource type="Script" path="res://hazards/fryer_basket_def.gd" id="9_basket"]
 
 ; Task 3c-ii-d (K4): the two-vat fryer (hazards/fryer.gd), its cook and its 튀김.
 ; 🔍 real cm: a countertop two-tank fryer on a stainless stand; rims 90 cm over the floor (the layout's k4_rim_*: 3 rims of
@@ -15,6 +16,11 @@
 ; the oil 7 cm under the rim, 25 cm deep; the cook 170 cm, clogs 28 x 9 cm.
 ; 🟡: he floats 1.5 cm under the oil's surface; burns 0.25 s after getting in, then every 1.0 s, 1 heart (2 half-hearts);
 ; the spawner (6-10 s, at most 3 alive, 1.0 s bubbles, 60/30/10, landing ranges, arc 30 cm over the rims).
+; Task 3c-ii-e1: the stand is a solid cabinet (floor to fryer, `cabinet`): the only way on is over the top, rim 1, basket A, rim 2,
+; basket B, rim 3, down to the right. 🔍 a fry basket 13 x 25 cm (wire floor 1 cm, sides 3.5 cm, handle 22 cm out and 12 cm up),
+; its floor 1.5 cm under the rim top when up, the cook's left hand lifts and shakes it by the handle. 🟡 cycle up 4.0, rattle 0.5,
+; sink 1.0, down 3.0, lift 0.7, shake 2 x 0.5 s (3 cm); the second basket half a cycle later (offsets 0 and 5.1 s); toss 10 m/s up,
+; 5.9 to 8.0 m/s sideways, its side seeded per shake.
 
 [sub_resource type="Resource" id="cook"]
 script = ExtResource("2_cook")
@@ -58,6 +64,37 @@ bubble_count = 7
 bubble_size_cm = 1.4
 bubble_spread_cm = 6.0
 
+[sub_resource type="Resource" id="basket"]
+script = ExtResource("9_basket")
+width_cm = 13.0
+depth_cm = 25.0
+floor_cm = 1.0
+side_height_cm = 3.5
+wall_cm = 0.8
+handle_length_cm = 22.0
+handle_rise_cm = 12.0
+handle_thickness_cm = 1.2
+up_drop_cm = 1.5
+down_margin_cm = 1.0
+up_s = 4.0
+rattle_s = 0.5
+sink_s = 1.0
+down_s = 3.0
+lift_s = 0.7
+offsets_s = PackedFloat32Array(0.0, 5.1)
+rattle_amp_cm = 0.5
+rattle_rad_s = 140.0
+crossing_margin_s = 1.0
+shake_count = 2
+shake_period_s = 0.5
+shake_amp_cm = 3.0
+kick_at = 0.25
+reach_s = 0.4
+release_s = 0.4
+toss_up_mps = 10.0
+toss_side_min_mps = 5.9
+toss_side_max_mps = 8.0
+
 [resource]
 script = ExtResource("1_def")
 rim_platform_ids = PackedStringArray("k4_rim_1", "k4_rim_2", "k4_rim_3")
@@ -72,7 +109,9 @@ oil_depth_cm = 25.0
 first_tick_s = 0.25
 tick_interval_s = 1.0
 damage_half_hearts = 2
+cabinet = true
 hot_band_m = 0.4
 refry_cue_s = 0.45
 cook = SubResource("cook")
 spawner = SubResource("spawner")
+basket = SubResource("basket")

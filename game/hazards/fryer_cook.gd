@@ -1,10 +1,11 @@
 extends Node3D
 ## The K4 fryer cook: a standing adult behind the vats, facing the camera, at human scale, all of him there. His torso, head and
-## arms are a picture behind the lane; his legs come down to his two clogs on the floor lane under the fryer (a worker_feet
-## pair whose def has `stomps` off: always there, solid, standable, they never lift). His hands rest on the fryer's back rim
+## arms are a picture behind the lane; his legs come down to his two clogs on the floor behind the fryer's cabinet (a worker_feet
+## pair whose def has `stomps` off: always there, they never lift; never in the lane). His hands rest on the fryer's back rim
 ## behind the lane and sway a little: nothing of him above the floor is a collider, nothing hurts.
 ##
-## Hooks for task 3c-ii-e (the spatula, the tongs, the basket shake; nothing of it is built here): hand_anchor(i) is a node
+## Hooks for the tools: the LEFT hand (0) does the basket's drain shake (task 3c-ii-e1: the fryer sets its target); the RIGHT hand (1)
+## stays free for 3c-ii-e2 (the skimmer and the tongs; nothing of it is built). hand_anchor(i) is a node
 ## at each hand to hang a tool on, set_hand_target(i, at) moves a hand (the arm follows), clear_hand_target(i) puts it back
 ## at rest. The node stays at the world origin.
 
@@ -91,6 +92,16 @@ func clear_hand_target(index: int) -> void:
 	pose()
 
 
+## Where hand `index` rests (world): its underside middle, before the idle sway.
+func rest_at(index: int) -> Vector3:
+	return _rest[index]
+
+
+## Is hand `index` moved by a target now (not resting)?
+func has_hand_target(index: int) -> bool:
+	return _has_target[index]
+
+
 func shoulder(index: int) -> Vector3:
 	var side: float = -1.0 if index == 0 else 1.0
 	return Vector3(_upper.position.x + side * _cm(def.shoulder_breadth_cm) * 0.44, floor_y + _cm(def.shoulder_height_cm - 4.0), body_z)
@@ -137,9 +148,9 @@ func pose() -> void:
 		(_arms[i][3] as MeshInstance3D).position = wrist
 		if feet != null and feet.feet.size() == 2:
 			var foot: FeetScript.Foot = feet.feet[i]
-			var ankle: Vector3 = Vector3(feet.foot_x(foot) - side * 0.2 * feet.width_m(), feet.foot_top(foot) - 0.15, 0.0)
+			var ankle: Vector3 = Vector3(feet.foot_x(foot) - side * 0.2 * feet.width_m(), feet.foot_top(foot) - 0.15, feet.position.z)
 			var hip: Vector3 = Vector3(_upper.position.x + side * _cm(9.0), floor_y + _cm(def.hip_height_cm), body_z)
-			var knee: Vector3 = Vector3(lerpf(hip.x, ankle.x, 0.6), floor_y + _cm(def.knee_height_cm), lerpf(body_z, 0.0, 0.45))
+			var knee: Vector3 = Vector3(lerpf(hip.x, ankle.x, 0.6), floor_y + _cm(def.knee_height_cm), lerpf(body_z, feet.position.z, 0.45))
 			ShapesScript.set_segment(_legs[i][0], hip, knee)
 			ShapesScript.set_segment(_legs[i][1], knee, ankle)
 

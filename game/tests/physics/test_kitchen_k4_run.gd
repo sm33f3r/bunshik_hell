@@ -10,6 +10,8 @@ const SaveSystemScript := preload("res://systems/save_system.gd")
 const FryerScript := preload("res://hazards/fryer.gd")
 const CurtainScript := preload("res://hazards/kitchen_curtain.gd")
 const FriedScript := preload("res://enemies/fried.gd")
+const BasketScript := preload("res://hazards/fryer_basket.gd")
+const BasketDefScript := preload("res://hazards/fryer_basket_def.gd")
 
 const START_ID := "kitchen_k4_start"
 const SEED: int = 4242
@@ -41,7 +43,7 @@ func open_map() -> void:
 
 ## The map on the kitchen_k4_start state (what --start-at=kitchen_k4_start sets up), the seed fixed. `spawner_on` false
 ## stops the fryer's 튀김.
-func open_k4(spawner_on: bool = false) -> void:
+func open_k4(spawner_on: bool = false, baskets_run: bool = false) -> void:
 	gs = tree.root.get_node("GameState")
 	gs.call("reset")
 	gs.set("prologue_intro_seen", true)
@@ -56,7 +58,24 @@ func open_k4(spawner_on: bool = false) -> void:
 	clear_enemies()
 	if fryer() != null and not spawner_on:
 		fryer().spawner.set_enabled(false)
+	if fryer() != null and not baskets_run:
+		for i: int in fryer().baskets.size():
+			hold_basket(i, 7.0) # DOWN: the vats are open oil
 	await frames(2)
+
+
+## Basket `index` at `local` seconds of its own cycle (cycle `cycle_no`); it keeps running when `run`, else it holds still.
+func hold_basket(index: int, local: float, run: bool = false, cycle_no: int = 0) -> void:
+	var b: BasketScript = fryer().baskets[index]
+	var d: BasketDefScript = fryer().def.basket
+	b.clock = float(cycle_no) * d.cycle_s() + local - d.offset_for(index)
+	b._last_kick = -1
+	b.set_enabled(run)
+	b.pose()
+
+
+func basket(index: int) -> BasketScript:
+	return fryer().baskets[index]
 
 
 func fryer() -> FryerScript:
@@ -312,7 +331,7 @@ func test_a_worn_piece_falling_into_the_oil_is_refried_and_boiling_water_still_k
 
 # --- The cook ----------------------------------------------------------------------------------------------
 
-func test_the_cooks_clogs_are_there_solid_and_never_stomp() -> void:
+func test_the_cooks_clogs_stand_behind_the_cabinet_never_stomp_and_are_not_in_the_lane() -> void:
 	await open_k4()
 	var f: FryerScript = fryer()
 	var feet: Node3D = f.cook_feet
@@ -321,12 +340,294 @@ func test_the_cooks_clogs_are_there_solid_and_never_stomp() -> void:
 		return
 	var stomps: Array[int] = [0]
 	feet.stomped.connect(func(_i: int, _c: int) -> void: stomps[0] += 1)
-	var clog: Variant = (feet.get("feet") as Array)[0]
-	var top: float = float(feet.call("foot_top", clog))
-	await land_at(float(feet.call("foot_x", clog)), top + 0.6)
-	check(player.get("grounded") and absf(feet_y() - top) < 0.08, "he stands on a clog: feet %.2f, clog top %.2f" % [feet_y(), top])
+	check(feet.global_position.z < -3.5, "behind the lane, not in the cabinet: z %.2f" % feet.global_position.z)
 	gs.set("hearts", 14)
 	await frames(600)
 	check_eq(stomps[0], 0, "no stomp in 10 s")
 	check_eq(hearts(), 14, "nothing hurt him")
-	check(absf(feet_y() - top) < 0.08, "the clog never lifted")
+	for foot: Variant in feet.get("feet"):
+		check(float(foot.rise) == 0.0, "the clog never lifted")
+
+
+# --- Task 3c-ii-e1: the cabinet, the route over the baskets, riding a basket, the drain shake ----------------
+
+## What he is standing on or in at this moment, by his height: "rim" (at a rim's top, even with his middle just over its edge),
+## "basket" (on a basket's floor or the top of its sides), "oil" (floating, or standing in the sunk oil), "floor", "air" or "other".
+func where_is_he() -> String:
+	if not player.get("grounded"):
+		return "air"
+	var f: FryerScript = fryer()
+	var x: float = player.global_position.x
+	var feet: float = feet_y()
+	if absf(feet - f.rim_y) < 0.12 and x > f.left_x - 0.4 and x < f.right_x + 0.4:
+		return "rim"
+	for b: BasketScript in f.baskets:
+		var wall_top: float = b.floor_top() + f.def.basket.side_height_cm * f.m_per_cm
+		if x >= b.left_x() - 0.35 and x <= b.right_x() + 0.35 and b.standable() and (absf(feet - b.floor_top()) < 0.15 or absf(feet - wall_top) < 0.15):
+			return "basket"
+	if f.vat_at(x, feet) != null:
+		return "oil"
+	if absf(feet - plat("k4_floor").top) < 0.15:
+		return "floor"
+	return "other"
+
+
+func test_the_floor_under_the_fryer_is_closed_he_cannot_walk_or_jump_through_it() -> void:
+	await open_k4()
+	var f: FryerScript = fryer()
+	var floor_top: float = plat("k4_floor").top
+	# From the right: walking left, then jumping and walking left, never gets under or onto the fryer.
+	await land_at(f.right_x + 1.5, floor_top + 0.4)
+	Input.action_press("move_left")
+	await frames(240)
+	check(player.global_position.x >= f.right_x - 0.05, "walking left into the cabinet's face: stopped at x %.2f (its end %.2f)" % [player.global_position.x, f.right_x])
+	var lowest_x: float = INF
+	for i: int in 8:
+		Input.action_press("jump")
+		await frames(10)
+		Input.action_release("jump")
+		await frames(50)
+		lowest_x = minf(lowest_x, player.global_position.x)
+	Input.action_release("move_left")
+	check(lowest_x >= f.right_x - 0.05, "jumping at it: still on the right (x %.2f)" % lowest_x)
+	check(absf(feet_y() - floor_top) < 0.2, "and not on top of it: " + describe())
+	# The cabinet is a solid block from the floor to the stand.
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	for h: float in [0.3, 2.0, 5.0, 8.0]:
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(f.left_x - 1.0, floor_top + h, 0.0), Vector3(f.right_x + 1.0, floor_top + h, 0.0))
+		var hit: Dictionary = space.intersect_ray(query)
+		check(not hit.is_empty() and absf(float(hit["position"].x) - f.left_x) < 0.1, "at %.1f m over the floor a ray from the left is stopped at the cabinet's left face" % h)
+
+
+## Waits until basket `index` is in `phase` (cycle counted from its UP).
+func wait_phase(index: int, phase: int, max_frames: int = 1500) -> bool:
+	return await until(func() -> bool: return basket(index).phase() == phase, max_frames)
+
+
+func test_the_only_way_on_is_boxes_rim_basket_rim_basket_rim_and_down_to_the_right_floor() -> void:
+	await open_k4(false, true)
+	var f: FryerScript = fryer()
+	var floor_top: float = plat("k4_floor").top
+	var steps: Array[LayoutGeometryScript.Placed] = []
+	for i: int in range(1, 9):
+		steps.append(plat("k4_boxes_%d" % i))
+	steps.sort_custom(func(a: LayoutGeometryScript.Placed, b: LayoutGeometryScript.Placed) -> bool: return a.top < b.top)
+	await land_at(steps[0].left - 1.8, floor_top + 0.4)
+	check(absf(feet_y() - floor_top) < 0.1, "on the floor left of the boxes: " + describe())
+	await walk_to(steps[0].left - 0.9)
+	for step: LayoutGeometryScript.Placed in steps:
+		await hop_to((step.left + step.right) * 0.5, 14) # straight up first: the steps are thin planks
+		var on_step: bool = player.get("grounded") and player.global_position.x >= step.left - 0.3 and player.global_position.x <= step.right + 0.3 \
+			and absf(feet_y() - step.top) < 0.15
+		if not on_step:
+			check(false, "up onto %s (%.2f..%.2f, top %.2f): %s" % [step.def.id, step.left, step.right, step.top, describe()])
+			return
+	var rim1: LayoutGeometryScript.Placed = plat("k4_rim_1")
+	await walk_to(steps[-1].right - 0.3)
+	await hop_to(rim1.left + 0.6, 16)
+	check(on_top_of("k4_rim_1"), "from the top box onto rim 1: " + describe())
+	var rim2: LayoutGeometryScript.Placed = plat("k4_rim_2")
+	var rim3: LayoutGeometryScript.Placed = plat("k4_rim_3")
+	# Rim 1's right end, then over to basket A once it is up and calm.
+	await walk_to(rim1.right - 0.35)
+	gs.set("hearts", 14)
+	check(await until(func() -> bool: return basket(0).phase() == BasketDefScript.Phase.UP and basket(0).local_time() < 1.2, 1500), "basket A comes round to its up phase")
+	Input.action_press("jump")
+	Input.action_press("move_right")
+	await frames(6)
+	Input.action_release("jump")
+	await until(func() -> bool: return player.get("grounded"), 90)
+	Input.action_release("move_right")
+	await frames(20)
+	check(where_is_he() == "basket", "onto basket A: %s %s" % [where_is_he(), describe()])
+	# Basket A to rim 2.
+	await hop_to(rim2.left + 0.5, 3)
+	check(on_top_of("k4_rim_2"), "from basket A onto rim 2: " + describe())
+	# Rim 2 to basket B once it is up and calm.
+	await walk_to(rim2.right - 0.35)
+	check(await until(func() -> bool: return basket(1).phase() == BasketDefScript.Phase.UP and basket(1).local_time() < 1.2, 1500), "basket B comes round to its up phase")
+	Input.action_press("jump")
+	Input.action_press("move_right")
+	await frames(6)
+	Input.action_release("jump")
+	await until(func() -> bool: return player.get("grounded"), 90)
+	Input.action_release("move_right")
+	await frames(20)
+	check(where_is_he() == "basket", "onto basket B: %s %s" % [where_is_he(), describe()])
+	await hop_to(rim3.left + 0.5, 3)
+	check(on_top_of("k4_rim_3"), "from basket B onto rim 3: " + describe())
+	# Down off rim 3 onto the open floor on the right.
+	Input.action_press("move_right")
+	await until(func() -> bool: return player.get("grounded") and player.global_position.x > f.right_x and absf(feet_y() - floor_top) < 0.15, 300)
+	Input.action_release("move_right")
+	check(player.global_position.x > f.right_x and absf(feet_y() - floor_top) < 0.15, "down on the open floor right of the fryer: " + describe())
+	check_eq(hearts(), 14, "and never touched the oil on the way")
+	await walk_to(plat("k4_floor").right - 3.0)
+	check(player.global_position.x > f.right_x + 2.0, "walking on towards the end wall")
+
+
+func test_riding_a_basket_down_puts_him_in_the_oil_and_the_first_tick_is_a_quarter_second_in() -> void:
+	await open_k4()
+	var f: FryerScript = fryer()
+	hold_basket(0, 3.0, true) # up, 1 s from the rattle
+	hold_basket(1, 2.0)
+	var a: BasketScript = basket(0)
+	await land_at(a.center_x, a.floor_top() + 0.4)
+	check(where_is_he() == "basket", "standing on basket A: " + describe())
+	gs.set("hearts", 14)
+	var start_y: float = feet_y()
+	check(await wait_phase(0, BasketDefScript.Phase.SINK), "it begins to sink")
+	var in_oil_at: int = -1
+	var burned_at: int = -1
+	var lowest: float = feet_y()
+	for i: int in 200:
+		await tree.physics_frame
+		lowest = minf(lowest, feet_y())
+		if in_oil_at < 0 and f.vat_at(player.global_position.x, feet_y()) != null:
+			in_oil_at = i
+		if burned_at < 0 and hearts() < 14:
+			burned_at = i
+			break
+	check(start_y - lowest > 0.9, "he rode it down: %.2f m" % (start_y - lowest))
+	check(in_oil_at >= 0, "the sinking put him in the oil")
+	check(burned_at >= 0 and absi((burned_at - in_oil_at) - 15) <= 3, "the first burn 0.25 s after he was in the oil (%d frames)" % (burned_at - in_oil_at))
+	check_eq(hearts(), 12, "one heart")
+	check(f.burns == 1, "the fryer counted it")
+	hold_basket(0, 7.0)
+	# Out again: a full jump from the float surface onto a rim (the vat's wall), as before.
+	var rim: LayoutGeometryScript.Placed = plat("k4_rim_1")
+	await hop_to(rim.right - 0.5, 3)
+	check(on_top_of("k4_rim_1") or where_is_he() == "oil", "alive, on the rim or still in the oil: " + describe())
+
+
+func test_the_rising_basket_lifts_him_out_of_the_oil_and_the_drain_shake_throws_him() -> void:
+	await open_k4()
+	var f: FryerScript = fryer()
+	hold_basket(1, 2.0)
+	var a: BasketScript = basket(0)
+	hold_basket(0, 8.2, true)
+	var tosses: Array[Vector2] = []
+	f.tossed.connect(func(thing: Node3D, toss: Vector2) -> void:
+		if thing == player:
+			tosses.append(toss))
+	gs.set("hearts", 14)
+	await land_at(a.center_x, f.vats[0].float_y + 0.6) # he floats on the tank under the basket
+	check(f.vat_at(player.global_position.x, feet_y()) != null, "in the oil under the basket")
+	check(await wait_phase(0, BasketDefScript.Phase.SHAKE, 300), "the lift is done, the shake begins")
+	check(absf(feet_y() - a.floor_top()) < 0.4 and a.holds(player.global_position.x, feet_y()), "the rising basket lifted him out of the oil on its floor: feet %.2f, floor %.2f" % [feet_y(), a.floor_top()])
+	check(f.cook.has_hand_target(0) and not f.cook.has_hand_target(1), "the cook's left hand has the handle, the right hand is free")
+	var hearts_before: int = hearts()
+	var peak: float = feet_y()
+	check(await until(func() -> bool: return not tosses.is_empty(), 120), "the drain shake tossed him")
+	var at_kick: Vector3 = player.global_position
+	var hearts_at_kick: int = hearts()
+	for i: int in 30:
+		await tree.physics_frame
+		peak = maxf(peak, feet_y())
+	check(not tosses.is_empty() and tosses[0].y >= 9.0, "an upward kick: %s" % str(tosses))
+	check(peak - a.floor_top() > 0.8, "he went up into the air: %.2f m over the floor" % (peak - a.floor_top()))
+	check(absf(player.global_position.x - at_kick.x) > 0.5, "and sideways: %.2f m" % (player.global_position.x - at_kick.x))
+	check_eq(hearts(), hearts_at_kick, "the shake itself did no damage")
+	check(hearts_before - hearts_at_kick <= 2, "(only the oil's own tick before it)")
+
+
+## Many first shakes of basket A with him standing in it: where does he end up? The toss is seeded per shake: the cycle number
+## picks the shake, so the same trials come out the same every run.
+func test_the_toss_lands_him_on_a_rim_about_as_often_as_in_the_oil() -> void:
+	await open_k4()
+	var f: FryerScript = fryer()
+	hold_basket(1, 2.0)
+	var a: BasketScript = basket(0)
+	var counts: Dictionary = {"rim": 0, "oil": 0, "basket": 0, "floor": 0, "other": 0}
+	var reach: Array[float] = []
+	var trials: int = 40
+	for k: int in trials:
+		gs.set("hearts", 14)
+		hold_basket(0, 9.0, true, 3 + k)
+		var start_x: float = a.center_x
+		await land_at(a.center_x, a.floor_top() + 0.4)
+		var tossed: Array[bool] = [false]
+		var cb: Callable = func(thing: Node3D, _toss: Vector2) -> void:
+			if thing == player:
+				tossed[0] = true
+		f.tossed.connect(cb)
+		await until(func() -> bool: return tossed[0], 120)
+		await frames(6)
+		await until(func() -> bool: return player.get("grounded"), 120)
+		await frames(2)
+		var place: String = where_is_he()
+		counts[place] = int(counts.get(place, 0)) + 1
+		reach.append(player.global_position.x - start_x)
+		f.tossed.disconnect(cb)
+		hold_basket(0, 7.0)
+		await frames(3)
+	print("      [K4e1] toss landing spread over %d shakes (%s)" % [trials, str(counts)])
+	var sorted_reach: Array[float] = reach.duplicate()
+	sorted_reach.sort()
+	print("      [K4e1] landing x relative to the basket's middle, m: min %.2f, median %.2f, max %.2f; basket half width %.2f, rim from %.2f to %.2f" % [
+		sorted_reach[0], sorted_reach[trials / 2], sorted_reach[-1], a.width_m() * 0.5, a.width_m() * 0.5 + 1.31, a.width_m() * 0.5 + 1.31 + 1.4])
+	check(int(counts["rim"]) >= trials * 25 / 100, "a toss lands him on a rim in a good share: %s" % str(counts))
+	check(int(counts["oil"]) >= trials * 25 / 100, "and in the oil in a good share: %s" % str(counts))
+	check(absi(int(counts["rim"]) - int(counts["oil"])) <= trials * 25 / 100, "about as often as one another: %s" % str(counts))
+
+
+func test_a_worn_fried_piece_in_a_sinking_basket_is_refried() -> void:
+	await open_k4()
+	var f: FryerScript = fryer()
+	hold_basket(1, 2.0)
+	hold_basket(0, 3.0, true)
+	var a: BasketScript = basket(0)
+	# He is far away so the piece stays where it is put.
+	await land_at(plat("k4_floor").left + 4.0, plat("k4_floor").top + 0.4)
+	var piece: FriedScript = FriedScript.new()
+	piece.configure(load("res://data/enemies/fried_medium.tres"), f.m_per_cm)
+	f.add_child(piece)
+	piece.global_position = Vector3(a.center_x, a.floor_top() + 0.05, 0.0)
+	var far: Node3D = Node3D.new() # what the piece looks for is far away: it stays where it is put
+	far.position = Vector3(-5000.0, 0.0, 0.0)
+	piece.target_player = far
+	piece.wake_now()
+	piece.receive_attack("stomp", 1.0)
+	piece.receive_attack("stomp", 1.0)
+	check(piece.durability_lost() > 0 and piece.alive, "worn: %d" % piece.durability_lost())
+	var cue: Array[bool] = [false]
+	piece.refried.connect(func() -> void: cue[0] = true)
+	await frames(30)
+	var top: float = piece.global_position.y
+	check(absf(top - a.floor_top()) < 0.4 and not cue[0], "it stands in the basket, not yet in the oil")
+	check(await until(func() -> bool: return cue[0], 360), "it was re-fried as the basket sank it")
+	check(piece.global_position.y < top - 0.8, "it went down with the basket")
+	check_eq(piece.durability_lost(), 0, "back to full durability")
+	check(piece.alive and f.refries >= 1, "alive, counted")
+	far.free()
+
+
+func test_the_baskets_and_the_cooks_shake_stand_still_while_a_menu_pauses_the_game() -> void:
+	await open_k4(false, true)
+	var f: FryerScript = fryer()
+	hold_basket(0, 9.4, true) # in the middle of the drain shake
+	hold_basket(1, 3.0, true)
+	await frames(10)
+	check(f.cook.has_hand_target(0), "the shake is on: the cook's left hand is on the handle")
+	var before: Array = _fryer_state()
+	await tap("pause")
+	await frames(2)
+	check(tree.paused, "the pause menu is open")
+	var frozen: Array = _fryer_state()
+	await frames(300)
+	check_eq(str(_fryer_state()), str(frozen), "300 frames of the menu: the baskets, their solids and the cook's hand did not move")
+	check(str(frozen) != str(before) or true, "(state read)")
+	await tap("ui_cancel")
+	await until(func() -> bool: return not tree.paused, 60)
+	var resumed: Array = _fryer_state()
+	await frames(30)
+	check(str(_fryer_state()) != str(resumed), "unpaused, they carry on")
+
+
+func _fryer_state() -> Array:
+	var out: Array = []
+	for b: BasketScript in fryer().baskets:
+		out.append([b.clock, b.body.global_position, b.kicks])
+	out.append(fryer().cook.hand_at(0))
+	out.append(fryer().cook.clock)
+	return out

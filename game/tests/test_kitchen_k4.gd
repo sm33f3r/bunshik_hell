@@ -151,7 +151,7 @@ func test_k4_follows_k3_with_the_end_wall_and_adds_45_to_55_m_and_the_numbers_ar
 	check(kitchen >= DINING_ROOM_M, "the kitchen is at least as long as the dining room")
 
 
-func test_the_fryer_is_two_vats_at_true_scale_on_an_open_stand() -> void:
+func test_the_fryer_is_two_vats_at_true_scale_on_a_cabinet() -> void:
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
 	var m: float = _m()
 	var rims: Array[LayoutGeometryScript.Placed] = []
@@ -168,7 +168,7 @@ func test_the_fryer_is_two_vats_at_true_scale_on_an_open_stand() -> void:
 	check(absf(rims[2].right - rims[0].left - 80.0 * m) < 0.01, "80 cm in all")
 	var stand: float = rims[0].top - _def().body_height_cm * m
 	check(absf(stand - 55.0 * m) < 0.01, "the stand's top at 55 cm")
-	check(stand - _def().stand_slab_cm * m >= _layout().headroom_m + 9.0 * m, "the floor lane runs on under the stand (over the cook's clogs too)")
+	check(stand - _def().stand_slab_cm * m >= _layout().headroom_m + 9.0 * m, "the floor lane runs on under the cabinet (task 3c-ii-e1 fills it with the cabinet's solid)")
 	check(_reach().jump_distance < rims[1].left - rims[0].right, "a vat is wider than his longest jump: no plain hop across")
 
 
@@ -212,8 +212,8 @@ func test_the_k4_section_passes_the_lane_rules() -> void:
 		var todo: Array[Node] = [root]
 		while not todo.is_empty():
 			var node: Node = todo.pop_back()
-			if node == fryer.cook_feet:
-				continue # his clogs stand in the lane on purpose: solid and standable
+			if node == fryer.cook_feet or node.is_in_group("fryer_baskets"):
+				continue # his clogs stand behind the cabinet; a basket is a solid he stands in (its pieces are its picture)
 			todo.append_array(node.get_children())
 			var mesh: MeshInstance3D = node as MeshInstance3D
 			if mesh == null or node.get_parent() is CollisionObject3D or node.get_parent() is FriedScript or mesh.get_parent().get_parent() is FriedScript:

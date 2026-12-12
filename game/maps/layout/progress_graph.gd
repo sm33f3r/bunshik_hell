@@ -565,8 +565,9 @@ static func stove_problems(layout: MapLayoutScript, placed: Array[LayoutGeometry
 
 # --- The fryer: the oil always has a quick way out (task 3c-ii-d) --------------------------------------------
 
-## How far apart (metres) the oil surface is sampled.
+## How far apart (metres) the oil surface is sampled, and (seconds) the baskets' cycle.
 const OIL_SAMPLE_M: float = 0.1
+const OIL_SAMPLE_S: float = 0.25
 
 
 ## The vats of a fryer def as Placed-like x ranges with the surface he floats at: [{"left", "right", "float_y", "rim_y"}].
@@ -582,6 +583,85 @@ static func fryer_vats(def: Resource, placed: Array[LayoutGeometryScript.Placed]
 	for i: int in rims.size() - 1:
 		out.append({"left": rims[i].right, "right": rims[i + 1].left, "rim_y": rims[i].top,
 			"float_y": rims[i].top - float(def.call("float_drop_cm")) * m_per_cm})
+	return out
+
+
+## The fry baskets of a fryer def at their up height, one per vat, as Placed (left, right, the floor's top): the platforms the
+## route crosses. Empty without a basket def.
+static func basket_places(def: Resource, placed: Array[LayoutGeometryScript.Placed], m_per_cm: float) -> Array[LayoutGeometryScript.Placed]:
+	var out: Array[LayoutGeometryScript.Placed] = []
+	var basket: Resource = def.get("basket")
+	if basket == null:
+		return out
+	var rim: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.rim_platform_ids[0])) if not def.rim_platform_ids.is_empty() else null
+	var half: float = float(basket.width_cm) * m_per_cm * 0.5
+	var vats: Array[Dictionary] = fryer_vats(def, placed, m_per_cm)
+	for i: int in vats.size():
+		var vat: Dictionary = vats[i]
+		var p: LayoutGeometryScript.Placed = LayoutGeometryScript.Placed.new()
+		p.def = PlatformDefScript.new()
+		p.def.id = "fryer_basket_%d" % i
+		p.def.kind = "table"
+		p.section_id = rim.section_id if rim != null else ""
+		p.index = rim.index if rim != null else 0
+		var middle: float = (float(vat["left"]) + float(vat["right"])) * 0.5
+		p.left = middle - half
+		p.right = middle + half
+		p.top = float(vat["rim_y"]) - float(basket.up_drop_cm) * m_per_cm
+		p.thickness = float(basket.floor_cm) * m_per_cm
+		p.chain = false
+		out.append(p)
+	return out
+
+
+## The seconds one hop takes at the safety margin: up and down a full jump.
+static func hop_time_s(reach: JumpReachScript) -> float:
+	return reach.tuning.jump_velocity / reach.tuning.gravity + reach.fall_time(reach.jump_height)
+
+
+## One readable line per problem of the way over a fryer (empty = none): the floor under it is closed (a cabinet higher than a
+## jump), the way is rim -> basket -> rim -> basket -> rim by plain hops (a basket at its up height), no vat can be jumped without
+## a basket (so the baskets are required), the way ends on open floor on the right, and the baskets' timing works: at least one
+## standable at any moment, no two lifted at once, and every standable stretch long enough for two hops and the margin. The
+## timed-platform model of the baskets is the cycle in their def (the same functions the game runs).
+static func fryer_route_problems(def: Resource, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
+		rims: Array[LayoutGeometryScript.Placed], label: String) -> Array[String]:
+	var out: Array[String] = []
+	var basket: Resource = def.get("basket")
+	if basket == null:
+		return out
+	var m: float = reach.m_per_cm
+	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.floor_platform_id))
+	if not bool(def.get("cabinet")):
+		out.append("%s: the floor under the fryer is open (no cabinet): the way over the baskets is not required" % label)
+	elif lane != null:
+		var height: float = rims[0].top - float(def.body_height_cm) * m - lane.top
+		if height <= reach.jump_height + LayoutGeometryScript.EPS:
+			out.append("%s: the cabinet is only %.2f m high: he could jump onto it and walk the floor route" % [label, height])
+	var places: Array[LayoutGeometryScript.Placed] = basket_places(def, placed, m)
+	if places.size() != rims.size() - 1:
+		out.append("%s: needs one basket in each of its %d vats" % [label, rims.size() - 1])
+		return out
+	for i: int in places.size():
+		if LayoutGeometryScript.can_hop(rims[i], rims[i + 1], reach):
+			out.append("%s: vat %d can be jumped across without its basket: the baskets are not needed" % [label, i])
+		if not LayoutGeometryScript.can_hop(rims[i], places[i], reach):
+			out.append("%s: from rim '%s' to the basket of vat %d is out of one hop (gap %.2f m)" % [
+				label, rims[i].def.id, i, maxf(0.0, places[i].left - rims[i].right)])
+		if not LayoutGeometryScript.can_hop(places[i], rims[i + 1], reach):
+			out.append("%s: from the basket of vat %d to rim '%s' is out of one hop (gap %.2f m)" % [
+				label, i, rims[i + 1].def.id, maxf(0.0, rims[i + 1].left - places[i].right)])
+	# The way ends on open floor to the right of the fryer (a drop from the last rim).
+	if lane != null and lane.right < rims[-1].right + 2.0:
+		out.append("%s: no open floor on the right of the fryer to drop down to" % label)
+	if lane != null and lane.top >= rims[-1].top:
+		out.append("%s: the floor is not below the last rim" % label)
+	for line: String in basket.call("cycle_problems", places.size()):
+		out.append("%s: %s" % [label, line])
+	var stand: float = (float(basket.up_s) + float(basket.rattle_s))
+	var needed: float = 2.0 * hop_time_s(reach) + float(basket.crossing_margin_s)
+	if stand < needed:
+		out.append("%s: a basket stays up %.1f s, the crossing needs %.1f s (two hops and a margin)" % [label, stand, needed])
 	return out
 
 
@@ -635,16 +715,34 @@ static func fryer_def_problems(def: Resource, entry_platform_id: String, placed:
 	for p: LayoutGeometryScript.Placed in placed:
 		if p.def.kind != "floor" and p.def.kind != "existing":
 			exits.append(p)
+	# A basket is an exit only in its up phase: the rule is checked at every moment of its cycle (a time of -1: no basket at all).
+	var baskets: Array[LayoutGeometryScript.Placed] = basket_places(def, placed, m)
+	var basket_def: Resource = def.get("basket")
+	var moments: Array[float] = [-1.0]
+	if basket_def != null:
+		moments.clear()
+		var at: float = 0.0
+		while at < float(basket_def.call("cycle_s")):
+			moments.append(at)
+			at += OIL_SAMPLE_S
 	var vat_index: int = 0
 	for vat: Dictionary in fryer_vats(def, placed, m):
 		var x: float = float(vat["left"])
-		while x <= float(vat["right"]) + LayoutGeometryScript.EPS:
-			if oil_exit(minf(x, float(vat["right"])), float(vat["float_y"]), exits, reach) == "":
-				out.append("%s: from x=%.2f m in vat %d (%.2f..%.2f m) no rim or ledge is within one jump: the oil has no quick way out" % [
-					label, x, vat_index, float(vat["left"]), float(vat["right"])])
-				break
+		var failed: bool = false
+		while x <= float(vat["right"]) + LayoutGeometryScript.EPS and not failed:
+			for moment: float in moments:
+				var open: Array[LayoutGeometryScript.Placed] = exits.duplicate()
+				for i: int in baskets.size():
+					if moment >= 0.0 and basket_def.call("standable", basket_def.call("phase_at", basket_def.call("local_time", moment, i))):
+						open.append(baskets[i])
+				if oil_exit(minf(x, float(vat["right"])), float(vat["float_y"]), open, reach) == "":
+					out.append("%s: from x=%.2f m in vat %d (%.2f..%.2f m) no rim or ledge is within one jump%s: the oil has no quick way out" % [
+						label, x, vat_index, float(vat["left"]), float(vat["right"]), (" at t=%.2f s of the baskets' cycle" % moment) if moment >= 0.0 else ""])
+					failed = true
+					break
 			x += OIL_SAMPLE_M
 		vat_index += 1
+	out.append_array(fryer_route_problems(def, placed, reach, rims, label))
 	# The spawner's landing ranges: open floor of its floor lane, clear of the fryer.
 	var spawn_def: Resource = def.spawner
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, def.floor_platform_id)

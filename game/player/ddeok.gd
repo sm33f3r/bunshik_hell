@@ -423,6 +423,20 @@ func spring(multiplier: float) -> bool:
 	return true
 
 
+## Thrown (the K4 drain shake): this velocity (sideways, upward) and he is in the air. Nothing while he is dead, held or stuck.
+## It does no damage; his air control takes over at once.
+func toss(launch: Vector2) -> bool:
+	_ensure_tuning()
+	if state == State.DEAD or held_by != null or stuck != null:
+		return false
+	velocity.x = launch.x
+	velocity.y = launch.y
+	_jump_cut_allowed = false
+	grounded = false
+	_set_state(State.JUMP)
+	return true
+
+
 ## A steam column under him (K3): carries him up at `speed` this tick. A hazard calls it every tick he is in the column, so
 ## it stops when he is out of it. It never lifts him through a stomp or slam (he can plunge out), nor while he is held, stuck or dead.
 func steam_lift(speed: float) -> void:
