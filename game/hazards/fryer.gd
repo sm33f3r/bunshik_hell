@@ -14,6 +14,9 @@ extends Node3D
 ##   the cook    behind the vats (hazards/fryer_cook.gd); his clogs on the floor BEHIND the cabinet (hazards/worker_feet.gd, no stomp)
 ##   the right hand  the skimmer sweeps a vat's oil and flicks what is on it onto the high shelf; the tongs grab and drop into the
 ##               oil (task 3c-ii-e2: hazards/fryer_right_hand.gd, a loop of its own on this clock)
+##   the spatter  droplets fly out of a vat when something goes into its oil (a 튀김 coming out, falling in, a basket sinking) and
+##               on their own; where they land on a rim, a basket or the floor near the fryer they leave a hot spot (task 3c-ii-f:
+##               hazards/fryer_spatter.gd; the oil clock here tells it when he falls in)
 ## A 라면 keeps off the oil as off a lit grate (hot_at, group "hot_places"). Not destroyable, no shutoff.
 
 signal oil_burned(half_hearts: int)
@@ -28,6 +31,7 @@ const CookScript := preload("res://hazards/fryer_cook.gd")
 const SpawnerScript := preload("res://hazards/fryer_spawner.gd")
 const BasketScript := preload("res://hazards/fryer_basket.gd")
 const RightHandScript := preload("res://hazards/fryer_right_hand.gd")
+const SpatterScript := preload("res://hazards/fryer_spatter.gd")
 const FeetScript := preload("res://hazards/worker_feet.gd")
 const FriedScript := preload("res://enemies/fried.gd")
 const HeatClockScript := preload("res://hazards/heat_clock.gd")
@@ -50,6 +54,8 @@ var spawner: SpawnerScript = null
 var baskets: Array[BasketScript] = []
 ## The cook's right hand with the skimmer and the tongs (null without data).
 var right_hand: RightHandScript = null
+## The oil spatter and its hot spots (null without data).
+var spatter: SpatterScript = null
 ## The fryer's 튀김 (alive or not; freed ones drop out).
 var pieces: Array[FriedScript] = []
 ## World places: the fryer's left and right ends, the rim top, the stand's top, the floor under it.
@@ -114,6 +120,8 @@ func bind_section(builder: Node, _section_id: String, p_life: int) -> void:
 	var lane_depth: float = float(builder.get("depth_m"))
 	var floor_top: float = float(builder.call("floor_top_at", global_position.x))
 	setup(rims, top, floor_top, lane_depth, int(builder.call("run_seed")), p_life)
+	if spatter != null:
+		spatter.blocks = _blocks_near(builder)
 
 
 ## Builds everything at these world places (`rims`: each rim's x range, left to right). Tests call it without a scene.
@@ -151,6 +159,7 @@ func setup(rims: Array[Vector2], p_rim_y: float, p_floor_y: float, lane_depth: f
 	_build_cook(holder)
 	_build_baskets(holder)
 	_build_right_hand(holder, rims)
+	_build_spatter(holder, rims)
 	landings.clear()
 	if def.spawner != null:
 		for r: Vector2 in def.spawner.landing_ranges_cm:
@@ -184,6 +193,8 @@ func set_enabled(on: bool) -> void:
 		basket.set_enabled(on)
 	if right_hand != null:
 		right_hand.set_enabled(on)
+	if spatter != null:
+		spatter.set_enabled(on)
 	if cook != null:
 		cook.set_enabled(on)
 	if cook_feet != null:
@@ -217,6 +228,8 @@ func step(delta: float) -> void:
 			right_hand.step(delta, player)
 	if spawner != null:
 		spawner.step(delta, player != null and _near(_pos(player).x), alive_count())
+	if spatter != null:
+		spatter.step(delta, player, player != null and _near(_pos(player).x, spatter.def.active_range_m))
 
 
 func _find_player() -> Node3D:
@@ -231,8 +244,9 @@ func _pos(node: Node3D) -> Vector3:
 	return node.global_position if node.is_inside_tree() else node.position
 
 
-func _near(x: float) -> bool:
-	var range_m: float = def.spawner.active_range_m if def.spawner != null else 0.0
+func _near(x: float, range_m: float = -1.0) -> bool:
+	if range_m < 0.0:
+		range_m = def.spawner.active_range_m if def.spawner != null else 0.0
 	return x >= left_x - range_m and x <= right_x + range_m
 
 
@@ -252,9 +266,12 @@ func _step_oil(delta: float, player: Node3D) -> void:
 	var at: Vector3 = _pos(player)
 	var half: Variant = player.get("body_half_height")
 	var feet: float = at.y - (float(half) if half != null else 0.32)
-	var inside: bool = vat_at(at.x, feet) != null
+	var vat: VatScript = vat_at(at.x, feet)
+	var inside: bool = vat != null
 	if inside and player.has_method("state_name") and String(player.call("state_name")) == "dead":
 		inside = false
+	if inside and not oil_clock.inside and spatter != null:
+		spatter.burst(vat.index, at.x, "ddeok") # he went into the oil: it splashes
 	if oil_clock.step(inside, delta, def.tick_interval_s, def.first_tick_s):
 		if player.has_method("burn") and bool(player.call("burn", def.damage_half_hearts)):
 			burns += 1
@@ -277,6 +294,8 @@ func _step_refry() -> void:
 		now[id] = true
 		if _in_oil.has(id):
 			continue
+		if spatter != null and enemy is FriedScript:
+			spatter.burst(vat_at(at.x, at.y).index, at.x, "fried") # a 튀김 fell or was dropped into the oil: it splashes
 		refry(enemy)
 	_in_oil = now
 
@@ -306,7 +325,7 @@ func hot_at(x: float, feet_y: float, half_width: float) -> bool:
 	for basket: BasketScript in baskets:
 		if basket.is_under() and x + half_width > basket.left_x() and x - half_width < basket.right_x():
 			return true # a basket that is sinking or sunk is oil, whatever height he is at
-	return false
+	return spatter != null and spatter.hot_at(x, feet_y, half_width) # and a hot spot
 
 
 # --- The spawner -----------------------------------------------------------------------------------------
@@ -352,6 +371,8 @@ func spawn_piece(def_id: String, vat_index: int, x: float, land_x: float) -> Fri
 	_place(piece, from)
 	pieces.append(piece)
 	_launch(piece, from, land)
+	if spatter != null:
+		spatter.burst(vat_index, x, "spawn") # it comes out of the oil: it splashes
 	fry_spawned.emit(piece)
 	return piece
 
@@ -542,6 +563,42 @@ func basket_at(x: float, feet_y: float) -> BasketScript:
 		if basket.holds(x, feet_y):
 			return basket
 	return null
+
+
+## The spatter (task 3c-ii-f): its droplets, spots and the ambient pops, from the vats and baskets.
+func _build_spatter(holder: Node3D, rims: Array[Vector2]) -> void:
+	if def.spatter == null:
+		return
+	spatter = SpatterScript.new()
+	holder.add_child(spatter)
+	spatter.setup(def.spatter, m_per_cm, vats, baskets, rims, rim_y, floor_y, _run_seed, life)
+	spatter.skimmer_fn = _skimmer
+
+
+func _skimmer() -> Node3D:
+	return right_hand.skimmer if right_hand != null else null
+
+
+## The solid platforms of the layout near the fryer that are not its rims or the floor (the shelf, the cardboard steps): a droplet
+## that lands on them vanishes.
+func _blocks_near(builder: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var reach: float = (def.spatter.reach_cm + def.spatter.floor_range_cm) * m_per_cm + 1.0
+	var placed: Variant = builder.get("placed")
+	if placed == null:
+		return out
+	for item: Variant in placed:
+		var plat: Object = item as Object
+		if plat == null or def.rim_platform_ids.has(String(plat.get("def").get("id"))) or bool(plat.call("is_lane")):
+			continue
+		var left: float = float(plat.get("left"))
+		var right: float = float(plat.get("right"))
+		if right < left_x - reach or left > right_x + reach:
+			continue
+		var top: float = float(plat.get("top"))
+		var solid_down: bool = String(plat.get("def").get("kind")) == "stairs"
+		out.append({"left": left, "right": right, "top": top, "bottom": floor_y if solid_down else top - float(plat.get("thickness"))})
+	return out
 
 
 ## The cook's right hand with its two tools (task 3c-ii-e2): the skimmer sweeps a vat, the tongs grab. Both rest on the control

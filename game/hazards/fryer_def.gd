@@ -9,6 +9,7 @@ const CookDefScript := preload("res://hazards/fryer_cook_def.gd")
 const SpawnDefScript := preload("res://hazards/fryer_spawn_def.gd")
 const BasketDefScript := preload("res://hazards/fryer_basket_def.gd")
 const HandDefScript := preload("res://hazards/fryer_hand_def.gd")
+const SpatterDefScript := preload("res://hazards/fryer_spatter_def.gd")
 
 @export_group("Fryer")
 ## The rims, left to right (layout platforms; the spawn entry stands on the first one, at its left end). A vat is the
@@ -63,6 +64,8 @@ const HandDefScript := preload("res://hazards/fryer_hand_def.gd")
 @export var basket: BasketDefScript
 ## The cook's right hand: the skimmer and the tongs (null: none; task 3c-ii-e2).
 @export var right_hand: HandDefScript
+## The oil spatter and its hot spots (null: none; task 3c-ii-f).
+@export var spatter: SpatterDefScript
 
 
 ## From the rim top down to the surface he floats at (real cm).

@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://enemies/enemy_def.gd" id="8_edef"]
 [ext_resource type="Script" path="res://hazards/fryer_basket_def.gd" id="9_basket"]
 [ext_resource type="Script" path="res://hazards/fryer_hand_def.gd" id="10_hand"]
+[ext_resource type="Script" path="res://hazards/fryer_spatter_def.gd" id="11_spatter"]
 
 ; Task 3c-ii-d (K4): the two-vat fryer (hazards/fryer.gd), its cook and its 튀김.
 ; 🔍 real cm: a countertop two-tank fryer on a stainless stand; rims 90 cm over the floor (the layout's k4_rim_*: 3 rims of
@@ -155,6 +156,42 @@ hover_cm = 5.0
 tool_reach_fraction = 1.0
 target_height_cm = 14.0
 
+; Task 3c-ii-f (K4 part 3): the oil spatter and its hot spots (hazards/fryer_spatter.gd). 🔍 a droplet 1.2 cm, a spot 2 cm across (0.35 m in the
+; game), the floor counts 25 cm either side of the fryer. 🟡 an event (a 튀김 out of the oil, falling or dropped in, a basket starting to
+; sink) throws 2 to 4 droplets in 0.4 to 0.8 s, up to 30 cm to either side, a vat cools 0.5 s between bursts; each vat pops on its own every
+; 3 to 6 s (a 0.3 s bubble, then 1 or 2 droplets); a spot lasts 2.5 s, burns half a heart a second (the first tick 0.5 s late when it formed
+; under him), 12 live at most, the oldest fades first in 0.3 s; droplets fall at 60 m/s².
+
+[sub_resource type="Resource" id="spatter"]
+script = ExtResource("11_spatter")
+droplets_min = 2
+droplets_max = 4
+air_min_s = 0.4
+air_max_s = 0.8
+cooldown_s = 0.5
+reach_cm = 30.0
+ambient_interval_min_s = 3.0
+ambient_interval_max_s = 6.0
+bubble_s = 0.3
+ambient_droplets_min = 1
+ambient_droplets_max = 2
+wall_margin_cm = 3.0
+active_range_m = 45.0
+gravity_mps2 = 60.0
+min_up_mps = 1.0
+max_flight_s = 3.0
+size_cm = 1.2
+size_cm_across = 2.0
+life_s = 2.5
+floor_range_cm = 25.0
+damage_half_hearts = 1
+tick_interval_s = 1.0
+grace_s = 0.5
+max_live = 12
+evict_fade_s = 0.3
+foot_reach_cm = 1.5
+stand_band_m = 0.15
+
 [resource]
 script = ExtResource("1_def")
 rim_platform_ids = PackedStringArray("k4_rim_1", "k4_rim_2", "k4_rim_3")
@@ -176,3 +213,4 @@ cook = SubResource("cook")
 spawner = SubResource("spawner")
 basket = SubResource("basket")
 right_hand = SubResource("hand")
+spatter = SubResource("spatter")

@@ -414,6 +414,7 @@ func wait_phase(index: int, phase: int, max_frames: int = 1500) -> bool:
 func test_the_only_way_on_is_boxes_rim_basket_rim_basket_rim_and_down_to_the_right_floor() -> void:
 	await open_k4(false, true)
 	var f: FryerScript = fryer()
+	f.spatter.set_enabled(false) # this walks the route and counts the oil's damage only (spots: test_kitchen_k4_spatter_run.gd)
 	var floor_top: float = plat("k4_floor").top
 	var steps: Array[LayoutGeometryScript.Placed] = []
 	for i: int in range(1, 9):

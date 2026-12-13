@@ -207,7 +207,7 @@ func test_the_k4_section_passes_the_lane_rules() -> void:
 		return
 	# Decor of the fryer and the curtain that is not the oil, a strip or his legs stands behind the lane.
 	var half: float = _lane_depth() * 0.5
-	var allowed: Array[String] = ["Oil", "OilFloor", "Cloth", "Thigh", "Shin", "Bubble", "Occluder", "Lintel", "WallAbove", "Rod", "Shadow"]
+	var allowed: Array[String] = ["Oil", "OilFloor", "Cloth", "Thigh", "Shin", "Bubble", "Occluder", "Lintel", "WallAbove", "Rod", "Shadow", "Droplet", "Spot"]
 	for root: Node3D in [fryer, curtain]:
 		var todo: Array[Node] = [root]
 		while not todo.is_empty():
@@ -344,6 +344,7 @@ func test_in_the_oil_he_burns_1_heart_at_0_25_s_then_every_second_and_not_on_the
 	var him: Dummy = _free_later(Dummy.new()) as Dummy
 	fryer.target_player = him
 	fryer.spawner.set_enabled(false)
+	fryer.spatter.set_enabled(false) # this counts the oil's burns only (spots: test_kitchen_k4_spatter.gd)
 	him.position = Vector3((vat.left_x + vat.right_x) * 0.5, vat.float_y + him.body_half_height, 0.0)
 	for i: int in 150: # 2.5 s
 		him.clock += 1.0 / 60.0
