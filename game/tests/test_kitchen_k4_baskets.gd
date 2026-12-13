@@ -354,8 +354,9 @@ func test_a_basket_counts_as_an_exit_only_in_its_up_phase() -> void:
 
 # --- The cook's left hand ------------------------------------------------------------------------------
 
-func test_the_left_hand_takes_the_handle_during_the_lift_and_the_shake_and_the_right_hand_stays_free() -> void:
+func test_the_left_hand_takes_the_handle_during_the_lift_and_the_shake_and_never_uses_the_right_hand() -> void:
 	var fryer: FryerScript = _fryer()
+	fryer.right_hand.set_enabled(false) # the right hand has its own tools since task 3c-ii-e2; here it is switched off
 	var cook: Node3D = fryer.cook
 	var b: BasketDefScript = _basket_def()
 	var held: int = 0

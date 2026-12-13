@@ -1412,7 +1412,7 @@ script = ExtResource("s_hot")
 id = "k1_bowl_t2"
 kind = "hot_container"
 platform_id = "k1_t2"
-along_m = 3.4
+along_m = 3.0
 width_cm = 15.0
 height_cm = 7.5
 def = ExtResource("d_bowl")
@@ -1456,7 +1456,7 @@ script = ExtResource("s_hot")
 id = "k1_bowl_t4"
 kind = "hot_container"
 platform_id = "k1_t4"
-along_m = 3.4
+along_m = 3.0
 width_cm = 15.0
 height_cm = 7.5
 def = ExtResource("d_bowl")
@@ -2123,6 +2123,35 @@ side = "left"
 top_drop_cm = 10.0
 bottom_rise_cm = 8.0
 
+; Task 3c-ii-e2 (K4 part 2b): the high shelf, a wall shelf above and behind the fryer, right of the cook: 12 cm after rim 3, its top
+; 40 cm over the rims (7.0 m: out of reach of a jump even from a basket's toss; its underside is over the 튀김's arcs), 36 cm long, ending in a drop to the floor on the right.
+; Not on the way (optional): only the skimmer's flick gets there (data/fryer/fryer.tres right_hand; checked in progress_graph.gd
+; fryer_hand_problems). k4_slot_ddeok_shelf: an empty named slot for the DDEOK collectible (nothing is built).
+
+[sub_resource type="Resource" id="plat_k4_shelf"]
+script = ExtResource("s_plat")
+id = "k4_shelf"
+kind = "table"
+host = "k4_rim_3"
+gap_cm = 12.0
+length_cm = 36.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 40.0
+chain = false
+main_path = false
+color = Color(0.560, 0.470, 0.350, 1)
+depth_cm = 100.0
+leg_width_cm = 0.05
+leg_depth_cm = 0.05
+
+[sub_resource type="Resource" id="mark_k4_ddeok_shelf"]
+script = ExtResource("s_mark")
+id = "k4_slot_ddeok_shelf"
+platform_id = "k4_shelf"
+along_m = 3.0
+
+
 [sub_resource type="Resource" id="wall_k4"]
 script = ExtResource("s_wall")
 platform_id = "k4_floor"
@@ -2158,10 +2187,11 @@ debug_only = true
 [sub_resource type="Resource" id="sec_kitchen_k4"]
 script = ExtResource("s_section")
 id = "kitchen_k4"
-platforms = Array[ExtResource("s_plat")]([SubResource("plat_k4_floor"), SubResource("plat_k4_rim_1"), SubResource("plat_k4_rim_2"), SubResource("plat_k4_rim_3"), SubResource("plat_k4_boxes")])
+platforms = Array[ExtResource("s_plat")]([SubResource("plat_k4_floor"), SubResource("plat_k4_rim_1"), SubResource("plat_k4_rim_2"), SubResource("plat_k4_rim_3"), SubResource("plat_k4_boxes"), SubResource("plat_k4_shelf")])
 spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k4_curtain"), SubResource("sp_k4_fryer")])
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_k4_debug")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_k4")])
+markers = Array[ExtResource("s_mark")]([SubResource("mark_k4_ddeok_shelf")])
 end_wall_text = "[dev] 3c-ii-c2"
 end_wall_after = "k4_floor"
 

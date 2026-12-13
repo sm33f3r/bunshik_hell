@@ -42,8 +42,9 @@ func open_map() -> void:
 
 
 ## The map on the kitchen_k4_start state (what --start-at=kitchen_k4_start sets up), the seed fixed. `spawner_on` false
-## stops the fryer's 튀김.
-func open_k4(spawner_on: bool = false, baskets_run: bool = false) -> void:
+## stops the fryer's 튀김; the cook's right hand (the skimmer and the tongs, task 3c-ii-e2: physics/test_kitchen_k4_hand_run.gd) is
+## off here unless `hand_on`.
+func open_k4(spawner_on: bool = false, baskets_run: bool = false, hand_on: bool = false) -> void:
 	gs = tree.root.get_node("GameState")
 	gs.call("reset")
 	gs.set("prologue_intro_seen", true)
@@ -58,6 +59,12 @@ func open_k4(spawner_on: bool = false, baskets_run: bool = false) -> void:
 	clear_enemies()
 	if fryer() != null and not spawner_on:
 		fryer().spawner.set_enabled(false)
+	if fryer() != null and fryer().right_hand != null:
+		fryer().right_hand.release_all() # it has been running since the room opened: end whatever it was doing
+		fryer().cook.clear_hand_target(1)
+		fryer().right_hand.clock = 0.0
+		fryer().right_hand._seg_key = -1
+		fryer().right_hand.set_enabled(hand_on)
 	if fryer() != null and not baskets_run:
 		for i: int in fryer().baskets.size():
 			hold_basket(i, 7.0) # DOWN: the vats are open oil

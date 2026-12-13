@@ -207,7 +207,7 @@ func test_the_k4_section_passes_the_lane_rules() -> void:
 		return
 	# Decor of the fryer and the curtain that is not the oil, a strip or his legs stands behind the lane.
 	var half: float = _lane_depth() * 0.5
-	var allowed: Array[String] = ["Oil", "OilFloor", "Cloth", "Thigh", "Shin", "Bubble", "Occluder", "Lintel", "WallAbove", "Rod"]
+	var allowed: Array[String] = ["Oil", "OilFloor", "Cloth", "Thigh", "Shin", "Bubble", "Occluder", "Lintel", "WallAbove", "Rod", "Shadow"]
 	for root: Node3D in [fryer, curtain]:
 		var todo: Array[Node] = [root]
 		while not todo.is_empty():

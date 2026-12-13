@@ -24,6 +24,8 @@ const DoorPlacementScript := preload("res://maps/layout/door_placement.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
 const SideWorkerPlacementScript := preload("res://maps/layout/side_worker_placement.gd")
 const PlatformDefScript := preload("res://maps/layout/platform_def.gd")
+const FryerVatScript := preload("res://hazards/fryer_vat.gd")
+const HandDefScript := preload("res://hazards/fryer_hand_def.gd")
 
 ## A spawn entry of this scene file is a 단무지 wheel.
 const WHEEL_SCENE_FILE: String = "danmuji.tscn"
@@ -568,6 +570,8 @@ static func stove_problems(layout: MapLayoutScript, placed: Array[LayoutGeometry
 ## How far apart (metres) the oil surface is sampled, and (seconds) the baskets' cycle.
 const OIL_SAMPLE_M: float = 0.1
 const OIL_SAMPLE_S: float = 0.25
+## The tallest 튀김's height over its feet (real cm, a bit over the large 김말이's 3.6) and the room the shelf leaves over it.
+const PIECE_TOP_CM: float = 4.0
 
 
 ## The vats of a fryer def as Placed-like x ranges with the surface he floats at: [{"left", "right", "float_y", "rim_y"}].
@@ -665,6 +669,97 @@ static func fryer_route_problems(def: Resource, placed: Array[LayoutGeometryScri
 	return out
 
 
+## One readable line per problem of the cook's right hand and the high shelf (empty = none; task 3c-ii-e2): its numbers, the skimmer's
+## head never meets its basket, standing on it is not being in the oil, the shelf is out of every jump (and a toss's), it is
+## off the way, ends in a drop to open floor ahead of where the basket route lands, the flick (the fixed launch of the data, from
+## wherever he can stand on the head) lands on it clear of its side, and its DDEOK slot is named in the layout.
+static func fryer_hand_problems(def: Resource, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
+		rims: Array[LayoutGeometryScript.Placed], label: String, layout: MapLayoutScript = null) -> Array[String]:
+	var out: Array[String] = []
+	var hand: HandDefScript = def.get("right_hand") as HandDefScript
+	if hand == null:
+		return out
+	var m: float = reach.m_per_cm
+	for line: String in hand.problems(def.get("basket")):
+		out.append("%s: right hand: %s" % [label, line])
+	var vats: Array[Dictionary] = fryer_vats(def, placed, m)
+	if hand.vat_index < 0 or hand.vat_index >= vats.size():
+		out.append("%s: the skimmer sweeps vat %d, which does not exist" % [label, hand.vat_index])
+		return out
+	var vat: Dictionary = vats[hand.vat_index]
+	var left: float = rims[0].left
+	var oil_y: float = float(vat["rim_y"]) - float(def.oil_below_rim_cm) * m
+	if hand.head_over_oil_cm * m <= FryerVatScript.IN_BAND_M + 0.01:
+		out.append("%s: the skimmer's top is only %.2f m over the oil: standing on it would be standing in the oil" % [label, hand.head_over_oil_cm * m])
+	var vl: float = (float(vat["left"]) - left) / m
+	var vr: float = (float(vat["right"]) - left) / m
+	var rest_top: float = float(def.oil_below_rim_cm) + hand.rest_over_rim_cm
+	var basket: Resource = def.get("basket")
+	if basket != null and hand.vat_index < int(basket.get("offsets_s").size()):
+		for line: String in hand.basket_conflicts(basket, hand.vat_index, (vl + vr) * 0.5, vl, vr, float(def.oil_below_rim_cm), float(def.float_sink_cm), rest_top):
+			out.append("%s: %s" % [label, line])
+	# The shelf.
+	var shelf: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, hand.shelf_platform_id)
+	if shelf == null:
+		out.append("%s: no shelf platform '%s'" % [label, hand.shelf_platform_id])
+		return out
+	if shelf.chain or shelf.def.main_path:
+		out.append("%s: the shelf '%s' is on the way (it is an optional shortcut)" % [label, shelf.def.id])
+	var toss_up: float = 0.0
+	if basket != null:
+		toss_up = float(basket.toss_up_mps) * float(basket.toss_up_mps) / (2.0 * reach.tuning.gravity)
+	for p: LayoutGeometryScript.Placed in placed:
+		if p == shelf or p.def.kind == "existing" or p.right < shelf.left - reach.jump_distance - 1.0 or p.left > shelf.right + reach.jump_distance + 1.0:
+			continue
+		if p.def.kind != "floor" and LayoutGeometryScript.can_hop(p, shelf, reach):
+			out.append("%s: the shelf can be reached by a plain hop from '%s'" % [label, p.def.id])
+		if shelf.top - p.top <= reach.jump_height + toss_up and p.def.kind != "floor" and p.top <= shelf.top:
+			out.append("%s: the shelf is only %.2f m over '%s': a jump (%.2f m) and a basket's toss (%.2f m) get there" % [
+				label, shelf.top - p.top, p.def.id, reach.jump_height, toss_up])
+	# Its way down: open floor on its right, beyond the last rim (ahead of where the basket route lands), with nothing under the drop.
+	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.floor_platform_id))
+	if lane == null:
+		out.append("%s: no floor lane for the shelf's drop" % label)
+	else:
+		if shelf.right > lane.right + LayoutGeometryScript.EPS or shelf.left < lane.left - LayoutGeometryScript.EPS:
+			out.append("%s: the shelf is not over the floor lane" % label)
+		if lane.right < shelf.right + 1.0:
+			out.append("%s: no open floor beyond the shelf's right end to drop onto (the lane ends %.2f m after it)" % [label, lane.right - shelf.right])
+		if lane.top >= shelf.top - shelf.thickness:
+			out.append("%s: the floor is not below the shelf" % label)
+		for p: LayoutGeometryScript.Placed in placed:
+			if p != shelf and p.def.kind != "floor" and p.def.kind != "existing" and p.right > shelf.right - 0.5 and p.left < shelf.right + 1.0 and p.top < shelf.top:
+				out.append("%s: '%s' is under the shelf's drop" % [label, p.def.id])
+	if shelf.right < rims[-1].right + 1.0:
+		out.append("%s: the shelf must end ahead of where the basket route lands (right of the last rim by 1 m), it ends %.2f m after it" % [label, shelf.right - rims[-1].right])
+	# The flick: thrown from the head at its launch time, from the left, the middle and the right of it.
+	var pose: Dictionary = hand.skimmer_at(hand.launch_time(), vl, vr, rest_top)
+	var feet_y: float = oil_y + float(pose["y"]) * m
+	var half_room: float = hand.head_width_cm * m * 0.5 - 0.32
+	for offset: float in [-half_room, 0.0, half_room]:
+		var x: float = left + float(pose["x"]) * m + offset
+		var result: Dictionary = HandDefScript.flick_landing(reach.tuning, hand.launch_mps, x, feet_y, shelf.left, shelf.right, shelf.top)
+		var where: String = "the flick from %.2f m (%+.2f on the head)" % [x, offset]
+		if not bool(result["lands"]):
+			out.append("%s: %s does not land on the shelf (comes down at x=%.2f m, the shelf is %.2f..%.2f m)" % [label, where, float(result["x"]), shelf.left, shelf.right])
+		elif float(result["x"]) < shelf.left + hand.landing_margin_m or float(result["x"]) > shelf.right - hand.landing_margin_m:
+			out.append("%s: %s lands at the shelf's very end (x=%.2f m)" % [label, where, float(result["x"])])
+		if float(result["clear"]) < hand.side_clearance_m:
+			out.append("%s: %s runs into the shelf's side (feet %.2f m over its top when he reaches it)" % [label, where, float(result["clear"])])
+	# The slot kept for the DDEOK collectible: named in the layout, on the shelf, nothing built.
+	if layout != null:
+		var slot: Resource = null
+		for section: MapSectionScript in layout.sections:
+			for marker: Resource in section.markers:
+				if String(marker.id) == hand.shelf_marker_id:
+					slot = marker
+		if slot == null:
+			out.append("%s: no hidden-spot slot '%s' on the shelf in the layout" % [label, hand.shelf_marker_id])
+		elif String(slot.platform_id) != hand.shelf_platform_id:
+			out.append("%s: the slot '%s' is not on the shelf" % [label, hand.shelf_marker_id])
+	return out
+
+
 ## The exit within one plain jump from a point of the oil surface (x, float_y): a platform of `exits` he can jump up onto
 ## from there (not lower than the oil, a rise at most his jump at the margin, and its nearest edge within the distance that
 ## rise allows at the margin). "" = none.
@@ -685,7 +780,8 @@ static func oil_exit(x: float, float_y: float, exits: Array[LayoutGeometryScript
 ## way out. Also: the rims are there, level, left to right with room for a vat between; the oil is under the rims; every
 ## landing range of its 튀김 is open floor of the fryer's floor lane (no platform over it, clear of the fryer); the arc goes
 ## over the rims; the rims are as thick as the fryer's body.
-static func fryer_def_problems(def: Resource, entry_platform_id: String, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
+static func fryer_def_problems(def: Resource, entry_platform_id: String, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
+		layout: MapLayoutScript = null) -> Array[String]:
 	var out: Array[String] = []
 	var label: String = "fryer on '%s'" % entry_platform_id
 	var m: float = reach.m_per_cm
@@ -743,6 +839,7 @@ static func fryer_def_problems(def: Resource, entry_platform_id: String, placed:
 			x += OIL_SAMPLE_M
 		vat_index += 1
 	out.append_array(fryer_route_problems(def, placed, reach, rims, label))
+	out.append_array(fryer_hand_problems(def, placed, reach, rims, label, layout))
 	# The spawner's landing ranges: open floor of its floor lane, clear of the fryer.
 	var spawn_def: Resource = def.spawner
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, def.floor_platform_id)
@@ -761,6 +858,9 @@ static func fryer_def_problems(def: Resource, entry_platform_id: String, placed:
 				out.append("%s is under the fryer" % where)
 			for p: LayoutGeometryScript.Placed in placed:
 				if p.def.kind != "floor" and p.right > a and p.left < b:
+					# A shelf whose underside is over the 튀김's arc (and the tallest piece on top of it) is no roof for them.
+					if p.top - p.thickness >= rims[0].top + (float(spawn_def.apex_over_rim_cm) + PIECE_TOP_CM) * m:
+						continue
 					out.append("%s: '%s' stands over it (not open floor)" % [where, p.def.id])
 		for id: String in spawn_def.weights:
 			if spawn_def.piece_def(String(id)) == null:
@@ -776,7 +876,7 @@ static func fryer_problems(layout: MapLayoutScript, placed: Array[LayoutGeometry
 			var def: Resource = def_of(entry)
 			if def == null or not def.has_method("float_drop_cm"):
 				continue
-			out.append_array(fryer_def_problems(def, entry.platform_id, placed, reach))
+			out.append_array(fryer_def_problems(def, entry.platform_id, placed, reach, layout))
 	return out
 
 
@@ -1073,6 +1173,9 @@ static func stove_ledge_ids(layout: MapLayoutScript) -> Array[String]:
 	for section: MapSectionScript in layout.sections:
 		for entry: SpawnEntryScript in section.spawns:
 			var def: Resource = def_of(entry)
+			if def != null and def.has_method("float_drop_cm") and def.get("right_hand") != null:
+				out.append(String(def.right_hand.shelf_platform_id)) # the fryer's high shelf: an optional place off the way
+				continue
 			if def == null or not def.has_method("knobs_of"):
 				continue
 			out.append(def.exit_platform_id)

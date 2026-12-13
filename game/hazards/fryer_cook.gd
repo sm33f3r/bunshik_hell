@@ -5,7 +5,7 @@ extends Node3D
 ## behind the lane and sway a little: nothing of him above the floor is a collider, nothing hurts.
 ##
 ## Hooks for the tools: the LEFT hand (0) does the basket's drain shake (task 3c-ii-e1: the fryer sets its target); the RIGHT hand (1)
-## stays free for 3c-ii-e2 (the skimmer and the tongs; nothing of it is built). hand_anchor(i) is a node
+## holds the skimmer and the tongs (task 3c-ii-e2: hazards/fryer_right_hand.gd sets its target). hand_anchor(i) is a node
 ## at each hand to hang a tool on, set_hand_target(i, at) moves a hand (the arm follows), clear_hand_target(i) puts it back
 ## at rest. The node stays at the world origin.
 

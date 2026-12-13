@@ -9,6 +9,7 @@
 [ext_resource type="Resource" path="res://data/enemies/fried_large.tres" id="7_large"]
 [ext_resource type="Script" path="res://enemies/enemy_def.gd" id="8_edef"]
 [ext_resource type="Script" path="res://hazards/fryer_basket_def.gd" id="9_basket"]
+[ext_resource type="Script" path="res://hazards/fryer_hand_def.gd" id="10_hand"]
 
 ; Task 3c-ii-d (K4): the two-vat fryer (hazards/fryer.gd), its cook and its 튀김.
 ; 🔍 real cm: a countertop two-tank fryer on a stainless stand; rims 90 cm over the floor (the layout's k4_rim_*: 3 rims of
@@ -95,6 +96,65 @@ toss_up_mps = 10.0
 toss_side_min_mps = 5.9
 toss_side_max_mps = 8.0
 
+; Task 3c-ii-e2 (K4 part 2b): the cook's RIGHT hand, a loop of 10.2 s (the same as one basket cycle, so the skimmer meets vat B only while
+; basket B is sunk): sweep 2.7, pause 2.0, tongs 3.5, pause 2.0. 🔍 skimmer: head 13 cm square, 1 cm thick, handle 35 cm; tongs 30 cm; both
+; lie on the control panel's top (74 / 70 cm from the fryer's left end). 🔍 the high shelf (layout k4_shelf): top 40 cm over the rims (130 cm
+; over the floor), 36 cm long, 12 cm right of rim 3. 🟡 the head's top 0.6 cm over the oil (standing on it is not being in the oil),
+; carried 12 cm over it, the flick throws 11 m/s sideways and 26 m/s up from the top of its swing (lands ~100 cm from the fryer's left end, on the shelf), the tongs
+; open 0.6 s over the spot (aimed when the turn starts), a 2.0 s wiggle (4 alternations), then he is carried 0.2 s and dropped into the oil.
+
+[sub_resource type="Resource" id="hand"]
+script = ExtResource("10_hand")
+sweep_s = 2.7
+pause_after_sweep_s = 2.0
+tongs_s = 3.5
+pause_after_tongs_s = 2.0
+loop_offset_s = 0.0
+head_width_cm = 13.0
+head_thickness_cm = 1.0
+handle_length_cm = 35.0
+handle_thickness_cm = 1.4
+vat_index = 1
+head_over_oil_cm = 0.6
+carry_height_cm = 12.0
+edge_margin_cm = 0.0
+flick_rise_cm = 18.0
+flick_right_cm = 6.0
+held_angle_deg = 30.0
+rest_x_cm = 74.0
+rest_over_rim_cm = 15.0
+reach_s = 0.15
+carry_s = 0.45
+lower_s = 0.3
+skim_s = 0.95
+flick_s = 0.3
+let_go_s = 0.15
+launch_mps = Vector2(11, 26)
+launch_at = 0.95
+shelf_platform_id = "k4_shelf"
+shelf_marker_id = "k4_slot_ddeok_shelf"
+landing_margin_m = 0.3
+side_clearance_m = 0.1
+tongs_length_cm = 30.0
+tongs_thickness_cm = 1.0
+tongs_rest_x_cm = 70.0
+t_reach_s = 0.1
+t_carry_s = 0.3
+aim_s = 0.6
+close_s = 0.05
+wiggle_s = 2.0
+oil_carry_s = 0.2
+open_s = 0.05
+return_s = 0.2
+miss_hold_s = 0.15
+wiggle_required = 4
+grab_half_width_cm = 4.0
+grab_height_cm = 8.0
+lift_cm = 3.0
+hover_cm = 5.0
+tool_reach_fraction = 1.0
+target_height_cm = 14.0
+
 [resource]
 script = ExtResource("1_def")
 rim_platform_ids = PackedStringArray("k4_rim_1", "k4_rim_2", "k4_rim_3")
@@ -115,3 +175,4 @@ refry_cue_s = 0.45
 cook = SubResource("cook")
 spawner = SubResource("spawner")
 basket = SubResource("basket")
+right_hand = SubResource("hand")

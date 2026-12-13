@@ -11,8 +11,9 @@ extends Node3D
 ##               the floor; at most max_alive at once, seeded per run and life (hazards/fryer_spawner.gd)
 ##   the baskets rise, shake and sink on their cycle (data); what stands in one rides with it, a basket that is sunk is oil
 ##   the drain shake  the cook's LEFT hand takes the rising basket's handle, lifts it and shakes it; each shake tosses what is in it
-##   the cook    behind the vats (hazards/fryer_cook.gd): his right hand stays free; his clogs on the floor BEHIND the cabinet
-##               (hazards/worker_feet.gd, no stomp)
+##   the cook    behind the vats (hazards/fryer_cook.gd); his clogs on the floor BEHIND the cabinet (hazards/worker_feet.gd, no stomp)
+##   the right hand  the skimmer sweeps a vat's oil and flicks what is on it onto the high shelf; the tongs grab and drop into the
+##               oil (task 3c-ii-e2: hazards/fryer_right_hand.gd, a loop of its own on this clock)
 ## A 라면 keeps off the oil as off a lit grate (hot_at, group "hot_places"). Not destroyable, no shutoff.
 
 signal oil_burned(half_hearts: int)
@@ -26,6 +27,7 @@ const VatScript := preload("res://hazards/fryer_vat.gd")
 const CookScript := preload("res://hazards/fryer_cook.gd")
 const SpawnerScript := preload("res://hazards/fryer_spawner.gd")
 const BasketScript := preload("res://hazards/fryer_basket.gd")
+const RightHandScript := preload("res://hazards/fryer_right_hand.gd")
 const FeetScript := preload("res://hazards/worker_feet.gd")
 const FriedScript := preload("res://enemies/fried.gd")
 const HeatClockScript := preload("res://hazards/heat_clock.gd")
@@ -46,6 +48,8 @@ var cook_feet: FeetScript = null
 var spawner: SpawnerScript = null
 ## The fry baskets, one per vat.
 var baskets: Array[BasketScript] = []
+## The cook's right hand with the skimmer and the tongs (null without data).
+var right_hand: RightHandScript = null
 ## The fryer's 튀김 (alive or not; freed ones drop out).
 var pieces: Array[FriedScript] = []
 ## World places: the fryer's left and right ends, the rim top, the stand's top, the floor under it.
@@ -146,6 +150,7 @@ func setup(rims: Array[Vector2], p_rim_y: float, p_floor_y: float, lane_depth: f
 	_build_back(holder, rims)
 	_build_cook(holder)
 	_build_baskets(holder)
+	_build_right_hand(holder, rims)
 	landings.clear()
 	if def.spawner != null:
 		for r: Vector2 in def.spawner.landing_ranges_cm:
@@ -177,6 +182,8 @@ func set_enabled(on: bool) -> void:
 		vat.set_enabled(on)
 	for basket: BasketScript in baskets:
 		basket.set_enabled(on)
+	if right_hand != null:
+		right_hand.set_enabled(on)
 	if cook != null:
 		cook.set_enabled(on)
 	if cook_feet != null:
@@ -206,6 +213,8 @@ func step(delta: float) -> void:
 	if cook != null:
 		cook.step(delta)
 		_step_hand()
+		if right_hand != null:
+			right_hand.step(delta, player)
 	if spawner != null:
 		spawner.step(delta, player != null and _near(_pos(player).x), alive_count())
 
@@ -533,6 +542,60 @@ func basket_at(x: float, feet_y: float) -> BasketScript:
 		if basket.holds(x, feet_y):
 			return basket
 	return null
+
+
+## The cook's right hand with its two tools (task 3c-ii-e2): the skimmer sweeps a vat, the tongs grab. Both rest on the control
+## panel's top behind the lane.
+func _build_right_hand(holder: Node3D, rims: Array[Vector2]) -> void:
+	if def.right_hand == null or cook == null:
+		return
+	right_hand = RightHandScript.new()
+	holder.add_child(right_hand)
+	var panel_top: float = rim_y + _cm(def.panel_height_cm)
+	var panel_z: float = -_lane_depth * 0.5 - _back_depth - 0.3
+	right_hand.fried_source = live_pieces_nodes
+	right_hand.enemy_source = enemies_alive
+	right_hand.pos_fn = _world_pos
+	right_hand.place_fn = _put
+	right_hand.setup(def.right_hand, m_per_cm, cook, vats, baskets, rims, rim_y, floor_y, left_x, panel_top, panel_z, _lane_depth)
+
+
+## Where a node is in the world, in the tree or not (a child of this fryer out of the tree has its position relative to it).
+func _world_pos(node: Node3D) -> Vector3:
+	if node.is_inside_tree():
+		return node.global_position
+	return node.position + (position if node.get_parent() == self else Vector3.ZERO)
+
+
+## Puts a node at a world place, in the tree or not.
+func _put(node: Node3D, at: Vector3) -> void:
+	if node.is_inside_tree():
+		node.global_position = at
+	else:
+		node.position = at - (position if node.get_parent() == self else Vector3.ZERO)
+
+
+## The fryer's 튀김 alive now (what the tongs may catch), as nodes.
+func live_pieces_nodes() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for piece: FriedScript in live_pieces():
+		out.append(piece)
+	return out
+
+
+## Every living enemy that is not in a flight (what the flick throws when it is on the skimmer).
+func enemies_alive() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if not is_inside_tree():
+		for piece: FriedScript in live_pieces():
+			if not _flying(piece):
+				out.append(piece)
+		return out
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy: Node3D = node as Node3D
+		if enemy != null and bool(enemy.get("alive")) and not _flying(enemy):
+			out.append(enemy)
+	return out
 
 
 ## The left hand (index 0) is on the handle of the basket that is being lifted or shaken (or reaching for it, or letting go):
