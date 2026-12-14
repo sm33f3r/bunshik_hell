@@ -253,7 +253,7 @@ func test_using_the_jjigi_with_up() -> void:
 	clear_enemies()
 	hazards_off(["chopsticks.gd", "giant_foot.gd", "gum_patch.gd"])
 	gs.call("take_damage", 5)
-	await put_on("r_t8", 2.0)
+	await put_on_lid(flow.builder.jjigi_nodes["map01_dining_mid"])
 	await frames(8)
 	listen_in()
 	await tap("look_up")

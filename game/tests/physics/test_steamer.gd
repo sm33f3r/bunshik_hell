@@ -3,10 +3,10 @@ extends "res://tests/physics_base.gd"
 ## the 찜기 he used MOST RECENTLY (pressed look_up at), never the nearest or the first.
 
 
-## Walk up to a steamer and press look_up at it.
+## Stand on the lid of a steamer (they are solid now: it works from the lid only) and press look_up.
 func _use(steamer_name: String) -> void:
 	var s: Node3D = room.get_node("Steamers/" + steamer_name)
-	teleport(s.global_position.x + 0.4, 0.33)
+	teleport(s.global_position.x, s.call("lid_top_y") + 0.4)
 	await frames(30)
 	await tap("look_up")
 	await frames(3)
@@ -33,9 +33,9 @@ func test_a_steamer_does_nothing_without_pressing_look_up() -> void:
 	await open_room()
 	gs.call("take_damage", 6)
 	var s: Node3D = room.get_node("Steamers/SteamerFar")
-	teleport(s.global_position.x + 0.4, 0.33)
+	teleport(s.global_position.x, s.call("lid_top_y") + 0.4)
 	await frames(40)
-	check_eq(gs.hearts, 8, "standing next to it heals nothing")
+	check_eq(gs.hearts, 8, "standing on its lid heals nothing without up")
 	check_eq(gs.checkpoint_id, "steamer_start", "checkpoint unchanged")
 
 

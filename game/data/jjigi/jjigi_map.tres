@@ -1,6 +1,26 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://items/jjigi_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://items/jjigi_part_def.gd" id="2_part"]
+
+; The dining room's 찜기: a single-tier BAMBOO steamer on the table (real size 🔍: 25 cm wide, 8 cm tall = a 6 cm tier and a
+; 2 cm lid; x 17.45 that is 4.36 m by 1.40 m, one hop from the table top). Solid and standable; he works it by standing on the
+; lid and pressing up. Every number here is 🟡 (gray box).
+
+[sub_resource type="Resource" id="part_tier"]
+script = ExtResource("2_part")
+id = "tier"
+width_cm = 25.0
+height_cm = 6.0
+color = Color(0.78, 0.6, 0.32, 1)
+is_lid = false
+
+[sub_resource type="Resource" id="part_lid"]
+script = ExtResource("2_part")
+id = "lid"
+width_cm = 25.0
+height_cm = 2.0
+is_lid = true
 
 [resource]
 script = ExtResource("1_def")
@@ -8,4 +28,20 @@ id = "jjigi_map"
 heals_once = true
 saves = true
 debug_unlimited = false
-solid = false
+parts = Array[ExtResource("2_part")]([SubResource("part_tier"), SubResource("part_lid")])
+depth_cm = 25.0
+respawn_lift_m = 0.4
+zone_height_m = 1.2
+zone_below_m = 0.12
+feet_tolerance_m = 0.25
+used_blend = 0.75
+body_color = Color(0.78, 0.6, 0.32, 1)
+used_body_color = Color(0.3, 0.24, 0.17, 1)
+lid_color = Color(0.95, 0.87, 0.64, 1)
+used_lid_color = Color(0.4, 0.34, 0.26, 1)
+steam_amount = 16
+steam_lifetime_s = 1.8
+steam_rise_mps = 1.8
+steam_puff_size_m = 1.1
+steam_spread_fraction = 0.7
+prompt_pixel_size = 0.012

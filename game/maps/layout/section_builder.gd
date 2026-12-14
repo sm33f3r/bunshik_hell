@@ -68,7 +68,7 @@ var depth_m: float = 0.0
 ## Platform id -> its node (the "existing" prologue table is not built here).
 var platform_nodes: Dictionary = {}
 var end_walls: Dictionary = {}
-## 찜기 placement id -> its node (Jjigi_<id>).
+## 찜기 placement id -> its node (Jjigi_<id>): solid, standable, worked by up on its lid (items/steamer.gd).
 var jjigi_nodes: Dictionary = {}
 ## Fixture id -> its node; the wall doors among them again by id; section id -> its back walls.
 var fixture_nodes: Dictionary = {}
@@ -166,6 +166,8 @@ func route_surfaces() -> Array[HopRouteScript.Surface]:
 		var block: Vector2 = node.frame.floor_block()
 		var top: float = node.frame.thigh.end.y
 		out.append(HopRouteScript.Surface.new(block.x, block.y, top, top - node.frame.floor_y))
+	for node: Node3D in jjigi_nodes.values(): # every 찜기 is a prop he and the 라면 can stand on
+		out.append_array(node.call("route_surfaces"))
 	for list: Variant in _spawned.values(): # the stove range: its steps, handles and lids
 		for item: Variant in list:
 			if is_instance_valid(item) and (item as Node).has_method("route_surfaces"):
@@ -187,6 +189,8 @@ func _build_jjigi(placement: Resource) -> Node3D:
 	node.name = "Jjigi_%s" % placement.id
 	node.set("steamer_id", placement.id)
 	node.set("def", placement.def)
+	node.set("m_per_cm", m_per_cm)
+	node.set("lane_depth_m", depth_m)
 	add_child(node)
 	node.global_position = LayoutGeometryScript.jjigi_position(placed, placement)
 	return node

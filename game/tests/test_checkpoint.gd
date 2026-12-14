@@ -9,7 +9,6 @@ func _steamer(id: String, at: Vector3) -> SteamerScript:
 	var s: SteamerScript = SteamerScript.new()
 	s.steamer_id = id
 	s.position = at
-	s.spawn_offset = Vector3(1.0, 0.5, 0.0)
 	return s
 
 
@@ -21,7 +20,8 @@ func test_using_a_steamer_sets_the_checkpoint_and_heals_fully() -> void:
 	check_eq(s.activate(gs), true, "activate succeeds")
 	check_eq(gs.hearts, 14, "full heal")
 	check_eq(gs.checkpoint_id, "a", "checkpoint id set")
-	check_eq(gs.checkpoint_position, Vector3(11, 0.5, 0), "checkpoint is the steamer's spawn point")
+	check_eq(gs.checkpoint_position, s.spawn_point(), "checkpoint is the steamer's spawn point")
+	check(is_equal_approx(gs.checkpoint_position.x, 10.0) and gs.checkpoint_position.y > s.lid_top_m(), "on its lid, in the middle (not beside it)")
 	s.free()
 	gs.free()
 
@@ -33,7 +33,7 @@ func test_a_later_steamer_replaces_the_checkpoint() -> void:
 	a.activate(gs)
 	b.activate(gs)
 	check_eq(gs.checkpoint_id, "b", "last steamer wins")
-	check_eq(gs.checkpoint_position, Vector3(31, 0.5, 0), "position follows")
+	check_eq(gs.checkpoint_position, b.spawn_point(), "position follows: on the lid of b")
 	a.free()
 	b.free()
 	gs.free()
@@ -46,7 +46,7 @@ func test_respawn_goes_to_the_checkpoint_with_full_hearts() -> void:
 	gs.take_damage(14)
 	check(gs.is_dead(), "dead")
 	var at: Vector3 = gs.respawn()
-	check_eq(at, Vector3(6, 0.5, 0), "respawn position is the checkpoint")
+	check_eq(at, s.spawn_point(), "respawn position is the checkpoint: on the lid")
 	check_eq(gs.hearts, 14, "full hearts after respawn")
 	check(not gs.is_dead(), "no longer dead")
 	s.free()

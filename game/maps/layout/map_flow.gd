@@ -230,6 +230,7 @@ func resume() -> void:
 	var tutorial: MapSectionScript = tutorial_section()
 	if tutorial == null:
 		return
+	realign_respawn()
 	game_state.tutorial_prompt_shown = true
 	if game_state.tutorial_done:
 		tutorial_done = true # a loaded game that had finished (or skipped) it
@@ -244,6 +245,16 @@ func resume() -> void:
 	for i: int in range(_section_index(section.id), layout.sections.size()):
 		if not layout.sections[i].external:
 			enable_section(layout.sections[i].id)
+
+
+## A loaded save may hold the place of a respawn at a 찜기 from before every 찜기 was solid (beside it, where a body
+## now stands): the respawn point is always on the lid, so it is read from the built 찜기 again.
+func realign_respawn() -> void:
+	if game_state == null or builder == null or game_state.respawn_type != GameStateScript.RESPAWN_JJIGI:
+		return
+	var steamer: Node3D = builder.jjigi_nodes.get(game_state.checkpoint_id)
+	if steamer != null:
+		game_state.checkpoint_position = steamer.call("spawn_point")
 
 
 ## True once the respawn point (a checkpoint or a 찜기) is in a section after the tutorial.

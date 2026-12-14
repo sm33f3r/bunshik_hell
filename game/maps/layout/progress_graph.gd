@@ -880,6 +880,34 @@ static func fryer_problems(layout: MapLayoutScript, placed: Array[LayoutGeometry
 	return out
 
 
+## Every 찜기 is a solid prop he climbs: the whole body stands on its platform, with room to land before it, and every rise
+## from the platform up to the lid (the first part's height, then each next part's) is within a safe plain jump.
+## `jjigi_room_m` 🟡: the stretch of platform he needs before it (and after it) to land and take off.
+const JJIGI_ROOM_M: float = 1.0
+
+
+static func jjigi_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
+	var out: Array[String] = []
+	for section: MapSectionScript in layout.sections:
+		for placement: Resource in section.jjigi:
+			var host: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, placement.platform_id)
+			if host == null:
+				out.append("찜기 %s: no platform '%s'" % [placement.id, placement.platform_id])
+				continue
+			var def: Resource = placement.def
+			var centre: float = LayoutGeometryScript.x_on(host, placement.along_m)
+			var half: float = def.widest_cm() * reach.m_per_cm * 0.5
+			if centre - half < host.left + JJIGI_ROOM_M or centre + half > host.right - JJIGI_ROOM_M:
+				out.append("찜기 %s: its body (%.1f..%.1f m) leaves less than %.1f m of '%s' (%.1f..%.1f m) at an end" % [
+					placement.id, centre - half, centre + half, JJIGI_ROOM_M, host.def.id, host.left, host.right])
+			var worst: float = 0.0
+			for cm: float in def.rises_cm():
+				worst = maxf(worst, cm * reach.m_per_cm)
+			if worst > reach.max_rise("jump"):
+				out.append("찜기 %s: a rise of %.2f m is over a safe jump (%.2f m)" % [placement.id, worst, reach.max_rise("jump")])
+	return out
+
+
 # --- The check ---------------------------------------------------------------------------------------
 
 ## One readable line per soft-lock (empty = none): for every 단무지 entry and every way of wasting it, the
@@ -898,6 +926,7 @@ static func problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript
 	out.append_array(prep_line_problems(layout, placed, reach))
 	out.append_array(stove_problems(layout, placed, reach))
 	out.append_array(fryer_problems(layout, placed, reach))
+	out.append_array(jjigi_problems(layout, placed, reach))
 	out.append_array(scenery_problems(layout, placed, reach))
 	out.append_array(door_problems(layout, placed, reach))
 	out.append_array(ramen_problems(layout, GameStateScript.FLAGS_SET_BY_GAME))

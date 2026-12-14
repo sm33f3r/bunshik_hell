@@ -16,8 +16,6 @@ const LayoutGeometryScript := preload("res://maps/layout/layout_geometry.gd")
 const START_PREFIX: String = "--start-at="
 const SCREENSHOT_PREFIX: String = "--screenshot="
 const SCREENSHOT_WAIT_FRAMES: int = 30
-## Where a 찜기 puts him when there is no built node to ask (the steamer's default spawn_offset).
-const JJIGI_SPAWN_OFFSET: Vector3 = Vector3(1.6, 0.5, 0.0)
 
 static var _taken: bool = false
 
@@ -106,8 +104,8 @@ static func apply(state: GameStateScript, flow: Node, id: String) -> void:
 		return
 	var builder: Node = flow.get("builder")
 	var steamer: Node = builder.get("jjigi_nodes").get(id) if builder != null else null
-	var at: Vector3 = steamer.call("spawn_point") if steamer != null \
-		else LayoutGeometryScript.jjigi_position(placed, point) + JJIGI_SPAWN_OFFSET
+	# On its lid, as a respawn at it is (no built node to ask: standing on the platform where it is).
+	var at: Vector3 = steamer.call("spawn_point") if steamer != null else LayoutGeometryScript.jjigi_position(placed, point)
 	state.use_jjigi(id, at)
 
 

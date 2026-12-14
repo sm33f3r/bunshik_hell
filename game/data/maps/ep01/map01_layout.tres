@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://maps/layout/checkpoint_def.gd" id="s_cp"]
 [ext_resource type="Script" path="res://maps/layout/jjigi_placement.gd" id="s_jj"]
 [ext_resource type="Resource" path="res://data/jjigi/jjigi_map.tres" id="r_jjigi_map"]
+[ext_resource type="Resource" path="res://data/jjigi/jjigi_preboss.tres" id="r_jjigi_preboss"]
 [ext_resource type="Script" path="res://maps/layout/prompt_trigger.gd" id="s_trig"]
 [ext_resource type="Script" path="res://maps/layout/spawn_candidate.gd" id="s_cand"]
 [ext_resource type="Script" path="res://maps/layout/fixture_placement.gd" id="s_fix"]
@@ -995,7 +996,7 @@ script = ExtResource("s_jj")
 id = "map01_dining_mid"
 def = ExtResource("r_jjigi_map")
 platform_id = "r_t8"
-along_m = 2.0
+along_m = 3.5
 lift_m = 0.0
 
 [sub_resource type="Resource" id="sec_dining_room"]
@@ -2048,7 +2049,7 @@ id = "k4_floor"
 kind = "floor"
 host = "k3_floor"
 after_gap_cm = -8.0
-length_cm = 294.0
+length_cm = 471.0
 thickness_cm = 30
 chain = false
 main_path = false
@@ -2184,12 +2185,35 @@ along_m = 1.5
 lift_m = 0.5
 debug_only = true
 
+; Task 3c-iii-a: the pre-boss 찜기 (map01_kitchen_preboss), on the open floor after the fryers: the floor now runs 177 cm further (471 cm
+; in all). Its burner base starts at 340 cm from the floor's left end: 59 cm past the farthest a fryer piece lands (281 cm), 56 cm past the shelf end, so he
+; lands off it (a 33 cm fall drift) 4 m clear. 63.3 m along puts its middle at 362.5 cm; it ends at 385 cm,
+; and the end wall stays at the floor's end, 15.0 m of open floor past it (the arena of 3c-iii-b). The kitchen's first 찜기;
+; kitchen_preboss_start is a debug-only start 4.4 m before it (like kitchen_k4_start: --start-at, never a respawn point, no save).
+
+[sub_resource type="Resource" id="jj_preboss"]
+script = ExtResource("s_jj")
+id = "map01_kitchen_preboss"
+def = ExtResource("r_jjigi_preboss")
+platform_id = "k4_floor"
+along_m = 63.3
+lift_m = 0.0
+
+[sub_resource type="Resource" id="cp_preboss_debug"]
+script = ExtResource("s_cp")
+id = "kitchen_preboss_start"
+platform_id = "k4_floor"
+along_m = 55.0
+lift_m = 0.5
+debug_only = true
+
 [sub_resource type="Resource" id="sec_kitchen_k4"]
 script = ExtResource("s_section")
 id = "kitchen_k4"
 platforms = Array[ExtResource("s_plat")]([SubResource("plat_k4_floor"), SubResource("plat_k4_rim_1"), SubResource("plat_k4_rim_2"), SubResource("plat_k4_rim_3"), SubResource("plat_k4_boxes"), SubResource("plat_k4_shelf")])
 spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k4_curtain"), SubResource("sp_k4_fryer")])
-checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_k4_debug")])
+checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_k4_debug"), SubResource("cp_preboss_debug")])
+jjigi = Array[ExtResource("s_jj")]([SubResource("jj_preboss")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_k4")])
 markers = Array[ExtResource("s_mark")]([SubResource("mark_k4_ddeok_shelf")])
 end_wall_text = "[dev] 3c-ii-c2"

@@ -11,7 +11,7 @@ func test_spawns_on_the_floor_at_the_start_steamer() -> void:
 	check(absf(player.global_position.y - 0.32) < 0.05, "standing on the floor, y=%.3f" % player.global_position.y)
 	check_eq(gs.checkpoint_id, "steamer_start", "start steamer is the first checkpoint")
 	var start: Node3D = room.get_node("Steamers/SteamerStart")
-	check(absf(player.global_position.x - start.call("spawn_point").x) < 0.3, "spawned at the start steamer")
+	check(absf(player.global_position.x - room.call("start_position").x) < 0.3, "spawned at the start (beside the start steamer, on the floor)")
 	check_eq(state(), "idle", "idle at rest")
 
 

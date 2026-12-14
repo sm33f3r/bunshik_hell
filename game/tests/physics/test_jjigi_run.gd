@@ -50,10 +50,9 @@ func open_quiet_dining() -> Node3D:
 	return flow.builder.jjigi_nodes[JJIGI_ID] as Node3D
 
 
-## Stands him beside it and presses up.
+## Stands him on its lid and presses up (every 찜기 is solid: it works from the lid and nowhere else).
 func use_it(steamer: Node3D) -> void:
-	await put_on("r_t8", 2.0)
-	await frames(8) # the zone sees him a physics step after he arrives
+	await put_on_lid(steamer)
 	await tap("look_up")
 	await frames(3)
 
@@ -98,7 +97,7 @@ func test_dying_later_respawns_at_the_jjigi_with_full_hearts_and_what_he_had() -
 	DirAccess.remove_absolute(TEMP_SAVE)
 	await die_and_come_back()
 	var spawn: Vector3 = steamer.call("spawn_point")
-	check(absf(player.global_position.x - spawn.x) < 1.0 and on_top_of("r_t8"), "back at the 찜기: " + describe())
+	check(absf(player.global_position.x - spawn.x) < 1.0 and on_lid(steamer), "back on the 찜기's lid: " + describe())
 	check_eq(gs.sodium, 2, "with the 나트륨 he had when he used it")
 	check_eq(gs.sauce, sauce_then, "and the sauce")
 	check(not FileAccess.file_exists(TEMP_SAVE), "respawning saved nothing")
@@ -176,7 +175,7 @@ func test_save_then_reload_through_the_load_function_gives_the_same_game() -> vo
 	player = room.get_node("Player") as CharacterBody3D
 	flow = map.get("flow")
 	await frames(40)
-	check(absf(player.global_position.x - at.x) < 1.0 and on_top_of("r_t8"), "he stands at the saved respawn point: " + describe())
+	check(absf(player.global_position.x - at.x) < 1.0 and on_lid(flow.builder.jjigi_nodes[JJIGI_ID]), "he stands at the saved respawn point, on the lid: " + describe())
 	check(gs.prologue_complete and gs.prologue_intro_seen, "prologue flags")
 	check(gs.tutorial_done and gs.tutorial_prompt_shown, "tutorial flags")
 	check(gs.has_skill("roll") and gs.has_skill("slam"), "skills")

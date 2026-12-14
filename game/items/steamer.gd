@@ -1,35 +1,50 @@
 extends Node3D
-## 찜기 (steamer). Press look_up (W) while standing in its zone: ONE full heal and ONE auto-save,
-## once. It becomes the respawn point, its steam stops and it looks used. After that it does nothing
-## (no heal, no save, no prompt). The kind is data (JjigiDef); the unique id and the place come from
-## the map layout (JjigiPlacement). The test room's 찜기 use def.debug_unlimited: usable again and again.
+## 찜기 (steamer). EVERY 찜기 is a solid, standable prop: a stack of boxes (JjigiDef.parts, bottom up; the last
+## is the lid) he can hop onto, and walk on. He works it by standing ON THE LID and pressing look_up (W / stick
+## up); pressing it anywhere else does nothing. ONE full heal and ONE auto-save, once per save: it becomes the
+## respawn point (he comes back standing on the lid), its steam stops for good and it looks used. After that
+## it does nothing. The steam is harmless: it rises through the lid while the 찜기 is unused, billows when he
+## uses it, and never comes back (also not after a load, when the id is in the save's used list).
+## The kind is data (JjigiDef); the unique id and the place come from the map layout (JjigiPlacement).
+## The test room's 찜기 use def.debug_unlimited: usable again and again.
 ##
-## It saves through SaveSystem (the autoload, or `save_system` when a test injects one).
+## It saves through SaveSystem (the autoload, or `save_system` when a test injects one). A debug-only start
+## (--start-at to a debug_only checkpoint) still moves the respawn point but never writes the save.
+##
+## Node names: Base (StaticBody3D, world layer) with Part_<id> meshes and Shape_<id> boxes, Lid (the lid mesh
+## inside Base), UseZone (Area3D over the lid), Prompt, Puff, Steam.
 
 const GameStateScript := preload("res://systems/game_state.gd")
 const SaveSystemScript := preload("res://systems/save_system.gd")
 const JjigiDefScript := preload("res://items/jjigi_def.gd")
+const JjigiPartDefScript := preload("res://items/jjigi_part_def.gd")
 const Layers := preload("res://systems/layers.gd")
 const GameplayInputScript := preload("res://systems/gameplay_input.gd")
+const HopRouteScript := preload("res://enemies/hop_route.gd")
 
 ## Unique and stable: the save remembers "used" by this id.
 @export var steamer_id: String = ""
 @export var def: JjigiDefScript
-## Where the 떡 appears on respawn, relative to this node.
-@export var spawn_offset: Vector3 = Vector3(1.6, 0.5, 0.0)
+## Game metres per real centimetre of the parts' sizes (the section builder sets it; 0.01 = 1 cm is 1 cm, the test room).
+@export var m_per_cm: float = 0.01
+## The lane's depth (m): the body is never deeper than this.
+@export var lane_depth_m: float = 0.8
 
 var game_state: GameStateScript
 var save_system: SaveSystemScript
 
 var _zone: Area3D
 var _base: StaticBody3D
-var _box_material: StandardMaterial3D
-var _top_material: StandardMaterial3D
+var _lid_mesh: MeshInstance3D
+var _parts: Array[Dictionary] = [] # {"def", "mesh", "material", "bottom", "top"} in metres above the node's origin
+var _lid_material: StandardMaterial3D
 var _puff: MeshInstance3D
 var _puff_material: StandardMaterial3D
 var _prompt: Label3D
 var _steam: CPUParticles3D
 var _tween: Tween
+var _depth_m: float = 0.0
+var _enabled: bool = true
 
 
 func _ready() -> void:
@@ -39,29 +54,9 @@ func _ready() -> void:
 	add_to_group("jjigi")
 	if def == null:
 		def = JjigiDefScript.new()
-	_zone = get_node_or_null("UseZone") as Area3D
-	if _zone != null:
-		_zone.collision_layer = 0
-		_zone.collision_mask = Layers.PLAYER
-	_prompt = get_node_or_null("Prompt") as Label3D
-	if _prompt != null:
-		_prompt.text = def.prompt_text
-	_base = get_node_or_null("Base") as StaticBody3D
-	if _base != null and not def.solid:
-		_base.collision_layer = 0
-	_puff = get_node_or_null("Puff") as MeshInstance3D
-	if _puff != null and _puff.material_override is StandardMaterial3D:
-		_puff_material = (_puff.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-		_puff.material_override = _puff_material
-		_puff.visible = false
-	var box: MeshInstance3D = get_node_or_null("Base/Box") as MeshInstance3D
-	if box != null and box.material_override is StandardMaterial3D:
-		_box_material = (box.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-		box.material_override = _box_material
-	var top: MeshInstance3D = get_node_or_null("SteamTop") as MeshInstance3D
-	if top != null and top.material_override is StandardMaterial3D:
-		_top_material = (top.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-		top.material_override = _top_material
+	_build_body()
+	_build_zone()
+	_build_extras()
 	_build_steam()
 	if game_state == null:
 		game_state = get_node_or_null("/root/GameState") as GameStateScript
@@ -72,27 +67,99 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if _zone == null or game_state == null:
+	if _zone == null or game_state == null or not _enabled:
 		return
-	var near: bool = false
-	for body: Node3D in _zone.get_overlapping_bodies():
-		if body.is_in_group("player"):
-			near = true
-			break
+	var near: bool = standing_on_lid()
 	if _prompt != null:
 		_prompt.visible = near and not is_spent()
 	if near and GameplayInputScript.just_pressed(&"look_up"):
 		activate(game_state)
 
 
-func spawn_point() -> Vector3:
-	return (global_position if is_inside_tree() else position) + spawn_offset
+## Everything it does is on or off (the section's pieces, like every hazard: off, nothing counts and nothing moves).
+## Off: the zone does not work, the steam and the puff stand still.
+func set_enabled(on: bool) -> void:
+	_enabled = on
+	if _steam != null:
+		_steam.speed_scale = 1.0 if on else 0.0
+	if _tween != null and _tween.is_valid():
+		if on:
+			_tween.play()
+		else:
+			_tween.pause()
+	if not on and _prompt != null:
+		_prompt.visible = false
+
+
+func is_enabled() -> bool:
+	return _enabled
 
 
 func _def() -> JjigiDefScript:
 	if def == null:
 		def = JjigiDefScript.new()
 	return def
+
+
+## True while the player stands on the lid: in its zone, on the ground, feet level with the lid's top.
+func standing_on_lid() -> bool:
+	if _zone == null:
+		return false
+	var lid_y: float = lid_top_y()
+	for body: Node3D in _zone.get_overlapping_bodies():
+		if not body.is_in_group("player") or not bool(body.get("grounded")):
+			continue
+		var feet: float = body.global_position.y - float(body.get("body_half_height"))
+		if feet >= lid_y - _def().feet_tolerance_m:
+			return true
+	return false
+
+
+## The top of the lid above this node's origin (metres), and in the world.
+func lid_top_m() -> float:
+	return _def().lid_top_cm() * m_per_cm
+
+
+func lid_top_y() -> float:
+	return (global_position.y if is_inside_tree() else position.y) + lid_top_m()
+
+
+## Where he appears on respawn: standing on the lid, in the middle.
+func spawn_point() -> Vector3:
+	var at: Vector3 = global_position if is_inside_tree() else position
+	return at + Vector3(0.0, lid_top_m() + _def().respawn_lift_m, 0.0)
+
+
+## The x range of the body at its widest, and of the lid (world, metres).
+func body_span() -> Vector2:
+	var x: float = global_position.x if is_inside_tree() else position.x
+	var half: float = _def().widest_cm() * m_per_cm * 0.5
+	return Vector2(x - half, x + half)
+
+
+func lid_span() -> Vector2:
+	var x: float = global_position.x if is_inside_tree() else position.x
+	var half: float = _def().lid_width_cm() * m_per_cm * 0.5
+	return Vector2(x - half, x + half)
+
+
+## The climb, metres: each rise he has to make, from the floor to the first top, then top to top, up to the lid.
+func rises_m() -> Array[float]:
+	var out: Array[float] = []
+	for cm: float in _def().rises_cm():
+		out.append(cm * m_per_cm)
+	return out
+
+
+## The tops he can stand on, as surfaces for a hopping enemy's route: each bare ledge and the lid, solid down to what the
+## 찜기 stands on.
+func route_surfaces() -> Array[HopRouteScript.Surface]:
+	var out: Array[HopRouteScript.Surface] = []
+	var at: Vector3 = global_position if is_inside_tree() else position
+	for surface: Vector3 in _def().surfaces_cm():
+		out.append(HopRouteScript.Surface.new(at.x + surface.x * m_per_cm, at.x + surface.y * m_per_cm,
+			at.y + surface.z * m_per_cm, surface.z * m_per_cm))
+	return out
 
 
 ## True once it has given its heal and save and will not give them again (never for a debug_unlimited one).
@@ -106,7 +173,8 @@ func steam_on() -> bool:
 
 
 ## Full heal + auto-save + respawn point, the first time only. False (nothing happened) if refused:
-## the 떡 is dead, or it was used already.
+## the 떡 is dead, or it was used already. (Where he stands is the caller's business: _physics_process only
+## calls it with him on the lid.)
 func activate(state: GameStateScript) -> bool:
 	if state == null or state.is_dead():
 		return false
@@ -115,7 +183,7 @@ func activate(state: GameStateScript) -> bool:
 		return false
 	if not state.use_jjigi(steamer_id, spawn_point(), again):
 		return false
-	if _def().saves:
+	if _def().saves and not state.debug_only_start:
 		_save(state)
 	_play_feedback()
 	_refresh_look()
@@ -136,7 +204,94 @@ func _on_state_changed(_id: String) -> void:
 	_refresh_look()
 
 
-# --- Look ---------------------------------------------------------------------------------------------
+# --- Body ---------------------------------------------------------------------------------------------
+
+func _build_body() -> void:
+	_depth_m = _def().depth_cm * m_per_cm if _def().depth_cm > 0.0 else _def().widest_cm() * m_per_cm
+	if lane_depth_m > 0.0:
+		_depth_m = minf(_depth_m, lane_depth_m)
+	_base = StaticBody3D.new()
+	_base.name = "Base"
+	_base.collision_layer = Layers.WORLD
+	_base.collision_mask = 0
+	add_child(_base)
+	var bottom: float = 0.0
+	for part: JjigiPartDefScript in _def().built_parts():
+		var width: float = part.width_cm * m_per_cm
+		var height: float = part.height_cm * m_per_cm
+		var size: Vector3 = Vector3(width, height, _depth_m)
+		var shape: CollisionShape3D = CollisionShape3D.new()
+		shape.name = "Shape_%s" % part.id
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = size
+		shape.shape = box
+		shape.position = Vector3(0.0, bottom + height * 0.5, 0.0)
+		_base.add_child(shape)
+		var mesh: MeshInstance3D = MeshInstance3D.new()
+		mesh.name = "Lid" if part.is_lid else "Part_%s" % part.id
+		var box_mesh: BoxMesh = BoxMesh.new()
+		box_mesh.size = size
+		mesh.mesh = box_mesh
+		var material: StandardMaterial3D = StandardMaterial3D.new()
+		material.roughness = 0.2 if part.is_lid else 0.7
+		material.albedo_color = _def().lid_color if part.is_lid else part.color
+		mesh.material_override = material
+		mesh.position = shape.position
+		_base.add_child(mesh)
+		if part.is_lid:
+			_lid_mesh = mesh
+			_lid_material = material
+		_parts.append({"def": part, "mesh": mesh, "material": material, "bottom": bottom, "top": bottom + height})
+		bottom += height
+
+
+func _build_zone() -> void:
+	_zone = Area3D.new()
+	_zone.name = "UseZone"
+	_zone.collision_layer = 0
+	_zone.collision_mask = Layers.PLAYER
+	_zone.monitorable = false
+	add_child(_zone)
+	var below: float = _def().zone_below_m
+	var height: float = below + _def().zone_height_m
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.name = "CollisionShape3D"
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(_def().lid_width_cm() * m_per_cm, height, _depth_m)
+	shape.shape = box
+	shape.position = Vector3(0.0, lid_top_m() - below + height * 0.5, 0.0)
+	_zone.add_child(shape)
+
+
+func _build_extras() -> void:
+	var lid_width: float = _def().lid_width_cm() * m_per_cm
+	_prompt = Label3D.new()
+	_prompt.name = "Prompt"
+	_prompt.text = _def().prompt_text
+	_prompt.visible = false
+	_prompt.pixel_size = _def().prompt_pixel_size
+	_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_prompt.no_depth_test = true
+	_prompt.font_size = 96
+	_prompt.position = Vector3(0.0, lid_top_m() + _def().zone_height_m + 0.4, 0.0)
+	add_child(_prompt)
+	_puff = MeshInstance3D.new()
+	_puff.name = "Puff"
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radial_segments = 16
+	sphere.rings = 8
+	sphere.radius = maxf(lid_width, 0.5) * 0.5
+	sphere.height = maxf(lid_width, 0.5)
+	_puff.mesh = sphere
+	_puff_material = StandardMaterial3D.new()
+	_puff_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_puff_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_puff_material.albedo_color = Color(1, 1, 1, 0.8)
+	_puff.material_override = _puff_material
+	_puff.position = Vector3(0.0, lid_top_m() + sphere.height * 0.3, 0.0)
+	_puff.visible = false
+	add_child(_puff)
+
 
 func _build_steam() -> void:
 	_steam = CPUParticles3D.new()
@@ -160,8 +315,11 @@ func _build_steam() -> void:
 	_steam.initial_velocity_min = _def().steam_rise_mps * 0.7
 	_steam.initial_velocity_max = _def().steam_rise_mps
 	_steam.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_steam.emission_box_extents = Vector3(0.35, 0.02, 0.25)
-	_steam.position = Vector3(0.0, 0.98, 0.0)
+	var spread: float = _def().lid_width_cm() * m_per_cm * 0.5 * _def().steam_spread_fraction
+	_steam.emission_box_extents = Vector3(spread, 0.02, minf(spread, _depth_m * 0.5))
+	# Out of the lid: it starts inside the lid's slab and rises through it.
+	var lid_part: JjigiPartDefScript = _def().built_parts()[-1]
+	_steam.position = Vector3(0.0, lid_top_m() - lid_part.height_cm * m_per_cm * 0.5, 0.0)
 	_steam.emitting = true
 	add_child(_steam)
 
@@ -175,15 +333,18 @@ func _refresh_look() -> void:
 	if _prompt != null and spent:
 		_prompt.visible = false
 	var d: JjigiDefScript = _def()
-	if _box_material != null:
-		_box_material.albedo_color = d.used_body_color if spent else d.body_color
-	if _top_material != null:
+	for entry: Dictionary in _parts:
+		var part: JjigiPartDefScript = entry["def"]
+		if part.is_lid:
+			continue
+		(entry["material"] as StandardMaterial3D).albedo_color = part.color.lerp(d.used_body_color, d.used_blend) if spent else part.color
+	if _lid_material != null:
 		var lid: Color = d.used_lid_color if spent else d.lid_color
-		_top_material.albedo_color = lid
-		_top_material.emission = lid
-		_top_material.emission_enabled = true
+		_lid_material.albedo_color = lid
+		_lid_material.emission = lid
+		_lid_material.emission_enabled = true
 		var is_point: bool = game_state != null and game_state.checkpoint_id == steamer_id
-		_top_material.emission_energy_multiplier = d.used_glow if spent else (d.active_glow if is_point else d.idle_glow)
+		_lid_material.emission_energy_multiplier = d.used_glow if spent else (d.active_glow if is_point else d.idle_glow)
 
 
 func _play_feedback() -> void:
@@ -198,3 +359,5 @@ func _play_feedback() -> void:
 	_tween.tween_property(_puff, "scale", Vector3.ONE * 1.8, _def().feedback_time)
 	_tween.tween_property(_puff_material, "albedo_color:a", 0.0, _def().feedback_time)
 	_tween.chain().tween_callback(func() -> void: _puff.visible = false)
+	if not _enabled:
+		_tween.pause()

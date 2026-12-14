@@ -1,0 +1,69 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/jjigi_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://items/jjigi_part_def.gd" id="2_part"]
+
+; The pre-boss 찜기 (map01_kitchen_preboss): a stacked COMMERCIAL steamer on a low burner base. Real size 🔍: 45 cm wide at the
+; base, 40 cm tall in all (x 17.45: 7.85 m by 6.98 m): burner base 8 cm, three tiers of 8 cm and a lid of 8 cm, each part 8 cm
+; narrower than the one under it, so every top is a 4 cm (0.70 m) ledge and the tops form a staircase of five rises of 8 cm
+; (1.40 m each; a safe jump is 1.87 m, checked in progress_graph.gd jjigi_problems). Solid and standable; he works it by
+; standing on the lid and pressing up. Every number here is 🟡 (gray box).
+
+[sub_resource type="Resource" id="part_burner"]
+script = ExtResource("2_part")
+id = "burner"
+width_cm = 45.0
+height_cm = 8.0
+color = Color(0.22, 0.22, 0.25, 1)
+
+[sub_resource type="Resource" id="part_tier1"]
+script = ExtResource("2_part")
+id = "tier1"
+width_cm = 37.0
+height_cm = 8.0
+color = Color(0.7, 0.72, 0.76, 1)
+
+[sub_resource type="Resource" id="part_tier2"]
+script = ExtResource("2_part")
+id = "tier2"
+width_cm = 29.0
+height_cm = 8.0
+color = Color(0.62, 0.64, 0.69, 1)
+
+[sub_resource type="Resource" id="part_tier3"]
+script = ExtResource("2_part")
+id = "tier3"
+width_cm = 21.0
+height_cm = 8.0
+color = Color(0.54, 0.56, 0.61, 1)
+
+[sub_resource type="Resource" id="part_lid"]
+script = ExtResource("2_part")
+id = "lid"
+width_cm = 13.0
+height_cm = 8.0
+is_lid = true
+
+[resource]
+script = ExtResource("1_def")
+id = "jjigi_preboss"
+heals_once = true
+saves = true
+debug_unlimited = false
+parts = Array[ExtResource("2_part")]([SubResource("part_burner"), SubResource("part_tier1"), SubResource("part_tier2"), SubResource("part_tier3"), SubResource("part_lid")])
+depth_cm = 45.0
+respawn_lift_m = 0.4
+zone_height_m = 1.2
+zone_below_m = 0.12
+feet_tolerance_m = 0.25
+used_blend = 0.75
+body_color = Color(0.7, 0.72, 0.76, 1)
+used_body_color = Color(0.2, 0.2, 0.22, 1)
+lid_color = Color(0.88, 0.95, 1, 1)
+used_lid_color = Color(0.3, 0.3, 0.32, 1)
+steam_amount = 20
+steam_lifetime_s = 2.0
+steam_rise_mps = 2.6
+steam_puff_size_m = 1.4
+steam_spread_fraction = 0.7
+prompt_pixel_size = 0.012

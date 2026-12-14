@@ -70,6 +70,20 @@ func on_top_of(id: String) -> bool:
 		and absf(feet_y() - p.top) < 0.15
 
 
+## Stands him ON the lid of a 찜기 (a built node), grounded: the only place it works from.
+func put_on_lid(steamer: Node3D) -> void:
+	teleport(steamer.global_position.x, steamer.call("lid_top_y") + 0.4)
+	await until(func() -> bool: return player.get("grounded"), 90)
+	await frames(6) # the zone sees him a physics step after he arrives
+
+
+## Standing on a 찜기's lid (grounded, feet level with the lid's top, over the lid).
+func on_lid(steamer: Node3D) -> bool:
+	var span: Vector2 = steamer.call("lid_span")
+	return player.get("grounded") and player.global_position.x >= span.x and player.global_position.x <= span.y \
+		and absf(feet_y() - float(steamer.call("lid_top_y"))) < 0.15
+
+
 func clear_enemies() -> void:
 	for node: Node in tree.get_nodes_in_group("enemies"):
 		if is_instance_valid(node) and node.get("alive"):

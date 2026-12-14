@@ -8,4 +8,3 @@ id = "jjigi_test_room"
 heals_once = true
 saves = false
 debug_unlimited = true
-solid = true

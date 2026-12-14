@@ -114,6 +114,49 @@ func hop_to(edge_x: float, to_id: String, max_frames: int = 240) -> bool:
 	return landed
 
 
+## Standing on a 찜기's lid (grounded, feet level with its top, over it).
+func on_lid(steamer: Node3D) -> bool:
+	var span: Vector2 = steamer.call("lid_span")
+	return player.get("grounded") and player.global_position.x >= span.x and player.global_position.x <= span.y \
+		and absf(feet_y() - float(steamer.call("lid_top_y"))) < 0.15
+
+
+## The 찜기 standing on a table (null when there is none): it is solid now, so the run goes over it.
+func jjigi_on(table: LayoutGeometryScript.Placed) -> Node3D:
+	for id: Variant in flow.builder.jjigi_nodes:
+		if flow.layout.find_jjigi(String(id)).platform_id == table.def.id:
+			return flow.builder.jjigi_nodes[id] as Node3D
+	return null
+
+
+## Runs right at a 찜기, jumps onto its lid, then walks off its right side onto the table again. True if he did both.
+func over_the_jjigi(steamer: Node3D, table: LayoutGeometryScript.Placed, max_frames: int = 400) -> bool:
+	var body: Vector2 = steamer.call("body_span")
+	Input.action_press("move_right")
+	var jumped: bool = false
+	var jump_frame: int = 0
+	var on_it: bool = false
+	for i: int in max_frames:
+		await tree.physics_frame
+		if not jumped and player.global_position.x >= body.x - 0.6:
+			Input.action_press("jump")
+			jumped = true
+			jump_frame = i
+		if jumped and i - jump_frame == 26:
+			Input.action_release("jump")
+		if on_lid(steamer):
+			on_it = true
+			break
+	Input.action_release("jump")
+	if not on_it:
+		Input.action_release("move_right")
+		return false
+	await until(func() -> bool: return player.global_position.x > body.y + 0.3 and on_top_of(table.def.id), max_frames)
+	Input.action_release("move_right")
+	await frames(6)
+	return on_top_of(table.def.id)
+
+
 ## Walks right along the platform he stands on until x >= `x` (no jumping).
 func walk_to(x: float, max_frames: int = 600) -> void:
 	Input.action_press("move_right")
@@ -157,6 +200,11 @@ func test_a_scripted_run_along_the_tables_reaches_the_kitchen_front_over_the_req
 		if i == tables.size() - 1:
 			break
 		var next_table: LayoutGeometryScript.Placed = tables[i + 1]
+		var steamer: Node3D = jjigi_on(table)
+		if steamer != null:
+			check(await over_the_jjigi(steamer, table), "%s: up onto the 찜기's lid and down off it: %s" % [table.def.id, describe()])
+			if not on_top_of(table.def.id):
+				break
 		var box: LayoutGeometryScript.Placed = box_on(table)
 		if box != null:
 			# A napkin box stands at the end of the table: he goes over it (and over the required sill).

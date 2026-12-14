@@ -23,7 +23,7 @@ func after_each() -> void:
 	await super()
 
 
-## The quiet dining room, hurt, standing beside the 찜기.
+## The quiet dining room, hurt, standing on the 찜기's lid (the only place it works from).
 func beside_jjigi() -> Node3D:
 	saves = tree.root.get_node("SaveSystem")
 	real_path = saves.get("save_path")
@@ -32,10 +32,11 @@ func beside_jjigi() -> Node3D:
 	await open_dining()
 	clear_enemies()
 	hazards_off(["chopsticks.gd", "giant_foot.gd", "gum_patch.gd"])
-	await put_on("r_t8", 2.0)
+	var steamer: Node3D = flow.builder.jjigi_nodes[JJIGI_ID] as Node3D
+	await put_on_lid(steamer)
 	await frames(8)
 	gs.call("take_damage", 9)
-	return flow.builder.jjigi_nodes[JJIGI_ID] as Node3D
+	return steamer
 
 
 ## The quiet dining room, standing in front of the kitchen door.

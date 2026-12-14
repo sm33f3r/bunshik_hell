@@ -374,7 +374,7 @@ func test_the_shelf_is_an_optional_branch_out_of_every_jump_with_a_way_down_and_
 	var closed: MapLayoutScript = layout.duplicate(true) as MapLayoutScript
 	for p: Resource in closed.section("kitchen_k4").platforms:
 		if p.id == "k4_shelf":
-			p.length_cm = 52.0
+			p.length_cm = 235.0 # runs past the floor's end (the floor is 471 cm since the pre-boss 찜기)
 	check("no open floor beyond" in " ".join(ProgressGraphScript.fryer_problems(closed, _placed(closed), reach)), "a shelf with no floor to drop onto is caught")
 
 

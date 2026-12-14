@@ -106,7 +106,7 @@ func wait_in_zone(zone: Node3D) -> bool:
 
 func test_everything_the_map_built_stands_still_in_both_menus_and_then_carries_on() -> void:
 	await open_dining()
-	await put_on("r_t8", 2.0)
+	await put_on("r_t8", 8.0) # past the 찜기 (it is solid and stands at 1.3..5.7 m)
 	await frames(120)
 	for action: String in MENUS:
 		var running: Dictionary = snapshot()
@@ -236,7 +236,7 @@ func test_dying_respawning_and_the_rebuild_work_and_the_new_content_pauses_too()
 
 func test_restart_from_the_pause_menu_rebuilds_and_runs() -> void:
 	await open_dining()
-	await put_on("r_t8", 2.0)
+	await put_on("r_t8", 8.0)
 	await open_menu("pause")
 	await frames(MENU_FRAMES)
 	await tap("ui_down")
