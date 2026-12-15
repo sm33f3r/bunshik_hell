@@ -85,3 +85,11 @@ extends Resource
 @export_enum("right", "left") var side: String = "right"
 @export var top_drop_cm: float = 9.0
 @export var bottom_rise_cm: float = 8.0
+
+@export_group("Route flags")
+## A stand-in step of the way (a stack of binders up to a desk) that a later task replaces with the real one. A marker in the data only:
+## the checks and the tests find every platform that carries it (ProgressGraph.loft_problems).
+@export var temporary_step: bool = false
+## A solid block that shuts the floor lane under it for good (a tall cabinet). The stretch of floor beyond it is reached by a
+## one-way drop only, so it needs no way back up: a floor lane is checked up to the first such block.
+@export var closes_floor: bool = false

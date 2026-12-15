@@ -470,8 +470,8 @@ func test_the_only_way_on_is_boxes_rim_basket_rim_basket_rim_and_down_to_the_rig
 	Input.action_release("move_right")
 	check(player.global_position.x > f.right_x and absf(feet_y() - floor_top) < 0.15, "down on the open floor right of the fryer: " + describe())
 	check_eq(hearts(), 14, "and never touched the oil on the way")
-	await walk_to(plat("k4_floor").right - 3.0)
-	check(player.global_position.x > f.right_x + 2.0, "walking on towards the end wall")
+	await walk_to(plat("k4_loft").left - 1.0)
+	check(player.global_position.x > f.right_x + 2.0 and player.global_position.x < plat("k4_loft").left, "walking on to the foot of the manager's loft (the floor is closed ahead since 3c-iii-a2-1)")
 
 
 func test_riding_a_basket_down_puts_him_in_the_oil_and_the_first_tick_is_a_quarter_second_in() -> void:

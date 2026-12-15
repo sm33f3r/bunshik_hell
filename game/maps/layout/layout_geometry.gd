@@ -567,9 +567,30 @@ static func _validate_one_lane(lane: Placed, placed: Array[Placed], reach: JumpR
 	if is_door_room(lane, placed, layout):
 		return
 	# A side worker closes the floor: every stretch of it needs its own way back up.
-	for stretch: Placed in lane_stretches(lane, placed, layout, reach.m_per_cm):
+	for stretch: Placed in lane_stretches(open_part(lane, placed), placed, layout, reach.m_per_cm):
 		_validate_way_up(stretch, placed, reach, spacing, problems)
 
+
+
+## The part of a floor lane he can walk to from its left end: up to the first block flagged `closes_floor` (a tall cabinet that shuts the
+## floor for good). The floor beyond it is reached by a one-way drop only and needs no way back up (ProgressGraph.loft_def_problems checks the drop).
+static func open_part(lane: Placed, placed: Array[Placed]) -> Placed:
+	var cut: float = lane.right
+	for p: Placed in placed:
+		if p.def.closes_floor and p.left > lane.left - EPS and p.right <= lane.right + EPS and p.section_id == lane.section_id:
+			cut = minf(cut, p.left)
+	if cut >= lane.right - EPS:
+		return lane
+	var out: Placed = Placed.new()
+	out.def = lane.def
+	out.section_id = lane.section_id
+	out.index = lane.index
+	out.chain = false
+	out.left = lane.left
+	out.right = cut
+	out.top = lane.top
+	out.thickness = lane.thickness
+	return out
 
 static func _validate_way_up(lane: Placed, placed: Array[Placed], reach: JumpReachScript, spacing: float, problems: Array[String]) -> void:
 	# The way back up: BFS over hops from the floor to a table.

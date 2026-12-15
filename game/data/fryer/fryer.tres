@@ -17,7 +17,7 @@
 ; 8 cm, 2 vats of 28 cm, 80 cm in all), 35 cm high over the stand (stand top 55 cm, 3 cm slab), 60 cm front to back;
 ; the oil 7 cm under the rim, 25 cm deep; the cook 170 cm, clogs 28 x 9 cm.
 ; 🟡: he floats 1.5 cm under the oil's surface; burns 0.25 s after getting in, then every 1.0 s, 1 heart (2 half-hearts);
-; the spawner (6-10 s, at most 3 alive, 1.0 s bubbles, 60/30/10, landing ranges, arc 30 cm over the rims).
+; the spawner (6-10 s, at most 3 alive, 1.0 s bubbles, 60/30/10, landing ranges (the right one 164..186 cm from rim 1: after the boxes back up to rim 3, before the manager's loft; 3c-iii-a2-1), arc 30 cm over the rims).
 ; Task 3c-ii-e1: the stand is a solid cabinet (floor to fryer, `cabinet`): the only way on is over the top, rim 1, basket A, rim 2,
 ; basket B, rim 3, down to the right. 🔍 a fry basket 13 x 25 cm (wire floor 1 cm, sides 3.5 cm, handle 22 cm out and 12 cm up),
 ; its floor 1.5 cm under the rim top when up, the cook's left hand lifts and shakes it by the handle. 🟡 cycle up 4.0, rattle 0.5,
@@ -58,7 +58,7 @@ weights = {
 "fried_small": 60.0
 }
 piece_defs = Array[ExtResource("8_edef")]([ExtResource("5_small"), ExtResource("6_medium"), ExtResource("7_large")])
-landing_ranges_cm = Array[Vector2]([Vector2(-115, -90), Vector2(90, 125)])
+landing_ranges_cm = Array[Vector2]([Vector2(-115, -90), Vector2(164, 186)])
 apex_over_rim_cm = 30.0
 wall_margin_cm = 5.0
 active_range_m = 45.0

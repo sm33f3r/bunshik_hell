@@ -129,7 +129,7 @@ func _drive(sp: SpawnerScript, seconds: float, alive: int = 0) -> void:
 
 # --- The layout -------------------------------------------------------------------------------------
 
-func test_k4_follows_k3_with_the_end_wall_and_adds_the_fryers_and_the_pre_boss_floor_and_the_numbers_are_reported() -> void:
+func test_k4_follows_k3_with_the_end_wall_and_adds_the_fryers_the_loft_and_the_arena_floor_and_the_numbers_are_reported() -> void:
 	var layout: MapLayoutScript = _layout()
 	var ids: Array[String] = []
 	for section: Resource in layout.sections:
@@ -143,8 +143,10 @@ func test_k4_follows_k3_with_the_end_wall_and_adds_the_fryers_and_the_pre_boss_f
 	var k4: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_floor")
 	var start: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "kitchen_room_floor")
 	var added: float = k4.right - k3.right
-	# K4 itself was 294 cm of floor (49.9 m); the pre-boss 찜기's stretch (3c-iii-a) added 177 cm (30.9 m) of floor on the right.
-	var fryers_part: float = added - 177.0 * _m()
+	# K4 itself was 294 cm of floor (49.9 m); 3c-iii-a added 177 cm on the right; 3c-iii-a2-1 made the floor 880 cm (the manager's loft of 450 cm, then
+	# 86 cm = 15 m of open arena), so the curtain and fryers part is the first 294 cm.
+	check(absf(added - (880.0 - 8.0) * _m()) < 0.01, "K4 is 880 cm of floor (8 cm overlapping K3's): %.1f m" % added)
+	var fryers_part: float = added - (880.0 - 294.0) * _m()
 	check(fryers_part >= 45.0 and fryers_part <= 55.0, "the curtain and fryers still add 45-55 m: %.1f m" % fryers_part)
 	check(absf(k4.left - (k3.right - 8.0 * _m())) < 0.01, "its floor carries on from K3's (8 cm overlap)")
 	check_eq(k4.top, k3.top, "at the same height")

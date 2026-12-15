@@ -332,7 +332,7 @@ func test_the_fixed_flick_reaches_the_shelf_from_anywhere_on_the_head_and_a_weak
 	check_eq(same["x"], middle["x"], "the arc is the same every time (no random)")
 
 
-func test_the_shelf_is_an_optional_branch_out_of_every_jump_with_a_way_down_and_a_slot_for_the_ddeok() -> void:
+func test_the_shelf_is_the_required_way_on_out_of_every_jump_with_the_loft_up_from_it_and_a_slot_for_the_ddeok() -> void:
 	var layout: MapLayoutScript = _layout()
 	var placed: Array[LayoutGeometryScript.Placed] = _placed(layout)
 	var reach: JumpReachScript = _reach()
@@ -342,17 +342,20 @@ func test_the_shelf_is_an_optional_branch_out_of_every_jump_with_a_way_down_and_
 	var rims: Array[LayoutGeometryScript.Placed] = _rims(placed)
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_floor")
 	var m: float = _m()
-	check(shelf != null and not shelf.chain and not shelf.def.main_path, "the shelf is off the way (optional)")
+	check(shelf != null and not shelf.chain and not shelf.def.main_path, "the shelf is off the hop chain (only the flick gets there; since 3c-iii-a2-1 it is the way on)")
 	check(absf((shelf.top - rims[0].top) - 40.0 * m) < 0.01, "its top is 40 cm over the rims (130 cm over the floor)")
 	check(shelf.top - rims[0].top > reach.jump_height + def.basket.toss_up_mps * def.basket.toss_up_mps / (2.0 * reach.tuning.gravity) + 1.0,
 		"out of a jump and a basket's toss: %.2f m over the rim, jump %.2f m" % [shelf.top - rims[0].top, reach.jump_height])
 	for p: LayoutGeometryScript.Placed in placed:
-		if p != shelf and p.def.kind != "floor" and p.def.kind != "existing":
-			check(not LayoutGeometryScript.can_hop(p, shelf, reach), "no plain hop from '%s'" % p.def.id)
+		if p != shelf and p.def.kind != "floor" and p.def.kind != "existing" and p.top <= shelf.top:
+			check(not LayoutGeometryScript.can_hop(p, shelf, reach), "no plain hop onto the shelf from '%s'" % p.def.id)
 	check(shelf.left > rims[2].right and shelf.right > rims[2].right + 1.0, "it starts right of the fryer and runs past it")
-	check(lane.right >= shelf.right + 1.0 and lane.top < shelf.top, "open floor beyond its right end to drop onto, %.2f m of it" % (lane.right - shelf.right))
-	print("      [K4e2] the shelf: top %.0f cm over the floor, %.0f cm long, %.0f..%.0f cm from the fryer's left end; the drop to the floor %.2f m" % [
-		(shelf.top - lane.top) / m, shelf.length() / m, (shelf.left - rims[0].left) / m, (shelf.right - rims[0].left) / m, shelf.top - lane.top])
+	check(shelf.length() > 36.0 * m, "longer than before (96 cm): the filing cabinet's drawers stand on its right end")
+	var cab: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_cab_1")
+	check(cab != null and cab.left >= shelf.left and cab.right <= shelf.right, "the first drawer is on the shelf")
+	print("      [K4e2] the shelf: top %.0f cm over the floor, %.0f cm long, %.0f..%.0f cm from the fryer's left end; the way on is up the filing cabinet to the loft (%.2f m over the floor)" % [
+		(shelf.top - lane.top) / m, shelf.length() / m, (shelf.left - rims[0].left) / m, (shelf.right - rims[0].left) / m,
+		LayoutGeometryScript.find(placed, "k4_loft").top - lane.top])
 	var slot: Resource = null
 	for marker: Resource in layout.section("kitchen_k4").markers:
 		if marker.id == h.shelf_marker_id:
@@ -361,7 +364,7 @@ func test_the_shelf_is_an_optional_branch_out_of_every_jump_with_a_way_down_and_
 	var no_slot: MapLayoutScript = layout.duplicate(true) as MapLayoutScript
 	no_slot.section("kitchen_k4").markers.clear()
 	check("hidden-spot slot" in " ".join(ProgressGraphScript.fryer_problems(no_slot, _placed(no_slot), reach)), "a layout without the slot is caught")
-	# The shelf goes down in the graph's eyes: the whole map still passes (the required route is untouched).
+	# The whole map passes with the shelf as the way on.
 	var graph: Array[String] = ProgressGraphScript.problems(layout, placed, reach, load(MapFlowScript.WHEEL_DEF_PATH))
 	check(graph.is_empty(), "the progress graph passes: " + str(graph))
 	# A shelf that is too low is caught (a jump from a basket's toss gets there).
@@ -370,12 +373,18 @@ func test_the_shelf_is_an_optional_branch_out_of_every_jump_with_a_way_down_and_
 		if p.id == "k4_shelf":
 			p.rise_cm = 12.0
 	check(not ProgressGraphScript.fryer_problems(low, _placed(low), reach).is_empty(), "a low shelf is caught: " + str(ProgressGraphScript.fryer_problems(low, _placed(low), reach).slice(0, 2)))
-	# A shelf with no floor beyond its right end has no way down.
+	# A shelf on the hop chain would be counted as reachable by hops: caught.
+	var chained: MapLayoutScript = layout.duplicate(true) as MapLayoutScript
+	for p: Resource in chained.section("kitchen_k4").platforms:
+		if p.id == "k4_shelf":
+			p.main_path = true
+	check("hop chain" in " ".join(ProgressGraphScript.fryer_problems(chained, _placed(chained), reach)), "a shelf on the hop chain is caught")
+	# A shelf pushed past the floor's end is not over the floor lane.
 	var closed: MapLayoutScript = layout.duplicate(true) as MapLayoutScript
 	for p: Resource in closed.section("kitchen_k4").platforms:
 		if p.id == "k4_shelf":
-			p.length_cm = 235.0 # runs past the floor's end (the floor is 471 cm since the pre-boss 찜기)
-	check("no open floor beyond" in " ".join(ProgressGraphScript.fryer_problems(closed, _placed(closed), reach)), "a shelf with no floor to drop onto is caught")
+			p.length_cm = 900.0 # runs past the floor's end (880 cm)
+	check("not over the floor lane" in " ".join(ProgressGraphScript.fryer_problems(closed, _placed(closed), reach)), "a shelf beyond the floor is caught")
 
 
 func test_the_basket_route_is_still_required_and_the_oil_exit_rule_still_holds() -> void:

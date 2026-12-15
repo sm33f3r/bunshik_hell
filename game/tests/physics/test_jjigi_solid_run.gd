@@ -12,6 +12,9 @@ const SaveSystemScript := preload("res://systems/save_system.gd")
 const START_ID := "kitchen_preboss_start"
 const DINING_ID := "map01_dining_mid"
 const PREBOSS_ID := "map01_kitchen_preboss"
+const DESK_ROUTE: Array[String] = ["k4_cab_1", "k4_cab_2", "k4_cab_3", "k4_cab_4", "k4_loft", "k4_binder_1", "k4_binder_2", "k4_binder_3",
+	"k4_binder_4", "k4_binder_5", "k4_binder_6", "k4_binder_7", "k4_desk"]
+const PREBOSS_DEF := "res://data/jjigi/jjigi_preboss.tres"
 const SEED: int = 4242
 const TEMP_DIR := "user://test_jjigi_solid_run"
 const TEMP_SAVE := "user://test_jjigi_solid_run/slot.json"
@@ -109,6 +112,8 @@ func die_and_come_back() -> void:
 ## Holds right and hops (jump held for 26 frames, then let go) until he stands on the lid: how a player climbs a staircase of
 ## ledges. Returns the number of jumps it took, or -1 when he did not get there.
 func climb_onto_lid(steamer: Node3D, max_frames: int = 900) -> int:
+	if not on_top_of("k4_desk") and not on_lid(steamer) and feet_y() < plat("k4_loft").top - 0.5:
+		check(await climb_route(DESK_ROUTE), "up the filing cabinet, over the loft and up the binders to the desk: " + describe())
 	Input.action_press("move_right")
 	var jumps: int = 0
 	var since: int = -1
@@ -214,10 +219,12 @@ func test_death_after_using_the_dining_steamer_puts_him_back_standing_on_its_lid
 
 # --- The pre-boss one -------------------------------------------------------------------------------
 
-func test_the_pre_boss_steamer_is_a_wall_from_the_floor_and_a_staircase_he_climbs_with_jumps() -> void:
+func test_the_pre_boss_steamer_is_a_wall_from_the_desk_and_a_staircase_he_climbs_with_jumps() -> void:
 	var steamer: Node3D = await open_preboss()
 	var body: Vector2 = steamer.call("body_span")
-	check(absf(feet_y() - plat("k4_floor").top) < 0.15 and player.global_position.x < body.x - 3.0, "he starts on the floor a few metres before it: " + describe())
+	check(on_top_of("k4_shelf") and plat("k4_cab_1").left - player.global_position.x > 3.0, "he starts on the shelf, before the filing cabinet: " + describe())
+	check(await climb_route(DESK_ROUTE), "up the cabinet, over the loft and up the binders to the desk: " + describe())
+	check(on_top_of("k4_desk") and player.global_position.x < body.x - 1.0, "on the desk, left of the 부르스타: " + describe())
 	# Solid: running at it without jumping stops him at its side.
 	Input.action_press("move_right")
 	await frames(240)
@@ -250,7 +257,7 @@ func test_using_the_pre_boss_steamer_in_a_real_run_heals_saves_and_death_puts_hi
 	var billow: MeshInstance3D = steamer.get_node("Puff") as MeshInstance3D
 	await frames(120)
 	check(not billow.visible and hearts() == 14, "the billow ended and never hurt")
-	await put_on("k4_floor", 6.0)
+	await put_on("k4_loft", 6.0)
 	DirAccess.remove_absolute(TEMP_SAVE)
 	await die_and_come_back()
 	check(on_lid(steamer), "dead and back: standing on the lid: " + describe())
@@ -276,7 +283,7 @@ func test_a_debug_only_start_moves_the_respawn_point_but_saves_nothing() -> void
 func test_up_on_a_lower_tier_next_to_the_lid_does_nothing() -> void:
 	var steamer: Node3D = await open_preboss(true)
 	gs.call("take_damage", 6)
-	var tier3_top: float = steamer.global_position.y + 4.0 * 8.0 * flow.builder.m_per_cm
+	var tier3_top: float = steamer.global_position.y + (load(PREBOSS_DEF).lid_top_cm() - 8.0) * flow.builder.m_per_cm
 	teleport(steamer.global_position.x - 13.0 * flow.builder.m_per_cm * 0.5 - 0.4, tier3_top + 0.4)
 	await until(func() -> bool: return player.get("grounded"), 90)
 	await frames(6)

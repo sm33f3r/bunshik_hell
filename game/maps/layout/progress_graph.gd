@@ -669,10 +669,11 @@ static func fryer_route_problems(def: Resource, placed: Array[LayoutGeometryScri
 	return out
 
 
-## One readable line per problem of the cook's right hand and the high shelf (empty = none; task 3c-ii-e2): its numbers, the skimmer's
-## head never meets its basket, standing on it is not being in the oil, the shelf is out of every jump (and a toss's), it is
-## off the way, ends in a drop to open floor ahead of where the basket route lands, the flick (the fixed launch of the data, from
-## wherever he can stand on the head) lands on it clear of its side, and its DDEOK slot is named in the layout.
+## One readable line per problem of the cook's right hand and the high shelf (empty = none; task 3c-ii-e2, changed in 3c-iii-a2-1): its numbers, the
+## skimmer's head never meets its basket, standing on it is not being in the oil, the shelf is out of every jump (and a toss's) and off the hop
+## chain (the flick is the ONLY way onto it, and since 3c-iii-a2-1 the shelf is the REQUIRED way on: the loft is up from it, see loft_problems),
+## it ends ahead of where the basket route lands, the flick (the fixed launch of the data, from wherever he can stand on the head) lands on it
+## clear of its side, and its DDEOK slot is named in the layout.
 static func fryer_hand_problems(def: Resource, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
 		rims: Array[LayoutGeometryScript.Placed], label: String, layout: MapLayoutScript = null) -> Array[String]:
 	var out: Array[String] = []
@@ -704,32 +705,27 @@ static func fryer_hand_problems(def: Resource, placed: Array[LayoutGeometryScrip
 		out.append("%s: no shelf platform '%s'" % [label, hand.shelf_platform_id])
 		return out
 	if shelf.chain or shelf.def.main_path:
-		out.append("%s: the shelf '%s' is on the way (it is an optional shortcut)" % [label, shelf.def.id])
+		out.append("%s: the shelf '%s' is on the hop chain (it is reached by the flick only: the graph must not count a hop onto it)" % [label, shelf.def.id])
 	var toss_up: float = 0.0
 	if basket != null:
 		toss_up = float(basket.toss_up_mps) * float(basket.toss_up_mps) / (2.0 * reach.tuning.gravity)
 	for p: LayoutGeometryScript.Placed in placed:
 		if p == shelf or p.def.kind == "existing" or p.right < shelf.left - reach.jump_distance - 1.0 or p.left > shelf.right + reach.jump_distance + 1.0:
 			continue
-		if p.def.kind != "floor" and LayoutGeometryScript.can_hop(p, shelf, reach):
+		if p.def.kind != "floor" and p.top <= shelf.top and LayoutGeometryScript.can_hop(p, shelf, reach):
 			out.append("%s: the shelf can be reached by a plain hop from '%s'" % [label, p.def.id])
 		if shelf.top - p.top <= reach.jump_height + toss_up and p.def.kind != "floor" and p.top <= shelf.top:
 			out.append("%s: the shelf is only %.2f m over '%s': a jump (%.2f m) and a basket's toss (%.2f m) get there" % [
 				label, shelf.top - p.top, p.def.id, reach.jump_height, toss_up])
-	# Its way down: open floor on its right, beyond the last rim (ahead of where the basket route lands), with nothing under the drop.
+	# Over the floor lane and above it (the way down from the shelf is gone: the loft is up from its right end, see loft_problems).
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.floor_platform_id))
 	if lane == null:
-		out.append("%s: no floor lane for the shelf's drop" % label)
+		out.append("%s: no floor lane under the shelf" % label)
 	else:
 		if shelf.right > lane.right + LayoutGeometryScript.EPS or shelf.left < lane.left - LayoutGeometryScript.EPS:
 			out.append("%s: the shelf is not over the floor lane" % label)
-		if lane.right < shelf.right + 1.0:
-			out.append("%s: no open floor beyond the shelf's right end to drop onto (the lane ends %.2f m after it)" % [label, lane.right - shelf.right])
 		if lane.top >= shelf.top - shelf.thickness:
 			out.append("%s: the floor is not below the shelf" % label)
-		for p: LayoutGeometryScript.Placed in placed:
-			if p != shelf and p.def.kind != "floor" and p.def.kind != "existing" and p.right > shelf.right - 0.5 and p.left < shelf.right + 1.0 and p.top < shelf.top:
-				out.append("%s: '%s' is under the shelf's drop" % [label, p.def.id])
 	if shelf.right < rims[-1].right + 1.0:
 		out.append("%s: the shelf must end ahead of where the basket route lands (right of the last rim by 1 m), it ends %.2f m after it" % [label, shelf.right - rims[-1].right])
 	# The flick: thrown from the head at its launch time, from the left, the middle and the right of it.
@@ -880,6 +876,234 @@ static func fryer_problems(layout: MapLayoutScript, placed: Array[LayoutGeometry
 	return out
 
 
+# --- The manager's loft (task 3c-iii-a2-1) ---------------------------------------------------------------
+
+## The open floor beyond the loft the arena needs at least (metres, 🟡: ~15 m is built).
+const LOFT_ARENA_MIN_M: float = 10.0
+## The desk top's height over the loft floor must be a real desk's (real cm 🔍).
+const DESK_HEIGHT_RANGE_CM: Vector2 = Vector2(72.0, 75.0)
+
+
+## Everything he can hop to from `start` (not through a floor lane, not through `skip` ids), the start not counted. `extra` adds places that
+## are not on the map's list (a basket at its up height).
+static func hop_reach(start: LayoutGeometryScript.Placed, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
+		skip: Array[String] = [], extra: Array[LayoutGeometryScript.Placed] = []) -> Array[LayoutGeometryScript.Placed]:
+	return _hop_tree(start, placed, reach, skip, extra)["reached"]
+
+
+## ... and how: {"reached": Array[Placed], "from": {Placed: the Placed it was reached from}}.
+static func _hop_tree(start: LayoutGeometryScript.Placed, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
+		skip: Array[String], extra: Array[LayoutGeometryScript.Placed]) -> Dictionary:
+	var nodes: Array[LayoutGeometryScript.Placed] = []
+	for p: LayoutGeometryScript.Placed in placed:
+		if p.def.kind != "floor" and p.def.kind != "existing" and not skip.has(p.def.id):
+			nodes.append(p)
+	nodes.append_array(extra)
+	var reached: Array[LayoutGeometryScript.Placed] = []
+	var from: Dictionary = {}
+	var queue: Array[LayoutGeometryScript.Placed] = [start]
+	while not queue.is_empty():
+		var a: LayoutGeometryScript.Placed = queue.pop_front()
+		for b: LayoutGeometryScript.Placed in nodes:
+			if b == start or reached.has(b):
+				continue
+			if LayoutGeometryScript.can_hop(a, b, reach):
+				reached.append(b)
+				from[b] = a
+				queue.append(b)
+	return {"reached": reached, "from": from}
+
+
+## A stretch of a floor lane as a place he can stand on (left..right).
+static func lane_part(lane: LayoutGeometryScript.Placed, left: float, right: float) -> LayoutGeometryScript.Placed:
+	var p: LayoutGeometryScript.Placed = LayoutGeometryScript.Placed.new()
+	p.def = lane.def
+	p.section_id = lane.section_id
+	p.index = lane.index
+	p.chain = false
+	p.left = left
+	p.right = right
+	p.top = lane.top
+	p.thickness = lane.thickness
+	return p
+
+
+## The way from the shelf up to the desk, as the places he hops through (the shelf first, the desk last; empty = none): the shelf's right
+## end, the filing cabinet's drawers, the loft floor, the binder steps, the desk.
+static func loft_route(def: Resource, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript, shelf_id: String) -> Array[LayoutGeometryScript.Placed]:
+	var shelf: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, shelf_id)
+	var desk: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.desk_platform_id))
+	var out: Array[LayoutGeometryScript.Placed] = []
+	if shelf == null or desk == null:
+		return out
+	var tree: Dictionary = _hop_tree(shelf, placed, reach, [] as Array[String], [] as Array[LayoutGeometryScript.Placed])
+	var from: Dictionary = tree["from"]
+	if not from.has(desk):
+		return out
+	var at: LayoutGeometryScript.Placed = desk
+	while at != shelf:
+		out.push_front(at)
+		at = from[at]
+	out.push_front(shelf)
+	return out
+
+
+## The skimmer's fryer of the map (the one with a right hand), null = none.
+static func right_hand_fryer(layout: MapLayoutScript) -> Resource:
+	for section: MapSectionScript in layout.sections:
+		for entry: SpawnEntryScript in section.spawns:
+			var def: Resource = def_of(entry)
+			if def != null and def.has_method("float_drop_cm") and def.get("right_hand") != null:
+				return def
+	return null
+
+
+## One readable line per problem of the manager's loft (empty = none): the way on is basket route -> skimmer flick -> shelf -> filing
+## cabinet -> loft -> binder steps (temporary) -> desk -> 찜기 -> the one-way drop. The flick is the ONLY way onto the shelf (nothing is a hop
+## onto the shelf, the loft or the desk from the floor, the rims or the baskets), every rise up from the shelf is within a safe jump, the
+## loft shuts the floor past the fryer (taller than a jump, the floor on beyond it is the arena), a fall onto the floor past the fryer can
+## always climb back up to rim 3 (so a missed flick can be tried again), the binder steps are flagged `temporary_step` and are the only way
+## up to the desk, the 찜기 is on the desk (the same id) on a 부르스타, the desk is a real desk's height, the rat's nest and the cable have
+## their empty named spots, and the drop off the loft's right end cannot be climbed back (nothing in the arena, nothing over it).
+static func loft_def_problems(def: Resource, entry_platform_id: String, layout: MapLayoutScript,
+		placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
+	var out: Array[String] = []
+	var label: String = "loft on '%s'" % entry_platform_id
+	var m: float = reach.m_per_cm
+	for line: String in def.call("staging_problems"):
+		out.append("%s: %s" % [label, line])
+	var loft: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.loft_platform_id))
+	var desk: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.desk_platform_id))
+	if loft == null or desk == null:
+		out.append("%s: no platform '%s' or '%s'" % [label, def.loft_platform_id, def.desk_platform_id])
+		return out
+	if entry_platform_id != loft.def.id:
+		out.append("%s: it must stand on the loft floor '%s'" % [label, loft.def.id])
+	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.floor_at(placed, loft.center_x())
+	if lane == null:
+		out.append("%s: no floor lane under the loft" % label)
+		return out
+	# The only way on: the flick onto the shelf.
+	var fryer: Resource = right_hand_fryer(layout)
+	var shelf_id: String = ""
+	if fryer == null:
+		out.append("%s: no fryer with a right hand: the skimmer's flick onto the shelf is the only way to the loft" % label)
+	else:
+		shelf_id = String(fryer.right_hand.shelf_platform_id)
+	var route: Array[LayoutGeometryScript.Placed] = loft_route(def, placed, reach, shelf_id)
+	if route.is_empty():
+		out.append("%s: no way of hops from the shelf '%s' up to the desk" % [label, shelf_id])
+	var ids: Array[String] = []
+	for p: LayoutGeometryScript.Placed in route:
+		ids.append(p.def.id)
+	if not route.is_empty():
+		if not ids.has(loft.def.id):
+			out.append("%s: the way from the shelf to the desk does not go through the loft floor" % label)
+		for i: int in route.size() - 1:
+			var rise: float = route[i + 1].top - route[i].top
+			if rise > reach.max_rise("jump") + LayoutGeometryScript.EPS:
+				out.append("%s: the rise from '%s' to '%s' is %.2f m, over a safe jump (%.2f m)" % [label, ids[i], ids[i + 1], rise, reach.max_rise("jump")])
+	# Required: no hop of any kind from the floor past the fryer, the boxes, the rims or the baskets leads onto the shelf, the loft or the desk.
+	var open_floor: LayoutGeometryScript.Placed = lane_part(lane, lane.left, loft.left)
+	var baskets: Array[LayoutGeometryScript.Placed] = []
+	if fryer != null:
+		baskets = basket_places(fryer, placed, m)
+	var without: Array[LayoutGeometryScript.Placed] = hop_reach(open_floor, placed, reach, [] as Array[String], baskets)
+	var beyond: Array[String] = []
+	for p: LayoutGeometryScript.Placed in without:
+		if p == loft or p == desk or ids.has(p.def.id):
+			beyond.append(p.def.id)
+	if not beyond.is_empty():
+		out.append("%s: the loft route can be reached without the skimmer's flick (by hops from the floor, the rims or the baskets): %s" % [label, ", ".join(beyond)])
+	# A missed flick or a fall: from the floor past the fryer he can hop back up to rim 3.
+	if fryer != null:
+		var last_rim: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(fryer.rim_platform_ids[fryer.rim_platform_ids.size() - 1]))
+		if last_rim != null:
+			var past: LayoutGeometryScript.Placed = lane_part(lane, last_rim.right, loft.left)
+			if not hop_reach(past, placed, reach).has(last_rim):
+				out.append("%s: from the floor past the fryer he cannot hop back up to rim '%s': a missed flick would be a dead end" % [label, last_rim.def.id])
+	# The loft shuts the floor, and beyond it is the empty arena.
+	if not loft.def.closes_floor:
+		out.append("%s: the loft must be flagged closes_floor (it shuts the floor past the fryer)" % label)
+	if loft.top - lane.top <= reach.jump_height + LayoutGeometryScript.EPS:
+		out.append("%s: the loft is only %.2f m over the floor: he could jump onto it from the floor (jump %.2f m)" % [label, loft.top - lane.top, reach.jump_height])
+	if loft.right > lane.right + LayoutGeometryScript.EPS or loft.left < lane.left - LayoutGeometryScript.EPS:
+		out.append("%s: the loft is not over the floor lane" % label)
+	elif lane.right < loft.right + LOFT_ARENA_MIN_M:
+		out.append("%s: only %.1f m of open floor beyond the loft's right end (the arena needs %.1f m)" % [label, lane.right - loft.right, LOFT_ARENA_MIN_M])
+	# The drop is one way: nothing stands in or over the arena, and from its floor no hop leads anywhere.
+	for p: LayoutGeometryScript.Placed in placed:
+		if p.def.kind != "floor" and p.def.kind != "existing" and p.right > loft.right + LayoutGeometryScript.EPS and p.left > loft.left:
+			out.append("%s: '%s' stands in or over the arena beyond the loft" % [label, p.def.id])
+	var arena: LayoutGeometryScript.Placed = lane_part(lane, loft.right, lane.right)
+	var back: Array[LayoutGeometryScript.Placed] = hop_reach(arena, placed, reach)
+	if not back.is_empty():
+		out.append("%s: from the arena floor he can hop up onto '%s': the drop is not one way" % [label, back[0].def.id])
+	# The temporary step: flagged, and the only way up from the loft floor to the desk.
+	var flagged: Array[String] = []
+	for p: LayoutGeometryScript.Placed in placed:
+		if p.def.temporary_step:
+			flagged.append(p.def.id)
+	if flagged.is_empty():
+		out.append("%s: no platform carries temporary_step: the way up to the desk must be flagged as a stand-in" % label)
+	else:
+		if not hop_reach(loft, placed, reach).has(desk):
+			out.append("%s: from the loft floor he cannot hop up to the desk" % label)
+		if hop_reach(loft, placed, reach, flagged).has(desk):
+			out.append("%s: the desk can be reached from the loft floor without the temporary step" % label)
+		for id: String in flagged:
+			if not ids.has(id):
+				out.append("%s: the flagged step '%s' is not on the way up to the desk" % [label, id])
+	var desk_cm: float = (desk.top - loft.top) / m
+	if desk_cm < DESK_HEIGHT_RANGE_CM.x or desk_cm > DESK_HEIGHT_RANGE_CM.y:
+		out.append("%s: the desk top is %.1f cm over the loft floor, not %.0f to %.0f cm like a real desk" % [label, desk_cm, DESK_HEIGHT_RANGE_CM.x, DESK_HEIGHT_RANGE_CM.y])
+	if desk.def.temporary_step:
+		out.append("%s: the desk is not a stand-in" % label)
+	# The 찜기 on the desk (same id, def and rules as in 3c-iii-a), on a 부르스타.
+	var steamer: Resource = null
+	for section: MapSectionScript in layout.sections:
+		for placement: Resource in section.jjigi:
+			if String(placement.id) == String(def.steamer_id):
+				steamer = placement
+	if steamer == null:
+		out.append("%s: no 찜기 '%s' in the layout" % [label, def.steamer_id])
+	else:
+		if String(steamer.platform_id) != desk.def.id:
+			out.append("%s: the 찜기 '%s' stands on '%s', not on the desk" % [label, steamer.id, steamer.platform_id])
+		var parts: Array = steamer.def.built_parts()
+		if parts.is_empty() or String(parts[0].id) != "burner" or float(parts[0].height_cm) < 9.0 or float(parts[0].height_cm) > 12.0:
+			out.append("%s: the 찜기 must stand on a 부르스타 (its first part 'burner', about 11 cm tall)" % label)
+	# The empty named spots (no behaviour): the rat's nest under the desk, the cable down the desk leg.
+	var wanted: Dictionary = {"k4_slot_rat_nest": String(loft.def.id), "k4_slot_desk_cable": String(desk.def.id)}
+	for slot_id: String in wanted:
+		var slot: Resource = null
+		for section: MapSectionScript in layout.sections:
+			for marker: Resource in section.markers:
+				if String(marker.id) == slot_id:
+					slot = marker
+		if slot == null:
+			out.append("%s: no named spot '%s' in the layout" % [label, slot_id])
+		elif String(slot.platform_id) != String(wanted[slot_id]):
+			out.append("%s: the spot '%s' must be on '%s'" % [label, slot_id, wanted[slot_id]])
+		elif slot_id == "k4_slot_rat_nest":
+			var x: float = LayoutGeometryScript.item_x(placed, slot, layout)
+			if x < desk.left or x > desk.right:
+				out.append("%s: the rat's nest spot (x=%.2f m) is not under the desk (%.2f..%.2f m)" % [label, x, desk.left, desk.right])
+	return out
+
+
+## The manager's lofts of the map (a spawn whose def has a rocking), each checked with its def from the data.
+static func loft_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
+	var out: Array[String] = []
+	for section: MapSectionScript in layout.sections:
+		for entry: SpawnEntryScript in section.spawns:
+			var def: Resource = def_of(entry)
+			if def == null or not def.has_method("staging_problems"):
+				continue
+			out.append_array(loft_def_problems(def, entry.platform_id, layout, placed, reach))
+	return out
+
+
 ## Every 찜기 is a solid prop he climbs: the whole body stands on its platform, with room to land before it, and every rise
 ## from the platform up to the lid (the first part's height, then each next part's) is within a safe plain jump.
 ## `jjigi_room_m` 🟡: the stretch of platform he needs before it (and after it) to land and take off.
@@ -927,6 +1151,7 @@ static func problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript
 	out.append_array(stove_problems(layout, placed, reach))
 	out.append_array(fryer_problems(layout, placed, reach))
 	out.append_array(jjigi_problems(layout, placed, reach))
+	out.append_array(loft_problems(layout, placed, reach))
 	out.append_array(scenery_problems(layout, placed, reach))
 	out.append_array(door_problems(layout, placed, reach))
 	out.append_array(ramen_problems(layout, GameStateScript.FLAGS_SET_BY_GAME))
@@ -1195,7 +1420,8 @@ static func _name(entry: SpawnEntryScript) -> String:
 	return "wheel '%s'" % entry.group if entry.group != "" else "wheel"
 
 
-## The ids of the ledges a stove range's steam carries him to (its exit platform and its optional ones): not on the chain
+## The ids of the ledges a stove range's steam carries him to (its exit platform and its optional ones), the fryer's shelf (the skimmer's flick) and the
+## manager's loft floor and desk (up from the shelf): not on the chain
 ## of platforms he hops through, but on the way all the same.
 static func stove_ledge_ids(layout: MapLayoutScript) -> Array[String]:
 	var out: Array[String] = []
@@ -1203,7 +1429,11 @@ static func stove_ledge_ids(layout: MapLayoutScript) -> Array[String]:
 		for entry: SpawnEntryScript in section.spawns:
 			var def: Resource = def_of(entry)
 			if def != null and def.has_method("float_drop_cm") and def.get("right_hand") != null:
-				out.append(String(def.right_hand.shelf_platform_id)) # the fryer's high shelf: an optional place off the way
+				out.append(String(def.right_hand.shelf_platform_id)) # the fryer's high shelf: the way on since 3c-iii-a2-1, reached by the flick
+				continue
+			if def != null and def.has_method("staging_problems"):
+				out.append(String(def.loft_platform_id))
+				out.append(String(def.desk_platform_id))
 				continue
 			if def == null or not def.has_method("knobs_of"):
 				continue

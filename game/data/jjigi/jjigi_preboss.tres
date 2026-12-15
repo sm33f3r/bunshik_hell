@@ -3,18 +3,20 @@
 [ext_resource type="Script" path="res://items/jjigi_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://items/jjigi_part_def.gd" id="2_part"]
 
-; The pre-boss 찜기 (map01_kitchen_preboss): a stacked COMMERCIAL steamer on a low burner base. Real size 🔍: 45 cm wide at the
-; base, 40 cm tall in all (x 17.45: 7.85 m by 6.98 m): burner base 8 cm, three tiers of 8 cm and a lid of 8 cm, each part 8 cm
-; narrower than the one under it, so every top is a 4 cm (0.70 m) ledge and the tops form a staircase of five rises of 8 cm
-; (1.40 m each; a safe jump is 1.87 m, checked in progress_graph.gd jjigi_problems). Solid and standable; he works it by
+; The pre-boss 찜기 (map01_kitchen_preboss): a stacked COMMERCIAL steamer on a 부르스타 (a portable gas burner), standing on the manager's desk
+; (task 3c-iii-a2-1: the burner base of 3c-iii-a became the 부르스타, 10.5 cm 🔍 tall instead of 8 so it reads as one; a rise of 10.5 cm = 1.83 m is
+; within a safe jump of 1.87 m). Real size 🔍: 45 cm wide at the
+; base, 42.5 cm tall in all (x 17.45: 7.85 m by 7.42 m): the 부르스타 10.5 cm, three tiers of 8 cm and a lid of 8 cm, each part 8 cm
+; narrower than the one under it, so every top is a 4 cm (0.70 m) ledge and the tops form a staircase of one rise of 10.5 cm and four of 8 cm
+; (1.83 m, then 1.40 m each; a safe jump is 1.87 m, checked in progress_graph.gd jjigi_problems). Solid and standable; he works it by
 ; standing on the lid and pressing up. Every number here is 🟡 (gray box).
 
 [sub_resource type="Resource" id="part_burner"]
 script = ExtResource("2_part")
 id = "burner"
 width_cm = 45.0
-height_cm = 8.0
-color = Color(0.22, 0.22, 0.25, 1)
+height_cm = 10.5
+color = Color(0.86, 0.52, 0.16, 1)
 
 [sub_resource type="Resource" id="part_tier1"]
 script = ExtResource("2_part")

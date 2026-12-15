@@ -1,0 +1,1626 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/manager_loft_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/manager_loft_piece_def.gd" id="2_piece"]
+
+; Task 3c-iii-a2-1: the manager's office loft (hazards/manager_loft.gd), a picture only; the platforms are in map01_layout.tres (k4_loft,
+; the binder steps, k4_desk). Sizes and places are real centimetres 🔍 from the loft floor's left edge (x), over its top (y) and behind
+; the character lane's back edge (z); the loft floor is 172 cm over the kitchen floor, the desk top 74 cm over the loft floor 🔍.
+; 🟡 every number: the rocking (3.2 s a swing, 2.2 cm slide, 0.5 cm bob, the legs 2.5 degrees about their hips, 0.25 s behind), the glow,
+; and the staging: a 6 panel folding screen (162 x 170 cm) at x 214..376, a sofa behind it (150 cm), two people lying on it, whole bodies
+; behind the screen (heads, torsos, arms, hips, thighs), their lower legs and feet showing past the screen's right end at x 376 (the
+; manager's in dark slacks and grey socks, the employee's in light kitchen-uniform trousers and white socks), shoes kicked off and
+; clothes dropped on the floor. Everything stands behind the lane (z >= 0). No text anywhere.
+
+[sub_resource type="Resource" id="p_wall_back"]
+script = ExtResource("2_piece")
+id = "wall_back"
+tag = "wall"
+owner = ""
+size_cm = Vector3(520, 342, 2)
+pos_cm = Vector3(200, 129, 109)
+color = Color(0.27, 0.24, 0.20, 1)
+
+[sub_resource type="Resource" id="p_cab_body"]
+script = ExtResource("2_piece")
+id = "cab_body"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(36, 42, 40)
+pos_cm = Vector3(-18, -21, 22)
+color = Color(0.40, 0.44, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cab_line_8"]
+script = ExtResource("2_piece")
+id = "cab_line_8"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(32, 0.8, 0.8)
+pos_cm = Vector3(-18, -8, 2.4)
+color = Color(0.22, 0.25, 0.22, 1)
+
+[sub_resource type="Resource" id="p_cab_line_18"]
+script = ExtResource("2_piece")
+id = "cab_line_18"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(32, 0.8, 0.8)
+pos_cm = Vector3(-18, -18, 2.4)
+color = Color(0.22, 0.25, 0.22, 1)
+
+[sub_resource type="Resource" id="p_cab_line_28"]
+script = ExtResource("2_piece")
+id = "cab_line_28"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(32, 0.8, 0.8)
+pos_cm = Vector3(-18, -28, 2.4)
+color = Color(0.22, 0.25, 0.22, 1)
+
+[sub_resource type="Resource" id="p_cab_line_38"]
+script = ExtResource("2_piece")
+id = "cab_line_38"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(32, 0.8, 0.8)
+pos_cm = Vector3(-18, -38, 2.4)
+color = Color(0.22, 0.25, 0.22, 1)
+
+[sub_resource type="Resource" id="p_cab_grip_13"]
+script = ExtResource("2_piece")
+id = "cab_grip_13"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(8, 1.2, 1.2)
+pos_cm = Vector3(-18, -13, 1.4)
+color = Color(0.75, 0.75, 0.72, 1)
+
+[sub_resource type="Resource" id="p_cab_grip_23"]
+script = ExtResource("2_piece")
+id = "cab_grip_23"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(8, 1.2, 1.2)
+pos_cm = Vector3(-18, -23, 1.4)
+color = Color(0.75, 0.75, 0.72, 1)
+
+[sub_resource type="Resource" id="p_cab_grip_33"]
+script = ExtResource("2_piece")
+id = "cab_grip_33"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(8, 1.2, 1.2)
+pos_cm = Vector3(-18, -33, 1.4)
+color = Color(0.75, 0.75, 0.72, 1)
+
+[sub_resource type="Resource" id="p_inv_a_0"]
+script = ExtResource("2_piece")
+id = "inv_a_0"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(13.3, 0.6, 14)
+color = Color(0.92, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_a_1"]
+script = ExtResource("2_piece")
+id = "inv_a_1"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(14.0, 1.8, 14)
+color = Color(0.88, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_a_2"]
+script = ExtResource("2_piece")
+id = "inv_a_2"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(14.7, 3.0, 14)
+color = Color(0.84, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_a_3"]
+script = ExtResource("2_piece")
+id = "inv_a_3"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(13.7, 4.2, 14)
+color = Color(0.92, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_a_4"]
+script = ExtResource("2_piece")
+id = "inv_a_4"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(14.3, 5.4, 14)
+color = Color(0.88, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_a_5"]
+script = ExtResource("2_piece")
+id = "inv_a_5"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(13.3, 6.6, 14)
+color = Color(0.84, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_a_6"]
+script = ExtResource("2_piece")
+id = "inv_a_6"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(14.0, 7.8, 14)
+color = Color(0.92, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_a_7"]
+script = ExtResource("2_piece")
+id = "inv_a_7"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(14.7, 9.0, 14)
+color = Color(0.88, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_b_0"]
+script = ExtResource("2_piece")
+id = "inv_b_0"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(43.3, 0.6, 46)
+color = Color(0.90, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_1"]
+script = ExtResource("2_piece")
+id = "inv_b_1"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(44.0, 1.8, 46)
+color = Color(0.86, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_2"]
+script = ExtResource("2_piece")
+id = "inv_b_2"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(44.7, 3.0, 46)
+color = Color(0.82, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_3"]
+script = ExtResource("2_piece")
+id = "inv_b_3"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(43.7, 4.2, 46)
+color = Color(0.90, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_4"]
+script = ExtResource("2_piece")
+id = "inv_b_4"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(44.3, 5.4, 46)
+color = Color(0.86, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_5"]
+script = ExtResource("2_piece")
+id = "inv_b_5"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(43.3, 6.6, 46)
+color = Color(0.82, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_6"]
+script = ExtResource("2_piece")
+id = "inv_b_6"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(44.0, 7.8, 46)
+color = Color(0.90, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_7"]
+script = ExtResource("2_piece")
+id = "inv_b_7"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(44.7, 9.0, 46)
+color = Color(0.86, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_8"]
+script = ExtResource("2_piece")
+id = "inv_b_8"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(43.7, 10.2, 46)
+color = Color(0.82, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_9"]
+script = ExtResource("2_piece")
+id = "inv_b_9"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(44.3, 11.4, 46)
+color = Color(0.90, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_10"]
+script = ExtResource("2_piece")
+id = "inv_b_10"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(43.3, 12.6, 46)
+color = Color(0.86, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_b_11"]
+script = ExtResource("2_piece")
+id = "inv_b_11"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(44.0, 13.8, 46)
+color = Color(0.82, 0.88, 0.78, 1)
+
+[sub_resource type="Resource" id="p_inv_c_0"]
+script = ExtResource("2_piece")
+id = "inv_c_0"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(419.3, 0.6, 72)
+color = Color(0.92, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_c_1"]
+script = ExtResource("2_piece")
+id = "inv_c_1"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(420.0, 1.8, 72)
+color = Color(0.88, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_c_2"]
+script = ExtResource("2_piece")
+id = "inv_c_2"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(420.7, 3.0, 72)
+color = Color(0.84, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_c_3"]
+script = ExtResource("2_piece")
+id = "inv_c_3"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(419.7, 4.2, 72)
+color = Color(0.92, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_c_4"]
+script = ExtResource("2_piece")
+id = "inv_c_4"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(420.3, 5.4, 72)
+color = Color(0.88, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_c_5"]
+script = ExtResource("2_piece")
+id = "inv_c_5"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(419.3, 6.6, 72)
+color = Color(0.84, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_c_6"]
+script = ExtResource("2_piece")
+id = "inv_c_6"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(420.0, 7.8, 72)
+color = Color(0.92, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_c_7"]
+script = ExtResource("2_piece")
+id = "inv_c_7"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(420.7, 9.0, 72)
+color = Color(0.88, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_c_8"]
+script = ExtResource("2_piece")
+id = "inv_c_8"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(419.7, 10.2, 72)
+color = Color(0.84, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_c_9"]
+script = ExtResource("2_piece")
+id = "inv_c_9"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(26, 1.2, 18)
+pos_cm = Vector3(420.3, 11.4, 72)
+color = Color(0.92, 0.90, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_0"]
+script = ExtResource("2_piece")
+id = "inv_desk_0"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(97.3, 74.6, 10)
+color = Color(0.93, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_1"]
+script = ExtResource("2_piece")
+id = "inv_desk_1"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(98.0, 75.8, 10)
+color = Color(0.89, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_2"]
+script = ExtResource("2_piece")
+id = "inv_desk_2"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(98.7, 77.0, 10)
+color = Color(0.85, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_3"]
+script = ExtResource("2_piece")
+id = "inv_desk_3"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(97.7, 78.2, 10)
+color = Color(0.93, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_4"]
+script = ExtResource("2_piece")
+id = "inv_desk_4"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(98.3, 79.4, 10)
+color = Color(0.89, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_5"]
+script = ExtResource("2_piece")
+id = "inv_desk_5"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(97.3, 80.6, 10)
+color = Color(0.85, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_6"]
+script = ExtResource("2_piece")
+id = "inv_desk_6"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(98.0, 81.8, 10)
+color = Color(0.93, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_7"]
+script = ExtResource("2_piece")
+id = "inv_desk_7"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(98.7, 83.0, 10)
+color = Color(0.89, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_8"]
+script = ExtResource("2_piece")
+id = "inv_desk_8"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(97.7, 84.2, 10)
+color = Color(0.85, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk_9"]
+script = ExtResource("2_piece")
+id = "inv_desk_9"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(22, 1.2, 16)
+pos_cm = Vector3(98.3, 85.4, 10)
+color = Color(0.93, 0.91, 0.82, 1)
+
+[sub_resource type="Resource" id="p_inv_desk2_0"]
+script = ExtResource("2_piece")
+id = "inv_desk2_0"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(20, 1.2, 14)
+pos_cm = Vector3(185.3, 74.6, 12)
+color = Color(0.91, 0.89, 0.79, 1)
+
+[sub_resource type="Resource" id="p_inv_desk2_1"]
+script = ExtResource("2_piece")
+id = "inv_desk2_1"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(20, 1.2, 14)
+pos_cm = Vector3(186.0, 75.8, 12)
+color = Color(0.87, 0.89, 0.79, 1)
+
+[sub_resource type="Resource" id="p_inv_desk2_2"]
+script = ExtResource("2_piece")
+id = "inv_desk2_2"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(20, 1.2, 14)
+pos_cm = Vector3(186.7, 77.0, 12)
+color = Color(0.83, 0.89, 0.79, 1)
+
+[sub_resource type="Resource" id="p_inv_desk2_3"]
+script = ExtResource("2_piece")
+id = "inv_desk2_3"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(20, 1.2, 14)
+pos_cm = Vector3(185.7, 78.2, 12)
+color = Color(0.91, 0.89, 0.79, 1)
+
+[sub_resource type="Resource" id="p_inv_desk2_4"]
+script = ExtResource("2_piece")
+id = "inv_desk2_4"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(20, 1.2, 14)
+pos_cm = Vector3(186.3, 79.4, 12)
+color = Color(0.87, 0.89, 0.79, 1)
+
+[sub_resource type="Resource" id="p_inv_desk2_5"]
+script = ExtResource("2_piece")
+id = "inv_desk2_5"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(20, 1.2, 14)
+pos_cm = Vector3(185.3, 80.6, 12)
+color = Color(0.83, 0.89, 0.79, 1)
+
+[sub_resource type="Resource" id="p_inv_desk2_6"]
+script = ExtResource("2_piece")
+id = "inv_desk2_6"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(20, 1.2, 14)
+pos_cm = Vector3(186.0, 81.8, 12)
+color = Color(0.91, 0.89, 0.79, 1)
+
+[sub_resource type="Resource" id="p_inv_floor_0"]
+script = ExtResource("2_piece")
+id = "inv_floor_0"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(235.3, 0.6, 70)
+color = Color(0.90, 0.88, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_floor_1"]
+script = ExtResource("2_piece")
+id = "inv_floor_1"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(236.0, 1.8, 70)
+color = Color(0.86, 0.88, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_floor_2"]
+script = ExtResource("2_piece")
+id = "inv_floor_2"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(236.7, 3.0, 70)
+color = Color(0.82, 0.88, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_floor_3"]
+script = ExtResource("2_piece")
+id = "inv_floor_3"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(235.7, 4.2, 70)
+color = Color(0.90, 0.88, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_floor_4"]
+script = ExtResource("2_piece")
+id = "inv_floor_4"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(236.3, 5.4, 70)
+color = Color(0.86, 0.88, 0.80, 1)
+
+[sub_resource type="Resource" id="p_inv_floor_5"]
+script = ExtResource("2_piece")
+id = "inv_floor_5"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(24, 1.2, 18)
+pos_cm = Vector3(235.3, 6.6, 70)
+color = Color(0.82, 0.88, 0.80, 1)
+
+[sub_resource type="Resource" id="p_shelf_post_l"]
+script = ExtResource("2_piece")
+id = "shelf_post_l"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(2, 150, 16)
+pos_cm = Vector3(8, 75, 98)
+color = Color(0.30, 0.22, 0.15, 1)
+
+[sub_resource type="Resource" id="p_shelf_post_r"]
+script = ExtResource("2_piece")
+id = "shelf_post_r"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(2, 150, 16)
+pos_cm = Vector3(64, 75, 98)
+color = Color(0.30, 0.22, 0.15, 1)
+
+[sub_resource type="Resource" id="p_shelf_board_35"]
+script = ExtResource("2_piece")
+id = "shelf_board_35"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(58, 2, 16)
+pos_cm = Vector3(36, 35, 98)
+color = Color(0.34, 0.25, 0.17, 1)
+
+[sub_resource type="Resource" id="p_binder_35_0"]
+script = ExtResource("2_piece")
+id = "binder_35_0"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 24, 14)
+pos_cm = Vector3(12.5, 48.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_35_1"]
+script = ExtResource("2_piece")
+id = "binder_35_1"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 26, 14)
+pos_cm = Vector3(18.1, 49.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_35_2"]
+script = ExtResource("2_piece")
+id = "binder_35_2"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 28, 14)
+pos_cm = Vector3(23.7, 50.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_35_3"]
+script = ExtResource("2_piece")
+id = "binder_35_3"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 24, 14)
+pos_cm = Vector3(29.3, 48.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_35_4"]
+script = ExtResource("2_piece")
+id = "binder_35_4"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 26, 14)
+pos_cm = Vector3(34.9, 49.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_35_5"]
+script = ExtResource("2_piece")
+id = "binder_35_5"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 28, 14)
+pos_cm = Vector3(40.5, 50.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_35_6"]
+script = ExtResource("2_piece")
+id = "binder_35_6"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 24, 14)
+pos_cm = Vector3(46.1, 48.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_35_7"]
+script = ExtResource("2_piece")
+id = "binder_35_7"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 26, 14)
+pos_cm = Vector3(51.7, 49.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_35_8"]
+script = ExtResource("2_piece")
+id = "binder_35_8"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 28, 14)
+pos_cm = Vector3(57.3, 50.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_shelf_board_85"]
+script = ExtResource("2_piece")
+id = "shelf_board_85"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(58, 2, 16)
+pos_cm = Vector3(36, 85, 98)
+color = Color(0.34, 0.25, 0.17, 1)
+
+[sub_resource type="Resource" id="p_binder_85_0"]
+script = ExtResource("2_piece")
+id = "binder_85_0"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 24, 14)
+pos_cm = Vector3(12.5, 98.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_85_1"]
+script = ExtResource("2_piece")
+id = "binder_85_1"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 26, 14)
+pos_cm = Vector3(18.1, 99.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_85_2"]
+script = ExtResource("2_piece")
+id = "binder_85_2"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 28, 14)
+pos_cm = Vector3(23.7, 100.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_85_3"]
+script = ExtResource("2_piece")
+id = "binder_85_3"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 24, 14)
+pos_cm = Vector3(29.3, 98.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_85_4"]
+script = ExtResource("2_piece")
+id = "binder_85_4"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 26, 14)
+pos_cm = Vector3(34.9, 99.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_85_5"]
+script = ExtResource("2_piece")
+id = "binder_85_5"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 28, 14)
+pos_cm = Vector3(40.5, 100.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_85_6"]
+script = ExtResource("2_piece")
+id = "binder_85_6"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 24, 14)
+pos_cm = Vector3(46.1, 98.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_85_7"]
+script = ExtResource("2_piece")
+id = "binder_85_7"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 26, 14)
+pos_cm = Vector3(51.7, 99.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_85_8"]
+script = ExtResource("2_piece")
+id = "binder_85_8"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 28, 14)
+pos_cm = Vector3(57.3, 100.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_shelf_board_135"]
+script = ExtResource("2_piece")
+id = "shelf_board_135"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(58, 2, 16)
+pos_cm = Vector3(36, 135, 98)
+color = Color(0.34, 0.25, 0.17, 1)
+
+[sub_resource type="Resource" id="p_binder_135_0"]
+script = ExtResource("2_piece")
+id = "binder_135_0"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 24, 14)
+pos_cm = Vector3(12.5, 148.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_135_1"]
+script = ExtResource("2_piece")
+id = "binder_135_1"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 26, 14)
+pos_cm = Vector3(18.1, 149.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_135_2"]
+script = ExtResource("2_piece")
+id = "binder_135_2"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 28, 14)
+pos_cm = Vector3(23.7, 150.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_135_3"]
+script = ExtResource("2_piece")
+id = "binder_135_3"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 24, 14)
+pos_cm = Vector3(29.3, 148.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_135_4"]
+script = ExtResource("2_piece")
+id = "binder_135_4"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 26, 14)
+pos_cm = Vector3(34.9, 149.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_135_5"]
+script = ExtResource("2_piece")
+id = "binder_135_5"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 28, 14)
+pos_cm = Vector3(40.5, 150.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_135_6"]
+script = ExtResource("2_piece")
+id = "binder_135_6"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 24, 14)
+pos_cm = Vector3(46.1, 148.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_135_7"]
+script = ExtResource("2_piece")
+id = "binder_135_7"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 26, 14)
+pos_cm = Vector3(51.7, 149.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_binder_135_8"]
+script = ExtResource("2_piece")
+id = "binder_135_8"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(4.5, 28, 14)
+pos_cm = Vector3(57.3, 150.0, 98)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_cal_paper"]
+script = ExtResource("2_piece")
+id = "cal_paper"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(26, 36, 0.8)
+pos_cm = Vector3(150, 170, 107.4)
+color = Color(0.90, 0.88, 0.80, 1)
+
+[sub_resource type="Resource" id="p_cal_head"]
+script = ExtResource("2_piece")
+id = "cal_head"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(26, 7, 0.6)
+pos_cm = Vector3(150, 184.5, 106.8)
+color = Color(0.62, 0.14, 0.12, 1)
+
+[sub_resource type="Resource" id="p_cal_v_1"]
+script = ExtResource("2_piece")
+id = "cal_v_1"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(0.3, 24, 0.4)
+pos_cm = Vector3(141.3, 167, 106.8)
+color = Color(0.45, 0.43, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cal_v_2"]
+script = ExtResource("2_piece")
+id = "cal_v_2"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(0.3, 24, 0.4)
+pos_cm = Vector3(145.7, 167, 106.8)
+color = Color(0.45, 0.43, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cal_v_3"]
+script = ExtResource("2_piece")
+id = "cal_v_3"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(0.3, 24, 0.4)
+pos_cm = Vector3(150.0, 167, 106.8)
+color = Color(0.45, 0.43, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cal_v_4"]
+script = ExtResource("2_piece")
+id = "cal_v_4"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(0.3, 24, 0.4)
+pos_cm = Vector3(154.3, 167, 106.8)
+color = Color(0.45, 0.43, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cal_v_5"]
+script = ExtResource("2_piece")
+id = "cal_v_5"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(0.3, 24, 0.4)
+pos_cm = Vector3(158.7, 167, 106.8)
+color = Color(0.45, 0.43, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cal_h_1"]
+script = ExtResource("2_piece")
+id = "cal_h_1"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(24, 0.3, 0.4)
+pos_cm = Vector3(150, 161.0, 106.8)
+color = Color(0.45, 0.43, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cal_h_2"]
+script = ExtResource("2_piece")
+id = "cal_h_2"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(24, 0.3, 0.4)
+pos_cm = Vector3(150, 166.0, 106.8)
+color = Color(0.45, 0.43, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cal_h_3"]
+script = ExtResource("2_piece")
+id = "cal_h_3"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(24, 0.3, 0.4)
+pos_cm = Vector3(150, 171.0, 106.8)
+color = Color(0.45, 0.43, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cal_h_4"]
+script = ExtResource("2_piece")
+id = "cal_h_4"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(24, 0.3, 0.4)
+pos_cm = Vector3(150, 176.0, 106.8)
+color = Color(0.45, 0.43, 0.40, 1)
+
+[sub_resource type="Resource" id="p_cal_pin"]
+script = ExtResource("2_piece")
+id = "cal_pin"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(2, 2, 1)
+pos_cm = Vector3(150, 187, 106.4)
+color = Color(0.60, 0.60, 0.62, 1)
+
+[sub_resource type="Resource" id="p_credenza"]
+script = ExtResource("2_piece")
+id = "credenza"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(60, 70, 30)
+pos_cm = Vector3(100, 35, 58)
+color = Color(0.36, 0.30, 0.24, 1)
+
+[sub_resource type="Resource" id="p_fax_body"]
+script = ExtResource("2_piece")
+id = "fax_body"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(34, 12, 28)
+pos_cm = Vector3(100, 76, 58)
+color = Color(0.72, 0.72, 0.70, 1)
+
+[sub_resource type="Resource" id="p_fax_tray"]
+script = ExtResource("2_piece")
+id = "fax_tray"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(26, 1.2, 16)
+pos_cm = Vector3(100, 86, 51)
+color = Color(0.82, 0.82, 0.80, 1)
+roll_deg = 25
+
+[sub_resource type="Resource" id="p_fax_handset"]
+script = ExtResource("2_piece")
+id = "fax_handset"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(6, 4, 16)
+pos_cm = Vector3(88, 83, 60)
+color = Color(0.20, 0.20, 0.22, 1)
+
+[sub_resource type="Resource" id="p_fax_keys"]
+script = ExtResource("2_piece")
+id = "fax_keys"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(12, 1, 6)
+pos_cm = Vector3(111, 82.5, 55)
+color = Color(0.25, 0.25, 0.28, 1)
+
+[sub_resource type="Resource" id="p_bank_a"]
+script = ExtResource("2_piece")
+id = "bank_a"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(36, 26, 40)
+pos_cm = Vector3(400, 13, 88)
+color = Color(0.70, 0.55, 0.35, 1)
+
+[sub_resource type="Resource" id="p_bank_b"]
+script = ExtResource("2_piece")
+id = "bank_b"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(36, 26, 40)
+pos_cm = Vector3(400, 39, 88)
+color = Color(0.66, 0.51, 0.32, 1)
+
+[sub_resource type="Resource" id="p_bank_c"]
+script = ExtResource("2_piece")
+id = "bank_c"
+tag = "clutter"
+owner = ""
+size_cm = Vector3(36, 26, 40)
+pos_cm = Vector3(436, 13, 88)
+color = Color(0.70, 0.55, 0.35, 1)
+
+[sub_resource type="Resource" id="p_bin"]
+script = ExtResource("2_piece")
+id = "bin"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(20, 30, 20)
+pos_cm = Vector3(360, 15, 92)
+color = Color(0.28, 0.30, 0.32, 1)
+
+[sub_resource type="Resource" id="p_desk_pedestal"]
+script = ExtResource("2_piece")
+id = "desk_pedestal"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(28, 70, 26)
+pos_cm = Vector3(185, 35, 17)
+color = Color(0.42, 0.29, 0.18, 1)
+
+[sub_resource type="Resource" id="p_desk_drawer_18"]
+script = ExtResource("2_piece")
+id = "desk_drawer_18"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(24, 0.8, 0.8)
+pos_cm = Vector3(185, 18, 3.6)
+color = Color(0.25, 0.17, 0.10, 1)
+
+[sub_resource type="Resource" id="p_desk_drawer_38"]
+script = ExtResource("2_piece")
+id = "desk_drawer_38"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(24, 0.8, 0.8)
+pos_cm = Vector3(185, 38, 3.6)
+color = Color(0.25, 0.17, 0.10, 1)
+
+[sub_resource type="Resource" id="p_desk_drawer_58"]
+script = ExtResource("2_piece")
+id = "desk_drawer_58"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(24, 0.8, 0.8)
+pos_cm = Vector3(185, 58, 3.6)
+color = Color(0.25, 0.17, 0.10, 1)
+
+[sub_resource type="Resource" id="p_desk_leg"]
+script = ExtResource("2_piece")
+id = "desk_leg"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(4, 70, 4)
+pos_cm = Vector3(75, 35, 27)
+color = Color(0.38, 0.26, 0.16, 1)
+
+[sub_resource type="Resource" id="p_desk_modesty"]
+script = ExtResource("2_piece")
+id = "desk_modesty"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(112, 44, 1.2)
+pos_cm = Vector3(130, 50, 29.4)
+color = Color(0.34, 0.23, 0.14, 1)
+
+[sub_resource type="Resource" id="p_lamp_base"]
+script = ExtResource("2_piece")
+id = "lamp_base"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(10, 1.5, 10)
+pos_cm = Vector3(80, 74.75, 8)
+color = Color(0.20, 0.30, 0.22, 1)
+
+[sub_resource type="Resource" id="p_lamp_arm"]
+script = ExtResource("2_piece")
+id = "lamp_arm"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(1.4, 26, 1.4)
+pos_cm = Vector3(80, 88, 8)
+color = Color(0.18, 0.18, 0.18, 1)
+
+[sub_resource type="Resource" id="p_lamp_shade"]
+script = ExtResource("2_piece")
+id = "lamp_shade"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(12, 5, 12)
+pos_cm = Vector3(82, 102, 8)
+color = Color(0.20, 0.35, 0.25, 1)
+
+[sub_resource type="Resource" id="p_pen_cup"]
+script = ExtResource("2_piece")
+id = "pen_cup"
+tag = "furniture"
+owner = ""
+size_cm = Vector3(6, 9, 6)
+pos_cm = Vector3(176, 78.5, 9)
+color = Color(0.30, 0.30, 0.34, 1)
+
+[sub_resource type="Resource" id="p_screen_0"]
+script = ExtResource("2_piece")
+id = "screen_0"
+tag = "screen"
+owner = ""
+size_cm = Vector3(31.2, 170, 1.5)
+pos_cm = Vector3(227.5, 88, 24)
+color = Color(0.46, 0.19, 0.16, 1)
+yaw_deg = 30
+
+[sub_resource type="Resource" id="p_screen_1"]
+script = ExtResource("2_piece")
+id = "screen_1"
+tag = "screen"
+owner = ""
+size_cm = Vector3(31.2, 170, 1.5)
+pos_cm = Vector3(254.5, 88, 24)
+color = Color(0.46, 0.19, 0.16, 1)
+yaw_deg = -30
+
+[sub_resource type="Resource" id="p_screen_2"]
+script = ExtResource("2_piece")
+id = "screen_2"
+tag = "screen"
+owner = ""
+size_cm = Vector3(31.2, 170, 1.5)
+pos_cm = Vector3(281.5, 88, 24)
+color = Color(0.46, 0.19, 0.16, 1)
+yaw_deg = 30
+
+[sub_resource type="Resource" id="p_screen_3"]
+script = ExtResource("2_piece")
+id = "screen_3"
+tag = "screen"
+owner = ""
+size_cm = Vector3(31.2, 170, 1.5)
+pos_cm = Vector3(308.5, 88, 24)
+color = Color(0.46, 0.19, 0.16, 1)
+yaw_deg = -30
+
+[sub_resource type="Resource" id="p_screen_4"]
+script = ExtResource("2_piece")
+id = "screen_4"
+tag = "screen"
+owner = ""
+size_cm = Vector3(31.2, 170, 1.5)
+pos_cm = Vector3(335.5, 88, 24)
+color = Color(0.46, 0.19, 0.16, 1)
+yaw_deg = 30
+
+[sub_resource type="Resource" id="p_screen_5"]
+script = ExtResource("2_piece")
+id = "screen_5"
+tag = "screen"
+owner = ""
+size_cm = Vector3(31.2, 170, 1.5)
+pos_cm = Vector3(362.5, 88, 24)
+color = Color(0.46, 0.19, 0.16, 1)
+yaw_deg = -30
+
+[sub_resource type="Resource" id="p_sofa_seat"]
+script = ExtResource("2_piece")
+id = "sofa_seat"
+tag = "sofa"
+owner = ""
+size_cm = Vector3(150, 42, 66)
+pos_cm = Vector3(297, 21, 72)
+color = Color(0.22, 0.30, 0.28, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_sofa_back"]
+script = ExtResource("2_piece")
+id = "sofa_back"
+tag = "sofa"
+owner = ""
+size_cm = Vector3(150, 34, 12)
+pos_cm = Vector3(297, 59, 100)
+color = Color(0.20, 0.27, 0.25, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_sofa_arm_l"]
+script = ExtResource("2_piece")
+id = "sofa_arm_l"
+tag = "sofa"
+owner = ""
+size_cm = Vector3(14, 22, 66)
+pos_cm = Vector3(229, 53, 72)
+color = Color(0.20, 0.27, 0.25, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_sofa_arm_r"]
+script = ExtResource("2_piece")
+id = "sofa_arm_r"
+tag = "sofa"
+owner = ""
+size_cm = Vector3(14, 22, 66)
+pos_cm = Vector3(365, 53, 72)
+color = Color(0.20, 0.27, 0.25, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_sofa_cushion_l"]
+script = ExtResource("2_piece")
+id = "sofa_cushion_l"
+tag = "sofa"
+owner = ""
+size_cm = Vector3(60, 6, 50)
+pos_cm = Vector3(262, 45, 70)
+color = Color(0.28, 0.37, 0.34, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_sofa_cushion_r"]
+script = ExtResource("2_piece")
+id = "sofa_cushion_r"
+tag = "sofa"
+owner = ""
+size_cm = Vector3(60, 6, 50)
+pos_cm = Vector3(332, 45, 70)
+color = Color(0.28, 0.37, 0.34, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_emp_head"]
+script = ExtResource("2_piece")
+id = "emp_head"
+tag = "head"
+owner = "employee"
+size_cm = Vector3(18, 22, 18)
+pos_cm = Vector3(246, 60, 72)
+color = Color(0.84, 0.66, 0.54, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_emp_torso"]
+script = ExtResource("2_piece")
+id = "emp_torso"
+tag = "torso"
+owner = "employee"
+size_cm = Vector3(58, 22, 34)
+pos_cm = Vector3(285, 59, 72)
+color = Color(0.92, 0.92, 0.89, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_emp_pelvis"]
+script = ExtResource("2_piece")
+id = "emp_pelvis"
+tag = "torso"
+owner = "employee"
+size_cm = Vector3(24, 20, 32)
+pos_cm = Vector3(326, 58, 72)
+color = Color(0.78, 0.80, 0.84, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_emp_arm_up"]
+script = ExtResource("2_piece")
+id = "emp_arm_up"
+tag = "arm"
+owner = "employee"
+size_cm = Vector3(30, 9, 9)
+pos_cm = Vector3(290, 64, 92)
+color = Color(0.92, 0.92, 0.89, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_emp_arm_low"]
+script = ExtResource("2_piece")
+id = "emp_arm_low"
+tag = "arm"
+owner = "employee"
+size_cm = Vector3(26, 8, 8)
+pos_cm = Vector3(322, 70, 96)
+color = Color(0.84, 0.66, 0.54, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_emp_thigh_1"]
+script = ExtResource("2_piece")
+id = "emp_thigh_1"
+tag = "thigh"
+owner = "employee"
+size_cm = Vector3(45.25, 15, 15)
+pos_cm = Vector3(350.00, 74.00, 67)
+color = Color(0.78, 0.80, 0.84, 1)
+roll_deg = 45.00
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(334, 58, 72)
+
+[sub_resource type="Resource" id="p_emp_shin_1"]
+script = ExtResource("2_piece")
+id = "emp_shin_1"
+tag = "shin"
+owner = "employee"
+size_cm = Vector3(44.72, 12, 12)
+pos_cm = Vector3(376.00, 110.00, 67)
+color = Color(0.78, 0.80, 0.84, 1)
+roll_deg = 63.43
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(334, 58, 72)
+
+[sub_resource type="Resource" id="p_emp_foot_1"]
+script = ExtResource("2_piece")
+id = "emp_foot_1"
+tag = "foot"
+owner = "employee"
+size_cm = Vector3(22.07, 8, 8)
+pos_cm = Vector3(396.50, 126.60, 67)
+color = Color(0.93, 0.93, 0.93, 1)
+roll_deg = -17.94
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(334, 58, 72)
+
+[sub_resource type="Resource" id="p_emp_thigh_2"]
+script = ExtResource("2_piece")
+id = "emp_thigh_2"
+tag = "thigh"
+owner = "employee"
+size_cm = Vector3(48.08, 15, 15)
+pos_cm = Vector3(351.00, 75.00, 79)
+color = Color(0.78, 0.80, 0.84, 1)
+roll_deg = 45.00
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(334, 58, 72)
+
+[sub_resource type="Resource" id="p_emp_shin_2"]
+script = ExtResource("2_piece")
+id = "emp_shin_2"
+tag = "shin"
+owner = "employee"
+size_cm = Vector3(42.72, 12, 12)
+pos_cm = Vector3(375.50, 112.00, 79)
+color = Color(0.78, 0.80, 0.84, 1)
+roll_deg = 69.44
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(334, 58, 72)
+
+[sub_resource type="Resource" id="p_emp_foot_2"]
+script = ExtResource("2_piece")
+id = "emp_foot_2"
+tag = "foot"
+owner = "employee"
+size_cm = Vector3(21.71, 8, 8)
+pos_cm = Vector3(393.50, 129.25, 79)
+color = Color(0.93, 0.93, 0.93, 1)
+roll_deg = -14.68
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(334, 58, 72)
+
+[sub_resource type="Resource" id="p_man_head"]
+script = ExtResource("2_piece")
+id = "man_head"
+tag = "head"
+owner = "manager"
+size_cm = Vector3(19, 22, 19)
+pos_cm = Vector3(254, 86, 72)
+color = Color(0.80, 0.62, 0.50, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_man_torso"]
+script = ExtResource("2_piece")
+id = "man_torso"
+tag = "torso"
+owner = "manager"
+size_cm = Vector3(58, 22, 34)
+pos_cm = Vector3(293, 82, 72)
+color = Color(0.82, 0.86, 0.92, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_man_pelvis"]
+script = ExtResource("2_piece")
+id = "man_pelvis"
+tag = "torso"
+owner = "manager"
+size_cm = Vector3(24, 20, 32)
+pos_cm = Vector3(332, 80, 72)
+color = Color(0.16, 0.17, 0.24, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_man_arm_up"]
+script = ExtResource("2_piece")
+id = "man_arm_up"
+tag = "arm"
+owner = "manager"
+size_cm = Vector3(30, 9, 9)
+pos_cm = Vector3(300, 96, 90)
+color = Color(0.82, 0.86, 0.92, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_man_arm_low"]
+script = ExtResource("2_piece")
+id = "man_arm_low"
+tag = "arm"
+owner = "manager"
+size_cm = Vector3(26, 8, 8)
+pos_cm = Vector3(270, 92, 94)
+color = Color(0.80, 0.62, 0.50, 1)
+rocks = true
+
+[sub_resource type="Resource" id="p_man_thigh_1"]
+script = ExtResource("2_piece")
+id = "man_thigh_1"
+tag = "thigh"
+owner = "manager"
+size_cm = Vector3(42.76, 15, 15)
+pos_cm = Vector3(353.00, 76.00, 66)
+color = Color(0.16, 0.17, 0.24, 1)
+roll_deg = -10.78
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(332, 80, 72)
+
+[sub_resource type="Resource" id="p_man_shin_1"]
+script = ExtResource("2_piece")
+id = "man_shin_1"
+tag = "shin"
+owner = "manager"
+size_cm = Vector3(43.13, 12, 12)
+pos_cm = Vector3(394.50, 65.30, 66)
+color = Color(0.16, 0.17, 0.24, 1)
+roll_deg = -18.10
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(332, 80, 72)
+
+[sub_resource type="Resource" id="p_man_foot_1"]
+script = ExtResource("2_piece")
+id = "man_foot_1"
+tag = "foot"
+owner = "manager"
+size_cm = Vector3(24.01, 9, 9)
+pos_cm = Vector3(418.10, 47.00, 66)
+color = Color(0.52, 0.52, 0.56, 1)
+roll_deg = -75.04
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(332, 80, 72)
+
+[sub_resource type="Resource" id="p_man_thigh_2"]
+script = ExtResource("2_piece")
+id = "man_thigh_2"
+tag = "thigh"
+owner = "manager"
+size_cm = Vector3(40.45, 15, 15)
+pos_cm = Vector3(352.00, 77.00, 78)
+color = Color(0.16, 0.17, 0.24, 1)
+roll_deg = -8.53
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(332, 80, 72)
+
+[sub_resource type="Resource" id="p_man_shin_2"]
+script = ExtResource("2_piece")
+id = "man_shin_2"
+tag = "shin"
+owner = "manager"
+size_cm = Vector3(43.38, 12, 12)
+pos_cm = Vector3(391.50, 64.50, 78)
+color = Color(0.16, 0.17, 0.24, 1)
+roll_deg = -25.97
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(332, 80, 72)
+
+[sub_resource type="Resource" id="p_man_foot_2"]
+script = ExtResource("2_piece")
+id = "man_foot_2"
+tag = "foot"
+owner = "manager"
+size_cm = Vector3(23.02, 9, 9)
+pos_cm = Vector3(412.60, 43.60, 78)
+color = Color(0.52, 0.52, 0.56, 1)
+roll_deg = -82.01
+rocks = true
+swing_deg = 2.5
+pivot_cm = Vector3(332, 80, 72)
+
+[sub_resource type="Resource" id="p_cl_jacket"]
+script = ExtResource("2_piece")
+id = "cl_jacket"
+tag = "clothes"
+owner = "manager"
+size_cm = Vector3(30, 3, 14)
+pos_cm = Vector3(342, 1.5, 8)
+color = Color(0.16, 0.17, 0.24, 1)
+
+[sub_resource type="Resource" id="p_cl_sleeve"]
+script = ExtResource("2_piece")
+id = "cl_sleeve"
+tag = "clothes"
+owner = "manager"
+size_cm = Vector3(22, 2.5, 7)
+pos_cm = Vector3(326, 3.2, 9)
+color = Color(0.16, 0.17, 0.24, 1)
+yaw_deg = 20
+roll_deg = 10
+
+[sub_resource type="Resource" id="p_cl_shirt"]
+script = ExtResource("2_piece")
+id = "cl_shirt"
+tag = "clothes"
+owner = "manager"
+size_cm = Vector3(26, 1.8, 16)
+pos_cm = Vector3(302, 0.9, 15)
+color = Color(0.90, 0.90, 0.92, 1)
+yaw_deg = -15
+
+[sub_resource type="Resource" id="p_cl_tie"]
+script = ExtResource("2_piece")
+id = "cl_tie"
+tag = "clothes"
+owner = "manager"
+size_cm = Vector3(24, 0.8, 3)
+pos_cm = Vector3(356, 0.4, 10)
+color = Color(0.50, 0.10, 0.12, 1)
+yaw_deg = 25
+
+[sub_resource type="Resource" id="p_cl_apron"]
+script = ExtResource("2_piece")
+id = "cl_apron"
+tag = "clothes"
+owner = "employee"
+size_cm = Vector3(22, 2, 15)
+pos_cm = Vector3(270, 1, 10)
+color = Color(0.95, 0.93, 0.85, 1)
+
+[sub_resource type="Resource" id="p_cl_cap"]
+script = ExtResource("2_piece")
+id = "cl_cap"
+tag = "clothes"
+owner = "employee"
+size_cm = Vector3(12, 5, 12)
+pos_cm = Vector3(240, 4.0, 9)
+color = Color(0.95, 0.95, 0.95, 1)
+roll_deg = 15
+
+[sub_resource type="Resource" id="p_shoe_m1"]
+script = ExtResource("2_piece")
+id = "shoe_m1"
+tag = "shoe"
+owner = "manager"
+size_cm = Vector3(26, 9, 10)
+pos_cm = Vector3(396, 4.5, 16)
+color = Color(0.10, 0.08, 0.07, 1)
+
+[sub_resource type="Resource" id="p_shoe_m2"]
+script = ExtResource("2_piece")
+id = "shoe_m2"
+tag = "shoe"
+owner = "manager"
+size_cm = Vector3(26, 9, 10)
+pos_cm = Vector3(414, 4.5, 30)
+color = Color(0.10, 0.08, 0.07, 1)
+yaw_deg = 70
+
+[sub_resource type="Resource" id="p_shoe_e1"]
+script = ExtResource("2_piece")
+id = "shoe_e1"
+tag = "shoe"
+owner = "employee"
+size_cm = Vector3(24, 8, 9)
+pos_cm = Vector3(386, 4, 32)
+color = Color(0.86, 0.86, 0.80, 1)
+yaw_deg = -25
+
+[sub_resource type="Resource" id="p_shoe_e2"]
+script = ExtResource("2_piece")
+id = "shoe_e2"
+tag = "shoe"
+owner = "employee"
+size_cm = Vector3(24, 8, 9)
+pos_cm = Vector3(402, 6.4, 42)
+color = Color(0.86, 0.86, 0.80, 1)
+yaw_deg = 15
+roll_deg = 12
+
+[resource]
+script = ExtResource("1_def")
+loft_platform_id = "k4_loft"
+desk_platform_id = "k4_desk"
+steamer_id = "map01_kitchen_preboss"
+rock_period_s = 3.2
+rock_amp_cm = 2.2
+rock_bob_cm = 0.5
+leg_lag_s = 0.25
+glow_x_cm = 60.0
+pieces = Array[ExtResource("2_piece")]([SubResource("p_wall_back"), SubResource("p_cab_body"), SubResource("p_cab_line_8"), SubResource("p_cab_line_18"), SubResource("p_cab_line_28"), SubResource("p_cab_line_38"), SubResource("p_cab_grip_13"), SubResource("p_cab_grip_23"), SubResource("p_cab_grip_33"), SubResource("p_inv_a_0"), SubResource("p_inv_a_1"), SubResource("p_inv_a_2"), SubResource("p_inv_a_3"), SubResource("p_inv_a_4"), SubResource("p_inv_a_5"), SubResource("p_inv_a_6"), SubResource("p_inv_a_7"), SubResource("p_inv_b_0"), SubResource("p_inv_b_1"), SubResource("p_inv_b_2"), SubResource("p_inv_b_3"), SubResource("p_inv_b_4"), SubResource("p_inv_b_5"), SubResource("p_inv_b_6"), SubResource("p_inv_b_7"), SubResource("p_inv_b_8"), SubResource("p_inv_b_9"), SubResource("p_inv_b_10"), SubResource("p_inv_b_11"), SubResource("p_inv_c_0"), SubResource("p_inv_c_1"), SubResource("p_inv_c_2"), SubResource("p_inv_c_3"), SubResource("p_inv_c_4"), SubResource("p_inv_c_5"), SubResource("p_inv_c_6"), SubResource("p_inv_c_7"), SubResource("p_inv_c_8"), SubResource("p_inv_c_9"), SubResource("p_inv_desk_0"), SubResource("p_inv_desk_1"), SubResource("p_inv_desk_2"), SubResource("p_inv_desk_3"), SubResource("p_inv_desk_4"), SubResource("p_inv_desk_5"), SubResource("p_inv_desk_6"), SubResource("p_inv_desk_7"), SubResource("p_inv_desk_8"), SubResource("p_inv_desk_9"), SubResource("p_inv_desk2_0"), SubResource("p_inv_desk2_1"), SubResource("p_inv_desk2_2"), SubResource("p_inv_desk2_3"), SubResource("p_inv_desk2_4"), SubResource("p_inv_desk2_5"), SubResource("p_inv_desk2_6"), SubResource("p_inv_floor_0"), SubResource("p_inv_floor_1"), SubResource("p_inv_floor_2"), SubResource("p_inv_floor_3"), SubResource("p_inv_floor_4"), SubResource("p_inv_floor_5"), SubResource("p_shelf_post_l"), SubResource("p_shelf_post_r"), SubResource("p_shelf_board_35"), SubResource("p_binder_35_0"), SubResource("p_binder_35_1"), SubResource("p_binder_35_2"), SubResource("p_binder_35_3"), SubResource("p_binder_35_4"), SubResource("p_binder_35_5"), SubResource("p_binder_35_6"), SubResource("p_binder_35_7"), SubResource("p_binder_35_8"), SubResource("p_shelf_board_85"), SubResource("p_binder_85_0"), SubResource("p_binder_85_1"), SubResource("p_binder_85_2"), SubResource("p_binder_85_3"), SubResource("p_binder_85_4"), SubResource("p_binder_85_5"), SubResource("p_binder_85_6"), SubResource("p_binder_85_7"), SubResource("p_binder_85_8"), SubResource("p_shelf_board_135"), SubResource("p_binder_135_0"), SubResource("p_binder_135_1"), SubResource("p_binder_135_2"), SubResource("p_binder_135_3"), SubResource("p_binder_135_4"), SubResource("p_binder_135_5"), SubResource("p_binder_135_6"), SubResource("p_binder_135_7"), SubResource("p_binder_135_8"), SubResource("p_cal_paper"), SubResource("p_cal_head"), SubResource("p_cal_v_1"), SubResource("p_cal_v_2"), SubResource("p_cal_v_3"), SubResource("p_cal_v_4"), SubResource("p_cal_v_5"), SubResource("p_cal_h_1"), SubResource("p_cal_h_2"), SubResource("p_cal_h_3"), SubResource("p_cal_h_4"), SubResource("p_cal_pin"), SubResource("p_credenza"), SubResource("p_fax_body"), SubResource("p_fax_tray"), SubResource("p_fax_handset"), SubResource("p_fax_keys"), SubResource("p_bank_a"), SubResource("p_bank_b"), SubResource("p_bank_c"), SubResource("p_bin"), SubResource("p_desk_pedestal"), SubResource("p_desk_drawer_18"), SubResource("p_desk_drawer_38"), SubResource("p_desk_drawer_58"), SubResource("p_desk_leg"), SubResource("p_desk_modesty"), SubResource("p_lamp_base"), SubResource("p_lamp_arm"), SubResource("p_lamp_shade"), SubResource("p_pen_cup"), SubResource("p_screen_0"), SubResource("p_screen_1"), SubResource("p_screen_2"), SubResource("p_screen_3"), SubResource("p_screen_4"), SubResource("p_screen_5"), SubResource("p_sofa_seat"), SubResource("p_sofa_back"), SubResource("p_sofa_arm_l"), SubResource("p_sofa_arm_r"), SubResource("p_sofa_cushion_l"), SubResource("p_sofa_cushion_r"), SubResource("p_emp_head"), SubResource("p_emp_torso"), SubResource("p_emp_pelvis"), SubResource("p_emp_arm_up"), SubResource("p_emp_arm_low"), SubResource("p_emp_thigh_1"), SubResource("p_emp_shin_1"), SubResource("p_emp_foot_1"), SubResource("p_emp_thigh_2"), SubResource("p_emp_shin_2"), SubResource("p_emp_foot_2"), SubResource("p_man_head"), SubResource("p_man_torso"), SubResource("p_man_pelvis"), SubResource("p_man_arm_up"), SubResource("p_man_arm_low"), SubResource("p_man_thigh_1"), SubResource("p_man_shin_1"), SubResource("p_man_foot_1"), SubResource("p_man_thigh_2"), SubResource("p_man_shin_2"), SubResource("p_man_foot_2"), SubResource("p_cl_jacket"), SubResource("p_cl_sleeve"), SubResource("p_cl_shirt"), SubResource("p_cl_tie"), SubResource("p_cl_apron"), SubResource("p_cl_cap"), SubResource("p_shoe_m1"), SubResource("p_shoe_m2"), SubResource("p_shoe_e1"), SubResource("p_shoe_e2")])

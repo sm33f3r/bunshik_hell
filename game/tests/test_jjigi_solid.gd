@@ -172,11 +172,12 @@ func test_the_dining_steamer_is_a_single_bamboo_tier_25_by_8_cm_one_hop_from_the
 		25.0 * _m(), 8.0 * _m(), rise_m, _reach().max_rise("jump")])
 
 
-func test_the_pre_boss_steamer_is_45_by_40_cm_a_staircase_of_five_safe_rises() -> void:
+func test_the_pre_boss_steamer_is_45_by_42_5_cm_on_a_burner_a_staircase_of_five_safe_rises() -> void:
 	var def: JjigiDefScript = _def("res://data/jjigi/jjigi_preboss.tres")
-	check_eq(def.built_parts().size(), 5, "burner base, three tiers and a lid")
+	check_eq(def.built_parts().size(), 5, "the 부르스타, three tiers and a lid")
+	check(absf(def.built_parts()[0].height_cm - 10.5) < 0.001 and def.built_parts()[0].id == "burner", "the 부르스타 is 10.5 cm tall (🔍; a rise of 1.83 m, within a safe jump)")
 	check(absf(def.widest_cm() - 45.0) < 0.001, "45 cm wide (🔍)")
-	check(absf(def.lid_top_cm() - 40.0) < 0.001, "40 cm tall (🔍)")
+	check(absf(def.lid_top_cm() - 42.5) < 0.001, "42.5 cm tall (🔍)")
 	var rises: Array[float] = def.rises_cm()
 	check_eq(rises.size(), 5, "five rises: floor to the burner base, then each tier, then the lid")
 	var line: String = ""
@@ -190,8 +191,8 @@ func test_the_pre_boss_steamer_is_45_by_40_cm_a_staircase_of_five_safe_rises() -
 	for i: int in widths.size() - 1:
 		check(widths[i + 1] < widths[i], "part %d is narrower than the one under it (the tops form a staircase)" % (i + 1))
 		check((widths[i] - widths[i + 1]) * 0.5 * _m() >= 0.6, "and each ledge is wide enough to stand on (%.2f m)" % ((widths[i] - widths[i + 1]) * 0.5 * _m()))
-	print("      [찜기] pre-boss: 45 cm wide, 40 cm tall (🔍) = %.2f m by %.2f m; rises (m):%s; safe jump %.2f m" % [
-		45.0 * _m(), 40.0 * _m(), line, _reach().max_rise("jump")])
+	print("      [찜기] pre-boss: 45 cm wide, 42.5 cm tall (🔍) = %.2f m by %.2f m; rises (m):%s; safe jump %.2f m" % [
+		45.0 * _m(), 42.5 * _m(), line, _reach().max_rise("jump")])
 
 
 func test_the_layout_places_both_on_their_platforms_and_the_checks_pass() -> void:
@@ -199,7 +200,7 @@ func test_the_layout_places_both_on_their_platforms_and_the_checks_pass() -> voi
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
 	check(_placement(DINING_ID) != null and _placement(PREBOSS_ID) != null, "both 찜기 are in the layout")
 	check_eq(_placement(DINING_ID).platform_id, "r_t8", "the dining one keeps its table")
-	check_eq(_placement(PREBOSS_ID).platform_id, "k4_floor", "the pre-boss one is on the K4 floor")
+	check_eq(_placement(PREBOSS_ID).platform_id, "k4_desk", "the pre-boss one is on the manager's desk (3c-iii-a2-1)")
 	check(ProgressGraphScript.jjigi_problems(layout, placed, _reach()).is_empty(), "the 찜기 checks: " + str(ProgressGraphScript.jjigi_problems(layout, placed, _reach())))
 	var validate: Array[String] = LayoutGeometryScript.validate(placed, _reach(), layout)
 	check(validate.is_empty(), "layout: " + str(validate))
@@ -430,45 +431,40 @@ func test_set_enabled_off_stops_the_zone_the_steam_and_the_billow() -> void:
 
 # --- The pre-boss stretch of the kitchen ------------------------------------------------------------
 
-func test_the_pre_boss_steamer_is_past_both_landings_and_the_end_wall_is_15_m_beyond_it() -> void:
+func test_the_pre_boss_steamer_is_on_the_desk_and_the_end_wall_is_15_m_beyond_the_loft() -> void:
 	await tree.process_frame
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
 	var floor_k4: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_floor")
-	var shelf: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_shelf")
-	var rim3: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_rim_3")
-	var rim1: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_rim_1")
+	var desk: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_desk")
+	var loft: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_loft")
 	var def: JjigiDefScript = _placement(PREBOSS_ID).def
-	var centre: float = LayoutGeometryScript.x_on(floor_k4, _placement(PREBOSS_ID).along_m)
+	var centre: float = LayoutGeometryScript.x_on(desk, _placement(PREBOSS_ID).along_m)
 	var left: float = centre - def.widest_cm() * _m() * 0.5
 	var right: float = centre + def.widest_cm() * _m() * 0.5
-	var fryer_def: Resource = load("res://data/fryer/fryer.tres")
-	var landing_end: float = rim1.left
-	for r: Vector2 in fryer_def.spawner.landing_ranges_cm:
-		landing_end = maxf(landing_end, rim1.left + maxf(r.x, r.y) * _m())
-	check(left > landing_end + 1.0, "right of the fryer's landings (%.1f m clear)" % (left - landing_end))
-	check(left > shelf.right + 1.0, "right of the shelf's end, with room for the drop (%.1f m clear)" % (left - shelf.right))
-	check(left > rim3.right + 1.0, "right of the basket route's last rim")
-	var open: float = floor_k4.right - right
-	check(open >= 14.5 and open <= 15.5, "about 15 m of open floor beyond it: %.2f m" % open)
+	check(left > desk.left + 1.0 and right < desk.right - 1.0, "its whole body stands on the desk, with room to land at both ends")
+	check(desk.right < loft.right and desk.left > loft.left, "the desk is over the loft")
+	var open: float = floor_k4.right - loft.right
+	check(open >= 14.5 and open <= 15.5, "about 15 m of open floor beyond the loft's right end (the empty arena): %.2f m" % open)
 	var builder: SectionBuilderScript = _builder()
 	var wall: Node3D = builder.end_walls.get("kitchen_k4")
-	check(wall != null and wall.global_position.x - SectionBuilderScript.WALL_THICKNESS_M * 0.5 > right + 14.0, "the end wall is past it")
+	check(wall != null and wall.global_position.x - SectionBuilderScript.WALL_THICKNESS_M * 0.5 > loft.right + 14.0, "the end wall is past the loft's drop")
 	var start: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "kitchen_room_floor")
 	var kitchen: float = floor_k4.right - start.left
-	print("      [찜기] kitchen now %.1f m, %.0f%% of the dining room (%.2f m); pre-boss body %.1f..%.1f m, %.2f m of open floor beyond" % [
+	print("      [찜기] kitchen now %.1f m, %.0f%% of the dining room (%.2f m); the 찜기 on the desk, body %.1f..%.1f m, %.2f m of open arena beyond the loft" % [
 		kitchen, kitchen / DINING_ROOM_M * 100.0, DINING_ROOM_M, left, right, open])
 	check(kitchen > DINING_ROOM_M, "the kitchen is longer than the dining room")
 
 
-func test_kitchen_preboss_start_is_debug_only_a_few_metres_before_it() -> void:
+func test_kitchen_preboss_start_is_debug_only_on_the_shelfs_start_before_the_filing_cabinet() -> void:
 	var layout: MapLayoutScript = _layout()
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
 	check(DebugStartScript.start_ids(layout).has("kitchen_preboss_start"), "--start-at accepts it")
 	var cp: Resource = layout.find_checkpoint("kitchen_preboss_start")
 	check(cp != null and cp.debug_only, "debug-only: never a respawn point, never saved")
+	check_eq(cp.platform_id, "k4_shelf", "on the shelf")
 	var at: Vector3 = LayoutGeometryScript.checkpoint_position(placed, cp)
-	var def: JjigiDefScript = _placement(PREBOSS_ID).def
-	var body_left: float = LayoutGeometryScript.x_on(LayoutGeometryScript.find(placed, "k4_floor"), _placement(PREBOSS_ID).along_m) - def.widest_cm() * _m() * 0.5
-	check(body_left - at.x >= 3.0 and body_left - at.x <= 6.0, "a few metres before it (%.1f m)" % (body_left - at.x))
+	var shelf: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_shelf")
+	var cab: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_cab_1")
+	check(at.x > shelf.left and at.x < cab.left - 3.0, "at the shelf's start, well before the filing cabinet (%.1f m before it)" % (cab.left - at.x))
 	var parse: Dictionary = DebugStartScript.parse(PackedStringArray(["--start-at=kitchen_preboss_start"]), layout, true)
 	check_eq(parse["id"], "kitchen_preboss_start", "parsed")

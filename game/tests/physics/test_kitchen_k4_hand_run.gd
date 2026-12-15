@@ -207,31 +207,25 @@ func test_he_rides_the_skimmer_across_the_oil_with_no_damage_and_is_thrown_onto_
 		(shelf.left - f.left_x) / m, (shelf.right - f.left_x) / m, air_s])
 	check(player.global_position.x > shelf.left + 0.3 and player.global_position.x < shelf.right - 0.3, "well inside the shelf")
 	check_eq(hearts(), 14, "no damage on the way up")
-	# Walk the shelf to its right end and drop to the floor.
-	var floor_top: float = plat("k4_floor").top
-	Input.action_press("move_right")
-	await until(func() -> bool: return player.get("grounded") and absf(feet_y() - floor_top) < 0.15 and player.global_position.x > shelf.right, 400)
-	Input.action_release("move_right")
-	check(player.get("grounded") and absf(feet_y() - floor_top) < 0.15, "down on the floor beyond the shelf: " + describe())
-	check(player.global_position.x > f.right_x + 1.0, "ahead of where the basket route lands (rim 3 ends at %.2f)" % f.right_x)
-	check_eq(hearts(), 14, "the drop is safe")
+	# The shelf is the way on (3c-iii-a2-1): walking right he climbs the filing cabinet's drawers onto the manager's loft.
+	check(await climb_route(["k4_cab_1", "k4_cab_2", "k4_cab_3", "k4_cab_4", "k4_loft"]), "up the filing cabinet onto the loft: " + describe())
+	check(on_top_of("k4_loft") and player.global_position.x > shelf.right, "standing on the loft floor, ahead of the shelf: " + describe())
+	check_eq(hearts(), 14, "unhurt")
 
 
-func test_the_shelf_is_walked_to_its_right_end_and_dropped_from_and_the_tongs_leave_him_alone_up_there() -> void:
+func test_the_shelf_leads_up_the_filing_cabinet_and_the_tongs_leave_him_alone_up_there() -> void:
 	await open_k4()
-	var f: FryerScript = fryer()
 	var shelf: LayoutGeometryScript.Placed = plat("k4_shelf")
-	var floor_top: float = plat("k4_floor").top
 	gs.set("hearts", 14)
 	await put_on("k4_shelf", 0.5)
 	check(on_top_of("k4_shelf"), "standing on the shelf: " + describe())
 	check_eq(String(hand().choose_target(player)["kind"]), "none", "the tongs have no target up here (and no 튀김 about)")
+	# Walking right into the drawers he is held back by the first (a rise of 8.4 cm is a hop, not a walk).
 	Input.action_press("move_right")
-	await until(func() -> bool: return player.global_position.x > shelf.right + 0.2, 300)
+	await until(func() -> bool: return player.global_position.x > plat("k4_cab_1").left - 0.3, 300)
+	await frames(40)
 	Input.action_release("move_right")
-	await until(func() -> bool: return player.get("grounded") and feet_y() < shelf.top - 1.0, 400)
-	await frames(10)
-	check(absf(feet_y() - floor_top) < 0.15 and player.global_position.x > f.right_x + 1.0, "the way down lands on the open floor: " + describe())
+	check(on_top_of("k4_shelf") and player.global_position.x < plat("k4_cab_1").left, "walking into the first drawer he stops at it: " + describe())
 	check_eq(hearts(), 14, "unhurt")
 	# And off its left end he lands on rim 3 or the fryer's side, never in a hole.
 	await put_on("k4_shelf", 0.1)

@@ -70,6 +70,45 @@ func on_top_of(id: String) -> bool:
 		and absf(feet_y() - p.top) < 0.15
 
 
+## Real input: holds right and jumps (held 26 frames) whenever the next platform of `ids` is a short step ahead, until he stands
+## on the last one. How a player walks up the filing cabinet, over the loft and up the binders to the desk. Returns true on arrival.
+func climb_route(ids: Array[String], max_frames: int = 1800, leftwards: bool = false) -> bool:
+	var walk: String = "move_left" if leftwards else "move_right"
+	Input.action_press(walk)
+	var target: LayoutGeometryScript.Placed = plat(ids[ids.size() - 1])
+	var arrived: bool = false
+	var since: int = -100
+	var aim: LayoutGeometryScript.Placed = null
+	for i: int in max_frames:
+		await tree.physics_frame
+		if on_top_of(ids[ids.size() - 1]):
+			arrived = true
+			break
+		if i - since == 26:
+			Input.action_release("jump")
+		var grounded: bool = player.get("grounded")
+		var x: float = player.global_position.x
+		if grounded:
+			Input.action_press(walk)
+		elif aim != null and ((x - aim.left) if not leftwards else (aim.right - x)) > 0.5:
+			Input.action_release(walk) # over the step he is hopping onto: stop pushing, so he lands on it
+		if grounded and i - since > 27:
+			var feet: float = feet_y()
+			for id: String in ids:
+				var p: LayoutGeometryScript.Placed = plat(id)
+				var ahead: float = (p.left - x) if not leftwards else (x - p.right)
+				var span: float = (p.right - x) if not leftwards else (x - p.left)
+				if p.top > feet + 0.3 and ahead < 1.5 and span > 0.3 and p.top - feet < 2.0:
+					Input.action_press("jump")
+					since = i
+					aim = p
+					break
+	Input.action_release("jump")
+	Input.action_release(walk)
+	await frames(6)
+	return arrived and target != null
+
+
 ## Stands him ON the lid of a 찜기 (a built node), grounded: the only place it works from.
 func put_on_lid(steamer: Node3D) -> void:
 	teleport(steamer.global_position.x, steamer.call("lid_top_y") + 0.4)
