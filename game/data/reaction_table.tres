@@ -346,6 +346,28 @@ entries = {
 "reaction": "swell"
 }
 },
+"rat": {
+"landing": {
+"damage": 0,
+"reaction": "stun"
+},
+"roll": {
+"damage": 0,
+"reaction": "stun"
+},
+"sauce": {
+"damage": 0,
+"reaction": "stun"
+},
+"slam": {
+"damage": 0,
+"reaction": "stun"
+},
+"stomp": {
+"damage": 0,
+"reaction": "stun"
+}
+},
 "soft": {
 "foot": {
 "damage": 0,

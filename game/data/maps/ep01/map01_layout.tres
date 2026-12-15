@@ -48,6 +48,8 @@
 [ext_resource type="PackedScene" path="res://hazards/kitchen_curtain.tscn" id="sc_curtain"]
 [ext_resource type="PackedScene" path="res://hazards/fryer.tscn" id="sc_fryer"]
 [ext_resource type="PackedScene" path="res://hazards/manager_loft.tscn" id="sc_loft"]
+[ext_resource type="PackedScene" path="res://hazards/rat_nest.tscn" id="sc_nest"]
+[ext_resource type="PackedScene" path="res://enemies/loft_rat.tscn" id="sc_rat"]
 
 [sub_resource type="Resource" id="plat_prologue_exit_table"]
 script = ExtResource("s_plat")
@@ -2376,6 +2378,40 @@ chain = false
 main_path = false
 color = Color(0.500, 0.340, 0.200, 1)
 
+; Task 3c-iii-a2-2: two LOFT BOXES (stacked file boxes) on the loft floor right of the desk, the props the loft rat climbs on its patrol (the hop route): the first is
+; 44 cm long (7.7 m, room for the rat's 3.8 m body to land beside the second) and 8 cm (1.4 m) over the floor, the second 12 cm long at its right end, another 8 cm up:
+; each within a safe jump of the one below, off the chain (never part of the way on; the way on goes over or round them).
+
+[sub_resource type="Resource" id="plat_k4_loft_box_1"]
+script = ExtResource("s_plat")
+id = "k4_loft_box_1"
+kind = "prop"
+host = "k4_loft"
+anchor = "at"
+along_cm = 240.0
+length_cm = 44.0
+thickness_cm = 8.0
+rise_basis = "cm"
+rise_cm = 8.0
+chain = false
+main_path = false
+color = Color(0.620, 0.560, 0.420, 1)
+
+[sub_resource type="Resource" id="plat_k4_loft_box_2"]
+script = ExtResource("s_plat")
+id = "k4_loft_box_2"
+kind = "prop"
+host = "k4_loft_box_1"
+anchor = "at"
+along_cm = 32.0
+length_cm = 12.0
+thickness_cm = 8.0
+rise_basis = "cm"
+rise_cm = 8.0
+chain = false
+main_path = false
+color = Color(0.580, 0.520, 0.380, 1)
+
 [sub_resource type="Resource" id="mark_k4_rat_nest"]
 script = ExtResource("s_mark")
 id = "k4_slot_rat_nest"
@@ -2427,6 +2463,22 @@ scene = ExtResource("sc_loft")
 along_m = 1.0
 group = "loft"
 
+; Task 3c-iii-a2-2: the rat's nest (a picture under the desk, at the named slot's place) and the rat, which starts in it.
+
+[sub_resource type="Resource" id="sp_k4_nest"]
+script = ExtResource("s_spawn")
+platform_id = "k4_loft"
+scene = ExtResource("sc_nest")
+along_m = 23.7
+group = "rat_nest"
+
+[sub_resource type="Resource" id="sp_k4_rat"]
+script = ExtResource("s_spawn")
+platform_id = "k4_loft"
+scene = ExtResource("sc_rat")
+along_m = 23.7
+group = "loft_rat"
+
 ; Task 3c-iii-a2-1: the pre-boss 찜기 (map01_kitchen_preboss, the same id, def and rules as in 3c-iii-a) now stands on the manager's desk, on a 부르스타
 ; (the def's burner part), 11.3 m along the 22.7 m desk top (its middle). The kitchen's first 찜기 and first respawn point: W on the lid
 ; heals once, saves, and a death after it puts him back on the lid, on the desk. kitchen_preboss_start is a debug-only start (--start-at, never a
@@ -2451,8 +2503,8 @@ debug_only = true
 [sub_resource type="Resource" id="sec_kitchen_k4"]
 script = ExtResource("s_section")
 id = "kitchen_k4"
-platforms = Array[ExtResource("s_plat")]([SubResource("plat_k4_floor"), SubResource("plat_k4_rim_1"), SubResource("plat_k4_rim_2"), SubResource("plat_k4_rim_3"), SubResource("plat_k4_boxes"), SubResource("plat_k4_shelf"), SubResource("plat_k4_stairs_r"), SubResource("plat_k4_cab_1"), SubResource("plat_k4_cab_2"), SubResource("plat_k4_cab_3"), SubResource("plat_k4_cab_4"), SubResource("plat_k4_loft"), SubResource("plat_k4_binder_1"), SubResource("plat_k4_binder_2"), SubResource("plat_k4_binder_3"), SubResource("plat_k4_binder_4"), SubResource("plat_k4_binder_5"), SubResource("plat_k4_binder_6"), SubResource("plat_k4_binder_7"), SubResource("plat_k4_desk")])
-spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k4_curtain"), SubResource("sp_k4_fryer"), SubResource("sp_k4_loft")])
+platforms = Array[ExtResource("s_plat")]([SubResource("plat_k4_floor"), SubResource("plat_k4_rim_1"), SubResource("plat_k4_rim_2"), SubResource("plat_k4_rim_3"), SubResource("plat_k4_boxes"), SubResource("plat_k4_shelf"), SubResource("plat_k4_stairs_r"), SubResource("plat_k4_cab_1"), SubResource("plat_k4_cab_2"), SubResource("plat_k4_cab_3"), SubResource("plat_k4_cab_4"), SubResource("plat_k4_loft"), SubResource("plat_k4_binder_1"), SubResource("plat_k4_binder_2"), SubResource("plat_k4_binder_3"), SubResource("plat_k4_binder_4"), SubResource("plat_k4_binder_5"), SubResource("plat_k4_binder_6"), SubResource("plat_k4_binder_7"), SubResource("plat_k4_desk"), SubResource("plat_k4_loft_box_1"), SubResource("plat_k4_loft_box_2")])
+spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k4_curtain"), SubResource("sp_k4_fryer"), SubResource("sp_k4_loft"), SubResource("sp_k4_nest"), SubResource("sp_k4_rat")])
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_k4_debug"), SubResource("cp_preboss_debug")])
 jjigi = Array[ExtResource("s_jj")]([SubResource("jj_preboss")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_k4")])
