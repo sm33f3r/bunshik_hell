@@ -349,23 +349,23 @@ entries = {
 "rat": {
 "landing": {
 "damage": 0,
-"reaction": "stun"
+"reaction": "bounce_off"
 },
 "roll": {
 "damage": 0,
-"reaction": "stun"
+"reaction": "bounce_off"
 },
 "sauce": {
 "damage": 0,
-"reaction": "stun"
+"reaction": "blind"
 },
 "slam": {
 "damage": 0,
-"reaction": "stun"
+"reaction": "bounce_off"
 },
 "stomp": {
 "damage": 0,
-"reaction": "stun"
+"reaction": "bounce_off"
 }
 },
 "soft": {

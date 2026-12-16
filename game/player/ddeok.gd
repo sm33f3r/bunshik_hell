@@ -780,6 +780,7 @@ func _handle_contact(enemy: EnemyBaseScript) -> void:
 			_roll_hits.append(id)
 			_hit_enemy(enemy, ReactionTableScript.ATTACK_ROLL)
 		return
+	enemy.on_touched(self)
 	if enemy.is_harmless():
 		return # a prop (the 간장 bottle): bumping into its side is nothing
 	hurt(enemy.contact_damage(), enemy.global_position.x)

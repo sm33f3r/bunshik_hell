@@ -49,8 +49,8 @@ const REACTION_SQUIRT: String = "squirt"
 const REACTION_TOGGLE: String = "toggle"
 ## Re-fried in the K4 fryer's oil: a 튀김 with reduced durability is back to full (deteriorate undone), with a short cue.
 const REACTION_REFRY: String = "refry"
-## The manager's loft rat is stunned (EnemyDef: stun_s): a stomp, a roll, a slam, a landing or sauce cannot kill it yet.
-const REACTION_STUN: String = "stun"
+## Sauce in the manager's loft rat's face blinds it for a while (LoftRatDef: blind_s); a refresh, not a stack. Nothing else of his reaches it.
+const REACTION_BLIND: String = "blind"
 
 ## material -> attack -> {"reaction": String, "damage": int} or an Array of those
 @export var entries: Dictionary = {}

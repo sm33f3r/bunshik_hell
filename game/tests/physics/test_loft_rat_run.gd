@@ -1,8 +1,9 @@
 extends "res://tests/map1_base.gd"
-## Task 3c-iii-a2-2 (the manager's loft rat) in the real room, with real input and the real physics: it stands in the nest, patrols on the loft's
-## props, sees him and chases, telegraphs 0.5 s and bites for a heart, grabs and drags him to the nest, where it chews until he wiggles out;
-## a stomp and a roll stun it; a paused world freezes it; he still reaches the 찜기; a new life puts a fresh rat in the nest; he gets past it
-## (stun it and run) to the drop into the arena. The map is opened on the kitchen_k4_start state (the way --start-at sets it up); a teleport only
+## Tasks 3c-iii-a2-2 and a2-3 (the manager's loft rat, its passage and its hole) in the real room, with real input and the real physics: it stands in the
+## nest at the end of the passage, patrols there, sees him and chases, telegraphs 0.5 s and bites for a heart (sauce squirts out of him), grabs and drags him to
+## the nest, where it chews until he wiggles out; walking into it is a grab; a stomp and a roll bounce off it; he cannot jump over it under the low shelf; a flick
+## in its face blinds it; blind, he slips past it and drops through the hole into the arena; a paused world freezes it; he still reaches the 찜기; a death puts him
+## back on the 찜기's lid and a fresh rat in the nest. The map is opened on the kitchen_k4_start state (the way --start-at sets it up); a teleport only
 ## puts him at the start of a test. Cleanup: the room, the music and every sound, the held buttons, the temporary save.
 
 const DebugStartScript := preload("res://systems/debug_start.gd")
@@ -116,7 +117,7 @@ func wiggle(times: int) -> void:
 
 # --- The rat, the nest, the patrol --------------------------------------------------------------------------------
 
-func test_the_rat_starts_in_the_nest_and_patrols_the_loft_and_its_boxes_without_ever_leaving_the_loft() -> void:
+func test_the_rat_starts_in_the_nest_and_patrols_the_passage_without_ever_leaving_the_loft() -> void:
 	await open_k4()
 	var r: RatScript = rat()
 	check(r != null and r.is_inside_tree(), "the rat is built with the section")
@@ -126,25 +127,23 @@ func test_the_rat_starts_in_the_nest_and_patrols_the_loft_and_its_boxes_without_
 	var low: float = INF
 	var high: float = -INF
 	var peak: float = -INF
-	var hopped: bool = false
 	for i: int in 60 * 45:
 		await tree.physics_frame
 		low = minf(low, r.position.x)
 		high = maxf(high, r.position.x)
 		peak = maxf(peak, r.position.y)
-		hopped = hopped or r.is_hopping()
 		if r.mode != RatScript.Mode.PATROL:
 			failures.append("it left PATROL with nobody near (frame %d, mode %d)" % [i, r.mode])
 			break
 	check(low >= r.leash_left - 0.1 and high <= r.leash_right + 0.1, "it stays between its leashes (x %.1f..%.1f, leashes %.1f..%.1f)" % [low, high, r.leash_left, r.leash_right])
-	check(peak > loft.top + 2.5 and hopped, "it climbs the loft boxes (highest feet %.2f m over the loft)" % (peak - loft.top))
-	check(r.position.y >= loft.top - 0.05 and r.position.x < loft.right, "and never drops off the loft")
-	print("      [a2-2] patrol x %.1f..%.1f (nest %.1f), up to %.2f m over the loft floor" % [low, high, r.home.x, peak - loft.top])
+	check(low < r.home.x - 3.0 and high > r.home.x - 1.0, "it walks about the passage (%.1f..%.1f, nest %.1f)" % [low, high, r.home.x])
+	check(peak < loft.top + 0.3 and r.position.x < loft.right, "on the loft floor, never off the loft (highest feet %.2f m over it)" % (peak - loft.top))
+	print("      [a2-3] patrol x %.1f..%.1f (nest %.1f, the shelf from %.1f, the loft ends %.1f)" % [low, high, r.home.x, plat("k4_loft_shelf").left, loft.right])
 
 
 # --- Sight, chase, the bite ----------------------------------------------------------------------------------------
 
-func test_it_sees_him_chases_him_telegraphs_for_half_a_second_and_bites_for_a_heart() -> void:
+func test_it_sees_him_chases_him_telegraphs_for_half_a_second_and_bites_for_a_heart_and_he_squirts_sauce() -> void:
 	await open_k4()
 	var r: RatScript = rat()
 	r.grab_offset = 0 # the first lunge is a bite
@@ -152,13 +151,13 @@ func test_it_sees_him_chases_him_telegraphs_for_half_a_second_and_bites_for_a_he
 	var wins: Array[int] = []
 	r.telegraphed.connect(func(_grab: bool) -> void: wins.append(frame()))
 	r.lunged.connect(func(_grab: bool) -> void: wins.append(frame()))
-	await stand_on_loft(r.position.x + 12.0)
+	await stand_on_loft(r.position.x - 12.0)
 	r.set_enabled(true)
 	var start_x: float = r.position.x
 	check(await until(func() -> bool: return r.mode == RatScript.Mode.CHASE, 60), "he is in its sight: it chases")
 	var x0: float = r.position.x
 	await frames(20)
-	check(r.position.x - x0 > 1.0, "toward him (%.2f m in a third of a second)" % (r.position.x - x0))
+	check(x0 - r.position.x > 1.0, "toward him (%.2f m in a third of a second)" % (x0 - r.position.x))
 	var before: int = hearts()
 	check(await until(func() -> bool: return wins.size() >= 2, 300), "it telegraphs and lunges")
 	check(absi((wins[1] - wins[0]) - int(0.5 * 60.0)) <= 2, "the telegraph lasted %d frames (0.5 s = 30)" % (wins[1] - wins[0]))
@@ -166,15 +165,21 @@ func test_it_sees_him_chases_him_telegraphs_for_half_a_second_and_bites_for_a_he
 	check_eq(before - hearts(), 2, "for one heart (2 half-hearts)")
 	check_eq(r.bites, 1, "one bite")
 	check(player.get("held_by") == null, "a bite does not hold him")
-	check(r.position.x > start_x, "(and it went toward him)")
+	check(r.position.x < start_x, "(and it went toward him)")
+	check_eq(r.squirts, 1, "sauce squirted out of him")
+	check(tree.get_nodes_in_group("sauce_squirts").size() == 1 and r.last_squirt != null and r.last_squirt.is_inside_tree(), "a squirt stands in the room")
+	r.set_enabled(false) # (no second bite while the splats age)
+	await frames(60 * 4)
+	check(tree.get_nodes_in_group("sauce_squirts").is_empty() or tree.get_nodes_in_group("sauce_squirts").all(func(n: Node) -> bool: return n.is_queued_for_deletion()), "and its splats are gone after a few seconds")
 
 
-func test_a_roll_or_a_jump_dodges_the_lunge_or_he_can_be_out_of_its_reach() -> void:
+func test_a_jump_dodges_the_lunge_where_there_is_room_to_jump() -> void:
 	await open_k4()
 	var r: RatScript = rat()
 	r.grab_offset = 0
 	r.set_enabled(false)
-	await stand_on_loft(r.position.x + 12.0)
+	r.position.x = plat("k4_loft").left + 36.0 * 1.0 # open floor between the desk and the boxes, no shelf over it
+	await stand_on_loft(r.position.x - 11.0)
 	r.set_enabled(true)
 	check(await until(func() -> bool: return r.mode == RatScript.Mode.TELEGRAPH, 300), "it telegraphs")
 	var before: int = hearts()
@@ -192,18 +197,19 @@ func test_a_grab_lunge_drags_him_toward_the_nest_and_he_can_wiggle_free_in_the_w
 	await open_k4()
 	var r: RatScript = rat()
 	r.grab_offset = 1 # the first lunge is a grab
-	r.position.x = r.home.x + 10.0
+	r.position.x = r.home.x - 10.0
 	r.set_enabled(false)
-	await stand_before(r)
+	await stand_before(r, 3.5, -1.0)
 	r.set_enabled(true)
 	check(await until(func() -> bool: return r.mode == RatScript.Mode.DRAG, 300), "the grab lunge caught him: " + describe())
 	check(player.get("held_by") == r and r.held == player, "he is in its jaws")
 	var before: int = hearts()
 	var x0: float = player.global_position.x
 	await frames(30)
-	check(x0 - player.global_position.x > 2.0, "carried toward the nest, left: %.2f m in half a second" % (x0 - player.global_position.x))
+	check(player.global_position.x - x0 > 2.0, "carried toward the nest, right: %.2f m in half a second" % (player.global_position.x - x0))
 	check(absf(player.global_position.x - r.mouth_x()) < 0.5, "at its mouth")
 	check_eq(hearts(), before, "the drag costs nothing")
+	check_eq(r.squirts, 0, "and squirts nothing")
 	await wiggle(8)
 	check(player.get("held_by") == null and r.held == null, "he wiggled free in the drag (%d alternations needed): %s" % [r.rdef().drag_wiggle_required, describe()])
 	check_eq(r.escapes_drag, 1, "counted")
@@ -212,30 +218,31 @@ func test_a_grab_lunge_drags_him_toward_the_nest_and_he_can_wiggle_free_in_the_w
 	var x1: float = r.position.x
 	await frames(30)
 	check(absf(r.position.x - x1) < 0.05, "and does not move while it rests")
-	Input.action_press("move_right")
+	var walked_from: float = player.global_position.x
+	Input.action_press("move_left")
 	await frames(40)
-	Input.action_release("move_right")
-	check(player.global_position.x > x0 - 8.0 and state() != "held", "he can walk again: " + describe())
+	Input.action_release("move_left")
+	check(player.global_position.x < walked_from - 1.0 and state() != "held", "he can walk again: " + describe())
 
 
-func test_in_the_nest_it_chews_half_a_heart_a_second_until_he_wiggles_out() -> void:
+func test_in_the_nest_it_chews_half_a_heart_a_second_squirting_sauce_until_he_wiggles_out() -> void:
 	await open_k4()
 	var r: RatScript = rat()
 	r.grab_offset = 1
-	r.position.x = r.home.x + 7.0
+	r.position.x = r.home.x - 7.0
 	r.set_enabled(false)
-	await stand_before(r)
+	await stand_before(r, 3.5, -1.0)
 	r.set_enabled(true)
 	check(await until(func() -> bool: return r.mode == RatScript.Mode.DRAG, 300), "grabbed")
 	check(await until(func() -> bool: return r.mode == RatScript.Mode.CHEW, 60 * 10), "dragged into the nest: " + describe())
 	check(absf(player.global_position.x - r.home.x) < 0.6, "he is held in the nest (x %.2f, nest %.2f)" % [player.global_position.x, r.home.x])
 	var base: int = hearts()
-	var f0: int = frame()
 	await frames(60 * 3 + 5)
 	var lost: int = base - hearts()
 	check(lost >= 2 and lost <= 3, "3 seconds in the nest cost %d half-hearts (half a heart a second)" % lost)
 	check(absf(player.global_position.x - r.home.x) < 0.6 and player.get("held_by") == r, "still held")
-	check(await until(func() -> bool: return false or r.chews >= 3, 120) or r.chews >= 3, "chewed at least three times (%d)" % r.chews)
+	check(r.chews >= 3, "chewed at least three times (%d)" % r.chews)
+	check_eq(r.squirts, r.chews, "and sauce squirted out of him at every chew (%d of %d)" % [r.squirts, r.chews])
 	# The harder wiggle: the drag's count does not free him here.
 	await wiggle(r.rdef().drag_wiggle_required + 1)
 	check(player.get("held_by") == r, "as many alternations as the drag needed are not enough in the nest")
@@ -245,44 +252,250 @@ func test_in_the_nest_it_chews_half_a_heart_a_second_until_he_wiggles_out() -> v
 	var after: int = hearts()
 	await frames(90)
 	check_eq(hearts(), after, "no more chewing once he is out")
-	check(f0 > 0 and r.mode == RatScript.Mode.REST or r.mode == RatScript.Mode.PATROL or r.mode == RatScript.Mode.CHASE, "the rat rests, then goes on")
+	check(r.mode == RatScript.Mode.REST or r.mode == RatScript.Mode.PATROL or r.mode == RatScript.Mode.CHASE, "the rat rests, then goes on")
 
 
-# --- Stun --------------------------------------------------------------------------------------------------------------
+# --- No brute force --------------------------------------------------------------------------------------------------------
 
-func test_a_stomp_stuns_it_and_it_cannot_be_killed_by_one() -> void:
+## A faraway stand-in he is "hunting" so the rat never sees the real him (touch, not sight, is what these tests are about).
+func look_away(r: RatScript) -> void:
+	var far: Node3D = Node3D.new()
+	far.name = "FarAway"
+	room.add_child(far)
+	far.global_position = Vector3(r.position.x - 500.0, r.position.y, 0.0)
+	r.target = far
+
+
+func test_he_cannot_jump_over_it_in_the_passage() -> void:
 	await open_k4()
 	var r: RatScript = rat()
+	var shelf: LayoutGeometryScript.Placed = plat("k4_loft_shelf")
+	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
 	r.set_enabled(false)
+	await stand_on_loft(shelf.left + 1.0)
+	var peak: float = 0.0
+	var peak_at: float = 0.0
+	var topped: bool = false
+	Input.action_press("move_right")
+	for round: int in 6:
+		Input.action_press("jump")
+		for i: int in 30:
+			await tree.physics_frame
+			if feet_y() - loft.top > peak:
+				peak = feet_y() - loft.top
+				peak_at = player.global_position.x
+			topped = topped or feet_y() > loft.top + 1.0
+		Input.action_release("jump")
+		await frames(25)
+	Input.action_release("move_right")
+	var rat_back: float = r.body_size().y
+	check(peak < rat_back - 0.12, "under the shelf his feet got %.2f m up, the rat's back is %.2f m: no jump over it, no landing on it" % [peak, rat_back])
+	check(peak <= shelf.top - shelf.thickness - loft.top - 0.64 + 0.05, "his feet never get above what the shelf allows (best %.2f m at x %.2f, the shelf %.2f..%.2f)" % [peak, peak_at, shelf.left, shelf.right])
+	# From before the passage: a running jump at the shelf's face does not get him on top of it either.
+	await stand_on_loft(shelf.left - 3.0)
+	var top_peak: float = 0.0
+	Input.action_press("move_right")
+	for round: int in 4:
+		Input.action_press("jump")
+		for i: int in 30:
+			await tree.physics_frame
+			top_peak = maxf(top_peak, feet_y() - loft.top)
+		Input.action_release("jump")
+		await frames(25)
+	Input.action_release("move_right")
+	check(top_peak < shelf.top - loft.top and feet_y() < shelf.top - 0.5, "and the shelf's top (%.2f m over the floor) is out of every jump (his best %.2f m)" % [shelf.top - loft.top, top_peak])
+	print("      [a2-3] can't jump over it: under the shelf his feet reach %.2f m (the rat's back %.2f m); at the shelf's face %.2f m (its top %.2f m)" % [peak, rat_back, top_peak, shelf.top - loft.top])
+
+
+func test_walking_into_it_is_a_grab() -> void:
+	await open_k4()
+	var r: RatScript = rat()
+	look_away(r)
+	r.grab_offset = 1
+	var shelf: LayoutGeometryScript.Placed = plat("k4_loft_shelf")
+	await stand_on_loft(shelf.left - 1.0)
+	var before: int = hearts()
+	Input.action_press("move_right")
+	check(await until(func() -> bool: return r.grabs >= 1, 60 * 20), "he walked into it and it has him: " + describe())
+	Input.action_release("move_right")
+	check(player.get("held_by") == r, "he is in its jaws (a grab, not a bite)")
+	check(r.mode == RatScript.Mode.DRAG or r.mode == RatScript.Mode.CHEW, "dragged (or already in the nest, at its end of the passage)")
+	check_eq(r.bites, 0, "no bite")
+	check_eq(hearts(), before, "the touch itself costs nothing")
+	check_eq(r.squirts, 0, "no sauce yet")
+
+
+func test_a_stomp_does_nothing_to_it_and_he_bounces_off() -> void:
+	await open_k4()
+	var r: RatScript = rat()
+	look_away(r)
+	r.set_enabled(false)
+	r.position.x = plat("k4_loft").left + 36.0 # open floor, no shelf over it
+	var got: Array[String] = []
+	player.connect("attacked", func(attack: String, reaction: String) -> void: got.append(attack + ":" + reaction))
 	teleport(r.position.x, r.position.y + 5.0)
 	await frames(2)
 	Input.action_press("look_down")
 	await frames(2)
 	Input.action_release("look_down")
-	check(await until(func() -> bool: return r.stuns >= 1, 90), "the stomp landed on its back: " + describe())
-	check(r.is_stunned() and r.alive, "stunned, alive")
-	teleport(r.position.x - 40.0, loft_top() + 0.4) # off its back, and out of its sight
-	r.set_enabled(true)
+	check(await until(func() -> bool: return got.has("stomp:bounce_off"), 90), "the stomp landed on its back and bounced off: %s %s" % [got, describe()])
+	check(r.alive and not r.is_blind() and r.mode == RatScript.Mode.PATROL and r.blinds == 0, "it is not stunned, blind or hurt")
+	check_eq(hearts(), 14, "no damage either way")
+	check(player.get("velocity").y > 0.0 or not player.get("grounded"), "and he went up again (a bounce): " + describe())
 	var at: float = r.position.x
-	await frames(80)
-	check(absf(r.position.x - at) < 0.05 and r.is_stunned(), "it stands stunned (1.5 s): no walking, no bite")
-	await frames(30)
-	check(not r.is_stunned() and r.alive, "then it is back")
-	check_eq(hearts(), 14, "no damage from a stomp on it")
+	r.set_enabled(true)
+	teleport(r.position.x - 30.0, loft_top() + 0.4)
+	await frames(60 * 5)
+	check(r.mode == RatScript.Mode.PATROL and absf(r.position.x - at) > 0.5, "it walks on: no stun (moved %.2f m)" % absf(r.position.x - at))
 
 
-func test_a_roll_stuns_it() -> void:
+func test_a_roll_into_it_bounces_off_too() -> void:
 	await open_k4()
 	var r: RatScript = rat()
+	look_away(r)
 	var skills: Dictionary = gs.get("skills")
 	skills["roll"] = true
 	r.set_enabled(false)
+	r.position.x = plat("k4_loft").left + 36.0
+	var got: Array[String] = []
+	player.connect("attacked", func(attack: String, reaction: String) -> void: got.append(attack + ":" + reaction))
 	await stand_on_loft(r.position.x - r.half_length() - 2.0)
 	Input.action_press("move_right")
 	await frames(2)
 	await tap("roll")
-	check(await until(func() -> bool: return r.stuns >= 1, 60), "his roll stunned it: " + describe())
+	check(await until(func() -> bool: return got.has("roll:bounce_off"), 60), "his roll bounced off it: %s %s" % [got, describe()])
 	Input.action_release("move_right")
+	check(r.alive and not r.is_blind() and r.blinds == 0, "no stun, no blindness")
+
+
+# --- Sauce blinds it ---------------------------------------------------------------------------------------------------------
+
+## He flicks sauce at its face with the real button: it is held still facing him, he stands 3 m before its nose looking at it.
+func flick_it(r: RatScript, nose_gap: float = 3.0, from_left: bool = true) -> bool:
+	var skills: Dictionary = gs.get("skills")
+	skills["sauce_flick"] = true
+	gs.set("sauce", 7)
+	r.facing = -1.0 if from_left else 1.0
+	r._apply_facing()
+	var side: float = -1.0 if from_left else 1.0
+	await stand_on_loft(r.position.x + side * (r.half_length() + nose_gap))
+	player.set("facing", -side)
+	await frames(2)
+	var hits: int = r.blinds
+	await tap("sauce_attack")
+	return await until(func() -> bool: return r.blinds > hits, 60)
+
+
+func test_a_flick_in_its_face_blinds_it_for_four_seconds_and_a_second_one_renews_it() -> void:
+	await open_k4()
+	var r: RatScript = rat()
+	look_away(r)
+	r.set_enabled(false)
+	check(await flick_it(r), "the flick blinded it: " + describe())
+	check(r.alive and r.mode == RatScript.Mode.BLIND and r.blinds == 1, "blind, alive")
+	check(r.blind_left > 3.8 and r.blind_left <= 4.0, "for 4.0 s (%.2f left)" % r.blind_left)
+	check_eq(gs.get("sauce"), 6, "the flick cost one sauce")
+	check((r.get_node("Visual/Flip/Head/EyeSauce") as Node3D).visible, "sauce over its eyes")
+	r.set_enabled(true)
+	await frames(60 * 2)
+	check(absf(r.blind_left - 1.9) < 0.3, "two seconds later about two are left (%.2f)" % r.blind_left)
+	r.set_enabled(false) # (held still for the aim: a blind rat wanders)
+	check(await flick_it(r), "a second flick hit (he stands before its face again)")
+	r.set_enabled(true)
+	check_eq(r.blinds, 2, "two hits")
+	check(r.blind_left > 3.7, "it is back at 4.0 s, not 6 (%.2f)" % r.blind_left)
+	await frames(60 * 4 + 20)
+	check(not r.is_blind(), "and it is over four seconds after the last hit")
+
+
+func test_a_flick_from_behind_does_not_blind_it() -> void:
+	await open_k4()
+	var r: RatScript = rat()
+	look_away(r)
+	r.set_enabled(false)
+	var skills: Dictionary = gs.get("skills")
+	skills["sauce_flick"] = true
+	gs.set("sauce", 7)
+	r.facing = 1.0 # it faces right, away from him
+	r._apply_facing()
+	await stand_on_loft(r.position.x - r.half_length() - 3.0)
+	player.set("facing", 1.0)
+	await frames(2)
+	await tap("sauce_attack")
+	await frames(30)
+	check(not r.is_blind() and r.blinds == 0, "sauce on its rump runs off it")
+
+
+func test_blind_it_does_not_chase_and_he_walks_through_it_unharmed_to_the_hole_and_drops_into_the_arena() -> void:
+	await open_k4()
+	var r: RatScript = rat()
+	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
+	var lane: LayoutGeometryScript.Placed = plat("k4_floor")
+	r.set_enabled(false)
+	check(await flick_it(r, 4.0), "blinded: " + describe())
+	var before: int = hearts()
+	r.set_enabled(true)
+	Input.action_press("move_right")
+	var started: int = frame()
+	var through: int = -1
+	var arrived: bool = false
+	for i: int in 60 * 12:
+		await tree.physics_frame
+		if through < 0 and player.global_position.x > r.position.x + r.half_length() + 0.5:
+			through = frame() - started
+		if player.global_position.x > loft.right + 0.5 and player.get("grounded") and feet_y() < loft.top - 5.0:
+			arrived = true
+			break
+		if state() == "dead":
+			break
+	Input.action_release("move_right")
+	check(arrived, "he walked through the blind rat, past its nest and fell through the hole into the arena: " + describe())
+	check(through >= 0 and through < 60 * 4, "past its body %.1f s after the flick, inside its 4.0 s" % (float(through) / 60.0))
+	check(r.grabs == 0 and r.lunges == 0, "it never grabbed or lunged (%d grabs, %d lunges)" % [r.grabs, r.lunges])
+	check(absf(feet_y() - lane.top) < 0.2, "he stands on the arena floor: " + describe())
+	check(player.global_position.x > loft.right and player.global_position.x < lane.right, "in the arena, past the loft's last board (x %.2f)" % player.global_position.x)
+	check(hearts() >= before - 4 and hearts() > 0, "alive (%d of %d half-hearts: a random snap may have bitten)" % [hearts(), before])
+	print("      [a2-3] slipped past: %d half-hearts lost, %d snaps (%d bites), %.1f s past its body, landed x=%.2f" % [before - hearts(), r.snaps, r.bites, float(through) / 60.0, player.global_position.x])
+
+
+func test_the_hole_is_only_reached_past_the_rat_and_there_is_no_other_way_over_it() -> void:
+	await open_k4()
+	var r: RatScript = rat()
+	look_away(r)
+	r.set_enabled(false)
+	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
+	var wall: LayoutGeometryScript.Placed = plat("k4_loft_end")
+	check(wall.left > loft.right and wall.top - loft.top > 3.0, "the end wall stands past the hole: no open edge at the loft's end")
+	# Walking right from the passage's foot he reaches the hole only through the rat's place.
+	await stand_on_loft(plat("k4_loft_shelf").left - 1.0)
+	Input.action_press("move_right")
+	var crossed_rat: bool = false
+	var fell: bool = false
+	for i: int in 60 * 20:
+		await tree.physics_frame
+		crossed_rat = crossed_rat or player.global_position.x > r.position.x
+		if feet_y() < loft.top - 3.0:
+			fell = true
+			break
+	Input.action_release("move_right")
+	check(fell and crossed_rat, "he fell through the hole after passing the rat's place (the rat was held still): " + describe())
+
+
+func test_the_blindness_runs_out_and_the_rat_goes_back_to_patrolling() -> void:
+	await open_k4()
+	var r: RatScript = rat()
+	r.set_enabled(false)
+	check(await flick_it(r, 6.0), "blinded")
+	r.set_enabled(true)
+	var chased: bool = false
+	for i: int in 60 * 6:
+		await tree.physics_frame
+		if r.is_blind():
+			if r.mode == RatScript.Mode.CHASE or r.mode == RatScript.Mode.TELEGRAPH:
+				chased = true
+	check(not chased, "blind it never chased him")
+	check(not r.is_blind() and r.mode != RatScript.Mode.BLIND, "four seconds on it sees again: mode %d" % r.mode)
+	check(r.mode == RatScript.Mode.CHASE or r.mode == RatScript.Mode.TELEGRAPH or r.mode == RatScript.Mode.LUNGE or r.mode == RatScript.Mode.RECOVER or r.mode == RatScript.Mode.PATROL, "(and hunts or patrols again)")
 
 
 # --- Pause --------------------------------------------------------------------------------------------------------------
@@ -291,7 +504,7 @@ func test_a_paused_world_freezes_the_rat_in_its_chase() -> void:
 	await open_k4()
 	var r: RatScript = rat()
 	r.set_enabled(false)
-	await stand_on_loft(r.position.x + 14.0)
+	await stand_on_loft(r.position.x - 14.0)
 	r.set_enabled(true)
 	check(await until(func() -> bool: return r.mode == RatScript.Mode.CHASE, 60), "chasing")
 	await frames(10)
@@ -312,6 +525,32 @@ func test_a_paused_world_freezes_the_rat_in_its_chase() -> void:
 	check(r.position != at, "unpaused, it carries on")
 
 
+func test_a_paused_world_freezes_a_blind_rat_and_a_squirt() -> void:
+	await open_k4()
+	var r: RatScript = rat()
+	look_away(r)
+	r.set_enabled(false)
+	check(await flick_it(r, 3.0), "blinded")
+	r.set_enabled(true)
+	r._squirt(player) # a squirt stands in the room
+	var squirt: Node3D = r.last_squirt
+	await frames(30)
+	await tap("pause")
+	await frames(2)
+	check(tree.paused, "the pause menu is open")
+	var left: float = r.blind_left
+	var snap_t: float = r._snap_t
+	var at: Vector3 = r.position
+	var age: float = float(squirt.get("age"))
+	await frames(300)
+	check(r.blind_left == left and r._snap_t == snap_t and r.position == at, "the blind rat's time, its snap clock and its place stand still")
+	check_eq(float(squirt.get("age")), age, "so does the squirt")
+	await tap("ui_cancel")
+	await until(func() -> bool: return not tree.paused, 60)
+	await frames(20)
+	check(r.blind_left < left, "unpaused, the blindness runs on")
+
+
 # --- The way on is still open ----------------------------------------------------------------------------------------------
 
 func test_he_still_reaches_the_steamer_with_the_rat_about() -> void:
@@ -325,7 +564,7 @@ func test_he_still_reaches_the_steamer_with_the_rat_about() -> void:
 	check(r.bites == 0 and r.grabs == 0, "it never got near him (the stack and the desk are between)")
 	var s: Node3D = flow.builder.jjigi_nodes[PREBOSS_ID] as Node3D
 	check(await hop_up_the_steamer(s), "and onto the 찜기's lid: " + describe())
-	check(r.position.y < loft_top() + 3.5, "the rat stayed on the loft floor and its boxes (feet %.2f, the floor %.2f)" % [r.position.y, loft_top()])
+	check(r.position.y < loft_top() + 0.3, "the rat stayed on the loft floor (feet %.2f, the floor %.2f)" % [r.position.y, loft_top()])
 
 
 func hop_up_the_steamer(lid_owner: Node3D, max_frames: int = 900) -> bool:
@@ -348,66 +587,55 @@ func hop_up_the_steamer(lid_owner: Node3D, max_frames: int = 900) -> bool:
 	return up
 
 
-func test_he_gets_past_the_rat_by_stunning_it_and_running_to_the_drop() -> void:
+func test_the_dish_on_the_desk_refills_his_sauce_and_keeps_doing_it() -> void:
 	await open_k4()
-	var r: RatScript = rat()
-	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
 	var desk: LayoutGeometryScript.Placed = plat("k4_desk")
-	# The rat waits right of the desk, where he lands from it; he stomps it, then runs on.
-	r.set_enabled(false)
-	r.position.x = desk.right + 6.0
-	await stand_on_loft(r.position.x - 2.0)
-	teleport(r.position.x, r.position.y + 5.0)
-	await frames(2)
-	Input.action_press("look_down")
-	await frames(2)
-	Input.action_release("look_down")
-	check(await until(func() -> bool: return r.stuns >= 1, 90), "stomped: " + describe())
-	r.set_enabled(true)
-	Input.action_press("move_right")
-	var since: int = -100
-	var arrived: bool = false
-	for i: int in 60 * 40:
-		await tree.physics_frame
-		if i - since == 26:
-			Input.action_release("jump")
-		if player.get("grounded") and i - since > 45 and player.global_position.x > r.position.x + 1.0 and player.global_position.x < loft.right - 1.0:
-			Input.action_press("jump")
-			since = i
-		if player.global_position.x > loft.right + 0.5 and player.get("grounded"):
-			arrived = true
-			break
-		if state() == "dead":
-			break
-	Input.action_release("jump")
-	Input.action_release("move_right")
-	check(arrived, "he ran past it and off the loft's end into the arena: " + describe())
-	check(hearts() > 0, "alive (%d half-hearts left; the rat may have bitten on the way)" % hearts())
-	check(r.position.x <= r.leash_right + 0.2 and r.position.y >= loft.top - 0.05, "the rat did not follow him off the loft (x %.1f, leash %.1f)" % [r.position.x, r.leash_right])
-	print("      [a2-2] past the rat: %d half-hearts left, %d bites, %d grabs" % [hearts(), r.bites, r.grabs])
+	var found: Node3D = null
+	var todo: Array[Node] = [flow.builder]
+	while not todo.is_empty():
+		var node: Node = todo.pop_back()
+		todo.append_array(node.get_children())
+		if node.get_script() != null and (node.get_script() as Script).resource_path.ends_with("items/sauce_pool.gd"):
+			found = node as Node3D
+	check(found != null and found.is_inside_tree(), "the dish is built with the section")
+	check(found.global_position.x > desk.left and found.global_position.x < desk.right and absf(found.global_position.y - desk.top) < 0.2, "on the desk (x %.2f of %.2f..%.2f)" % [found.global_position.x, desk.left, desk.right])
+	for round: int in 2:
+		gs.set("sauce", 0)
+		teleport(found.global_position.x, desk.top + 0.4)
+		check(await until(func() -> bool: return int(gs.get("sauce")) >= 7, 60 * 6), "round %d: standing in it he is full again (%d)" % [round, int(gs.get("sauce"))])
+		teleport(found.global_position.x - 6.0, desk.top + 0.4)
+		await frames(30)
 
 
 # --- A new life ---------------------------------------------------------------------------------------------------------------
 
-func test_a_death_builds_a_fresh_rat_in_the_nest_seeded_by_the_life() -> void:
+func test_a_death_puts_him_back_on_the_steamers_lid_and_builds_a_fresh_rat_in_the_nest() -> void:
 	await open_k4()
 	var first: RatScript = rat()
 	var first_id: int = first.get_instance_id()
 	var life: int = first.life
-	first.position.x = first.home.x + 9.0
+	var steamer: Node3D = flow.builder.jjigi_nodes[PREBOSS_ID] as Node3D
+	# He uses the 찜기 (the kitchen's first respawn point) ...
+	await put_on_lid(steamer)
+	await tap("look_up")
+	await frames(4)
+	check_eq(gs.get("checkpoint_id"), PREBOSS_ID, "the 찜기 is his respawn point")
+	# ... goes down to the rat and blinds it, so it has something of its own to forget.
 	first.set_enabled(false)
-	await stand_on_loft(first.position.x + 6.0)
+	first.position.x = first.home.x - 9.0
+	check(await flick_it(first, 3.0), "he blinded it")
 	first.set_enabled(true)
-	await until(func() -> bool: return first.mode != RatScript.Mode.PATROL, 60)
+	var squirted: int = tree.get_nodes_in_group("sauce_squirts").size()
 	gs.call("take_damage", 14)
 	check(await until(func() -> bool: return state() == "dead", 30), "he died")
 	check(await until(func() -> bool: return state() != "dead" and hearts() > 0, 400), "and came back")
 	await frames(30)
+	check(on_lid(steamer), "on the 찜기's lid: " + describe())
 	var second: RatScript = rat()
 	check(second != null and second.get_instance_id() != first_id, "a new rat was built")
 	check(second.life == life + 1, "for the next life (%d -> %d)" % [life, second.life])
-	check(absf(second.position.x - second.home.x) < 2.5 and second.mode == RatScript.Mode.PATROL, "in the nest, patrolling: x %.2f (nest %.2f)" % [second.position.x, second.home.x])
+	check(absf(second.position.x - second.home.x) < 2.5 and second.mode == RatScript.Mode.PATROL and not second.is_blind(), "in the nest, patrolling, not blind: x %.2f (nest %.2f)" % [second.position.x, second.home.x])
 	var expect: RandomNumberGenerator = RandomNumberGenerator.new()
 	expect.seed = RatScript.seed_for(SEED, second.life)
 	check_eq(second.grab_offset, expect.randi_range(0, 1), "its grab pattern is the seed's for this life")
-	check(second.held == null and second.bites == 0, "nothing carried over")
+	check(second.held == null and second.bites == 0 and second.blinds == 0 and squirted >= 0, "nothing carried over")

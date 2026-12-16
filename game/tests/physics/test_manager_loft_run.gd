@@ -249,23 +249,28 @@ func test_a_fall_to_the_floor_past_the_fryer_climbs_back_to_rim_3_by_the_boxes_a
 	check(player.global_position.x < wall.left and feet_y() < floor_top + 3.0, "he cannot get up the loft's face from the floor: " + describe())
 
 
-func test_the_drop_off_the_loft_lands_him_in_the_empty_arena_unhurt_and_there_is_no_way_back_up() -> void:
+func test_the_hole_behind_the_rats_nest_drops_him_into_the_empty_arena_unhurt_and_there_is_no_way_back_up() -> void:
 	await open_k4()
 	fryer().right_hand.set_enabled(false)
 	fryer().right_hand.release_all()
+	var rat_node: Node = tree.get_first_node_in_group("loft_rats")
+	if rat_node != null:
+		rat_node.call("set_enabled", false) # (the rat has its own suite: here he only tests the hole)
+		rat_node.call("blind") # blind and held still: he walks through it
 	var lane: LayoutGeometryScript.Placed = plat("k4_floor")
 	var wall: LayoutGeometryScript.Placed = plat("k4_loft")
+	var end: LayoutGeometryScript.Placed = plat("k4_loft_end")
 	await put_on("k4_loft", wall.length() - 3.0)
 	check(on_top_of("k4_loft"), "on the loft's right end: " + describe())
 	Input.action_press("move_right")
-	check(await until(func() -> bool: return player.global_position.x > wall.right + 0.3, 300), "he walks off the end")
+	check(await until(func() -> bool: return player.global_position.x > wall.right + 0.3, 300), "he walks off the last board into the hole")
 	Input.action_release("move_right")
 	check(await until(func() -> bool: return player.get("grounded") and absf(feet_y() - lane.top) < 0.15, 900), "and comes down to the floor")
 	await frames(10)
 	check(absf(feet_y() - lane.top) < 0.15, "on the kitchen floor: " + describe())
-	check(player.global_position.x > wall.right and player.global_position.x < wall.right + 6.0, "in the empty arena just beyond the loft: x %.2f, the loft ends at %.2f" % [player.global_position.x, wall.right])
+	check(player.global_position.x > wall.right and player.global_position.x < end.left + 0.5, "in the empty arena, under the hole (x %.2f, the hole %.2f..%.2f)" % [player.global_position.x, wall.right, end.left])
 	check_eq(hearts(), 14, "no damage from the drop (there is no fall damage)")
-	check(lane.right - wall.right > 14.5, "the arena runs %.1f m on" % (lane.right - wall.right))
+	check(lane.right - wall.right > 14.5, "the arena runs %.1f m on past the loft's last board (%.1f m past the end wall)" % [lane.right - wall.right, lane.right - end.right])
 	# No way back: walking left he is stopped by the loft's face, and jumping does not climb it.
 	Input.action_press("move_left")
 	for i: int in 4:
@@ -274,8 +279,8 @@ func test_the_drop_off_the_loft_lands_him_in_the_empty_arena_unhurt_and_there_is
 		Input.action_release("jump")
 		await frames(30)
 	Input.action_release("move_left")
-	check(player.global_position.x >= wall.right and feet_y() < lane.top + 3.0, "the drop is one way: " + describe())
-	print("      [a2-1] the drop: %.1f m down, landed at x=%.2f (%.1f m beyond the loft's end)" % [wall.top - lane.top, player.global_position.x, player.global_position.x - wall.right])
+	check(player.global_position.x >= wall.right - 0.5 and feet_y() < lane.top + 3.0, "the drop is one way: " + describe())
+	print("      [a2-3] the hole: %.1f m down, landed at x=%.2f (the hole is %.2f..%.2f)" % [wall.top - lane.top, player.global_position.x, wall.right, end.left])
 
 
 # --- The staging -----------------------------------------------------------------------------------

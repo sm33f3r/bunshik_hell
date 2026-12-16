@@ -380,6 +380,11 @@ func is_harmless() -> bool:
 	return false
 
 
+## He touched it from the side or from below, not rolling (Ddeok._handle_contact). Most enemies hurt through contact_damage(); the loft rat grabs him.
+func on_touched(_him: Node3D) -> void:
+	pass
+
+
 ## Override: a line of enemies scatters into single pieces (a roll through a 김밥 train).
 func _handle_break_line(_hit_dir: float) -> void:
 	pass

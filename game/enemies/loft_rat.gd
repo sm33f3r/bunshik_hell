@@ -9,8 +9,14 @@ extends "res://enemies/enemy_base.gd"
 ##              life by the seed), a GRAB: he is in its jaws and
 ##   DRAG       it carries him back to the nest; he may wiggle free (the 집게's wiggle) within a window, else
 ##   CHEW       in the nest it chews him, half a heart a second, until he wiggles out (a harder wiggle). Then it rests and patrols again.
-##   STUNNED    a stomp, a roll, a slam, a landing or sauce stun it (reaction table row "rat", reaction "stun"); it cannot be killed yet.
-## Its contact never hurts (the bite and the chew do). The 찜기 and its steam are none of its business: its route never includes them.
+##   TOUCH      touching it (from the side or below, not rolling) is a grab at once (the lunge's grab, without the telegraph); it never grabs while
+##              it rests, hops, holds him or is blind.
+##   BLIND      sauce in its face (a flick that meets its head: reaction table row "rat", reaction "blind") blinds it for blind_s; another hit
+##              starts the time again, it never stacks. Blind it stops chasing, sniffs about the spot where it was hit, shakes its head and snaps at
+##              random: a snap bites (1 heart) whoever is in its jaws, never grabs. He can walk through it unharmed (touch does nothing).
+## A stomp, a roll, a slam and a landing bounce off it (no stun, no damage). It cannot be killed yet (a2-4). Every bite and every chew tick
+## squirts sauce out of him like blood (hazards/sauce_squirt.gd, visual only). The 찜기 and its steam are none of its business: its route never
+## includes them.
 ## A new life builds the section anew, so a fresh rat stands in the nest again (seeded by the run's seed and the life).
 
 signal telegraphed(is_grab: bool)
@@ -20,19 +26,24 @@ signal grabbed_him
 ## He wiggled out: "drag" or "nest".
 signal freed_him(where: String)
 signal reached_nest
-signal stunned
+## Sauce blinded it (also when a new hit only renewed the blindness), and it snapped (a blind snap, bite or not).
+signal blinded
+signal snapped(bit_him: bool)
+## Sauce squirted out of him (a bite or a chew tick).
+signal squirted
 
 const DefScript := preload("res://enemies/loft_rat_def.gd")
 const HopRouteScript := preload("res://enemies/hop_route.gd")
 const WiggleScript := preload("res://systems/wiggle.gd")
 const GameplayInputScript := preload("res://systems/gameplay_input.gd")
 const SetScript := preload("res://prologue/prologue_set.gd")
+const SauceSquirtScript := preload("res://hazards/sauce_squirt.gd")
 const WorldScaleScript := preload("res://systems/world_scale.gd")
 
-enum Mode { PATROL, CHASE, TELEGRAPH, LUNGE, RECOVER, STUNNED, REST, DRAG, CHEW }
+enum Mode { PATROL, CHASE, TELEGRAPH, LUNGE, RECOVER, BLIND, REST, DRAG, CHEW }
+enum Snap { NONE, OPENING, HOLD }
 enum Hop { NONE, CROUCH, AIR }
 
-const STUN_TINT: Color = Color(0.4, 0.55, 1.0, 0.45)
 ## It hops when it is this near the takeoff spot (metres).
 const TAKEOFF_SLACK_M: float = 0.25
 ## It has reached a waypoint within this (metres).
@@ -81,12 +92,20 @@ var lunges: int = 0
 var bites: int = 0
 var grabs: int = 0
 var chews: int = 0
-var stuns: int = 0
+var blinds: int = 0
+var snaps: int = 0
+var squirts: int = 0
 var escapes_drag: int = 0
 var escapes_nest: int = 0
 var drag_time: float = 0.0
 ## The mouth's opening now (degrees between the jaws).
 var mouth_deg: float = 0.0
+## Seconds of blindness left (0 = it sees), and the spot it was hit on (it sniffs about it).
+var blind_left: float = 0.0
+var blind_origin_x: float = 0.0
+## The last squirt it made (null when none, or out of the tree), and the room it puts them in (null = its own parent).
+var last_squirt: Node3D = null
+var squirt_parent: Node = null
 
 var _t: float = 0.0
 var _rest_t: float = 0.0
@@ -96,7 +115,12 @@ var _patrol_dir: float = 1.0
 var _pause_t: float = 0.0
 var _lunge_grab: bool = false
 var _connected: bool = false
-var _stun_t: float = 0.0
+var _wander_t: float = 0.0
+var _wander_x: float = 0.0
+var _snap_t: float = 0.0
+var _snap: Snap = Snap.NONE
+var _snap_clock: float = 0.0
+var _shake_t: float = 0.0
 var _chew_t: float = 0.0
 var _chew_clock: float = 0.0
 var _target_surface: int = -1
@@ -112,6 +136,8 @@ var _shape_node: CollisionShape3D
 var _flip: Node3D
 var _upper: Node3D
 var _lower: Node3D
+var _head: Node3D
+var _eyes_sauce: Node3D
 
 
 func rdef() -> DefScript:
@@ -138,7 +164,10 @@ func setup() -> void:
 	_cooldown = 0.0
 	_lost_t = 0.0
 	_pause_t = 0.0
-	_stun_t = 0.0
+	_wander_t = 0.0
+	_snap_t = 0.0
+	_snap = Snap.NONE
+	_shake_t = 0.0
 	_chew_t = 0.0
 	_chew_clock = 0.0
 	_target_surface = -1
@@ -148,7 +177,11 @@ func setup() -> void:
 	bites = 0
 	grabs = 0
 	chews = 0
-	stuns = 0
+	blinds = 0
+	snaps = 0
+	squirts = 0
+	blind_left = 0.0
+	last_squirt = null
 	escapes_drag = 0
 	escapes_nest = 0
 	drag_time = 0.0
@@ -277,7 +310,7 @@ func configure(p_loft_left: float, p_loft_right: float, p_loft_top: float, p_nes
 	patrol_right_x = loft_left + d.patrol_to_cm * m
 	patrol_left_feet = loft_top + EPS
 	patrol_right_feet = loft_top + d.patrol_to_rise_cm * m + EPS
-	leash_left = patrol_left_x - 0.5
+	leash_left = loft_left + d.leash_left_cm * m - 0.5
 	leash_right = loft_right - d.right_end_margin_m - half
 	rng.seed = seed_for(run_seed, p_life)
 	grab_offset = rng.randi_range(0, maxi(d.grab_every, 1) - 1)
@@ -308,6 +341,9 @@ func _on_reset() -> void:
 	_set_pos(home)
 	mode = Mode.PATROL
 	_hop = Hop.NONE
+	blind_left = 0.0
+	_snap = Snap.NONE
+	_pose_mouth()
 
 
 # --- The mind ------------------------------------------------------------------------------------------------
@@ -340,8 +376,8 @@ func _ai(delta: float) -> void:
 		return
 	var him: Node3D = _player()
 	match mode:
-		Mode.STUNNED:
-			_step_stunned(delta)
+		Mode.BLIND:
+			_step_blind(delta, him)
 		Mode.REST:
 			_rest_t -= delta
 			if _rest_t <= 0.0:
@@ -374,14 +410,6 @@ func _route() -> Array[HopRouteScript.Surface]:
 		_cut = HopRouteScript.cut_floors(surfaces, size.y)
 		_target_surface = -1
 	return _cut
-
-
-func _step_stunned(delta: float) -> void:
-	_stun_t -= delta
-	_mouth_toward(rdef().mouth_rest_deg, delta, 200.0)
-	if _stun_t <= 0.0:
-		mode = Mode.PATROL
-		_refresh_visual()
 
 
 func _step_patrol(delta: float, him: Node3D) -> void:
@@ -477,8 +505,8 @@ func eye_point() -> Vector2:
 
 ## Is he within its sight: along the lane, in the height window, nothing solid between its eyes and him?
 func sees(him: Node3D) -> bool:
-	if him == null or rdef() == null or _is_dead(him):
-		return false
+	if him == null or rdef() == null or _is_dead(him) or mode == Mode.BLIND:
+		return false # sauce in its eyes: it sees nothing
 	var at: Vector3 = _pos()
 	var tp: Vector3 = _ppos(him)
 	if absf(tp.x - at.x) > rdef().sight_range_m:
@@ -596,30 +624,64 @@ func in_jaws(him: Node3D) -> bool:
 	return feet < at.y + rdef().bite_height_cm * _scale_m() and tp.y + half > at.y
 
 
-## The jaws close on him: a bite (1 heart), or in a grab lunge he is caught. True when it connected.
+## The jaws close on him: a bite (1 heart) or, in a grab lunge, he is caught. True when it connected.
 func _strike(him: Node3D) -> bool:
 	if _lunge_grab:
-		var busy: bool = him.has_method("is_invulnerable") and bool(him.call("is_invulnerable"))
-		if busy or not him.has_method("grab") or not bool(him.call("grab", self)):
-			return false
-		held = him
-		wiggle = WiggleScript.new(rdef().drag_wiggle_required)
-		grabs += 1
-		drag_time = 0.0
-		mode = Mode.DRAG
-		velocity.x = 0.0
-		var toward: float = signf(nest_x - _pos().x)
-		if toward != 0.0:
-			facing = toward
-		_apply_facing()
-		_carry_held()
-		grabbed_him.emit()
-		return true
+		return _seize(him)
+	return _bite(him)
+
+
+## A bite: 1 heart (the def's half-hearts) and sauce squirts out of him. True when it landed (not when he was invulnerable).
+func _bite(him: Node3D) -> bool:
 	var landed: bool = him.has_method("hurt") and bool(him.call("hurt", rdef().bite_damage_half_hearts, _pos().x))
 	if landed:
 		bites += 1
+		_squirt(him)
 		bit.emit()
 	return landed
+
+
+## He is in its jaws: it has him and turns for the nest. False when he cannot be held (invulnerable, dead, held by someone else).
+func _seize(him: Node3D) -> bool:
+	var busy: bool = him.has_method("is_invulnerable") and bool(him.call("is_invulnerable"))
+	if busy or not him.has_method("grab") or not bool(him.call("grab", self)):
+		return false
+	held = him
+	wiggle = WiggleScript.new(rdef().drag_wiggle_required)
+	grabs += 1
+	drag_time = 0.0
+	mode = Mode.DRAG
+	velocity.x = 0.0
+	mouth_deg = maxf(mouth_deg, rdef().mouth_open_deg) # the same jaws open as for a bite
+	var toward: float = signf(nest_x - _pos().x)
+	if toward != 0.0:
+		facing = toward
+	_apply_facing()
+	_carry_held()
+	grabbed_him.emit()
+	return true
+
+
+## Touching it is a grab: from the side or from below, not rolling (the player calls this). Not while it rests, hops, holds him, is blind or lunges.
+func on_touched(him: Node3D) -> void:
+	if rdef() == null or not rdef().touch_grabs or not alive or not enabled or held != null or _hop != Hop.NONE:
+		return
+	if mode == Mode.PATROL or mode == Mode.CHASE or mode == Mode.TELEGRAPH or mode == Mode.RECOVER:
+		_seize(him)
+
+
+## Sauce squirts out of him like blood: particles and floor splats (visual only), seeded by the rat's seed and the squirt's number.
+func _squirt(him: Node3D) -> void:
+	squirts += 1
+	last_squirt = null
+	var at: Vector3 = _ppos(him)
+	var away: float = signf(at.x - _pos().x)
+	if away == 0.0:
+		away = facing
+	var room: Node = squirt_parent if squirt_parent != null else get_parent()
+	if room != null and rdef() != null and rdef().squirt != null:
+		last_squirt = SauceSquirtScript.burst(room, at, _pos().y, away, rdef().squirt, hash([rng.seed, squirts]), _scale_m()) as Node3D
+	squirted.emit()
 
 
 # --- The drag and the nest ---------------------------------------------------------------------------------------
@@ -695,6 +757,7 @@ func _chew() -> void:
 	var state: Variant = held.get("game_state")
 	if state != null and state.has_method("take_hit"):
 		state.call("take_hit", rdef().chew_damage_half_hearts)
+	_squirt(held)
 	_hold_ok()
 
 
@@ -758,37 +821,110 @@ func _let_go(pause: float) -> void:
 	velocity.x = 0.0
 
 
-# --- Stun ---------------------------------------------------------------------------------------------------------
+# --- Blind ---------------------------------------------------------------------------------------------------------
 
 func _apply_reaction(reaction: String, damage: int, hit_dir: float, params: Dictionary = {}) -> void:
-	if reaction == ReactionTableScript.REACTION_STUN:
-		stun()
+	if reaction == ReactionTableScript.REACTION_BLIND:
+		blind(hit_dir)
 		return
 	super(reaction, damage, hit_dir, params)
 
 
-## Stunned for the def's time: whatever it was doing stops (not a hold: while it has him, nothing the 떡 does reaches it).
-func stun() -> void:
+## Sauce in its face (hit_dir: the way the sauce flew). Only a flick that meets its head counts (the def); not while it holds him (nothing he
+## does reaches it then). A new hit renews the time, it never adds to it. Whatever it was doing stops; it sniffs about where it was hit.
+func blind(hit_dir: float = 0.0) -> void:
 	if not alive or rdef() == null or mode == Mode.DRAG or mode == Mode.CHEW:
 		return
-	mode = Mode.STUNNED
-	_stun_t = rdef().stun_s
-	stuns += 1
+	if rdef().blind_head_only and hit_dir != 0.0 and signf(hit_dir) == facing:
+		return # it met the rump: the sauce runs off
+	var fresh: bool = mode != Mode.BLIND
+	blind_left = rdef().blind_s
+	blinds += 1
+	if fresh:
+		mode = Mode.BLIND
+		blind_origin_x = _pos().x
+		velocity.x = 0.0
+		_snap = Snap.NONE
+		_snap_t = _next_snap_time()
+		_wander_t = 0.0
+		_wander_x = _pos().x
+		_shake_t = 0.0
+		if _hop == Hop.CROUCH:
+			_hop = Hop.NONE
+		_refresh_visual()
+	_pose_mouth()
+	blinded.emit()
+
+
+func is_blind() -> bool:
+	return mode == Mode.BLIND
+
+
+func _next_snap_time() -> float:
+	return rng.randf_range(rdef().blind_snap_min_s, maxf(rdef().blind_snap_max_s, rdef().blind_snap_min_s))
+
+
+## Blind: no chasing; it wanders about the spot it was hit and snaps at random.
+func _step_blind(delta: float, him: Node3D) -> void:
+	blind_left = maxf(blind_left - delta, 0.0)
+	_shake_t += delta
+	if blind_left <= 0.0:
+		mode = Mode.PATROL
+		_snap = Snap.NONE
+		_cooldown = maxf(_cooldown, rdef().bite_cooldown_s)
+		_refresh_visual()
+		_pose_mouth()
+		return
+	match _snap:
+		Snap.OPENING:
+			_snap_clock -= delta
+			mouth_deg = lerpf(rdef().mouth_rest_deg, rdef().mouth_open_deg, 1.0 - clampf(_snap_clock / maxf(rdef().blind_snap_telegraph_s, 0.01), 0.0, 1.0))
+			if _snap_clock <= 0.0:
+				var landed: bool = him != null and in_jaws(him) and _bite(him)
+				snaps += 1
+				snapped.emit(landed)
+				_snap = Snap.HOLD
+				_snap_clock = rdef().blind_snap_hold_s
+				mouth_deg = rdef().mouth_open_deg
+		Snap.HOLD:
+			_snap_clock -= delta
+			if _snap_clock <= 0.0:
+				_snap = Snap.NONE
+				_snap_t = _next_snap_time()
+		_:
+			_mouth_toward(rdef().mouth_rest_deg, delta, 160.0)
+			_snap_t -= delta
+			if _snap_t <= 0.0:
+				_start_snap()
+			else:
+				_wander(delta)
+
+
+## The jaws open at a random side of it.
+func _start_snap() -> void:
+	facing = 1.0 if rng.randi_range(0, 1) == 0 else -1.0
+	_apply_facing()
+	_snap = Snap.OPENING
+	_snap_clock = rdef().blind_snap_telegraph_s
 	velocity.x = 0.0
-	if _hop == Hop.CROUCH:
-		_hop = Hop.NONE
-	_refresh_visual()
-	stunned.emit()
 
 
-func is_stunned() -> bool:
-	return mode == Mode.STUNNED
-
-
-func _rest_tint() -> Color:
-	if mode == Mode.STUNNED:
-		return STUN_TINT
-	return super()
+## Sniffing about where it was hit: a random spot within the radius, walked to slowly, then a pause.
+func _wander(delta: float) -> void:
+	_wander_t -= delta
+	if _wander_t <= 0.0:
+		var radius: float = rdef().blind_sniff_radius_m
+		_wander_x = clampf(blind_origin_x + rng.randf_range(-radius, radius), leash_left, leash_right)
+		_wander_t = rng.randf_range(rdef().blind_wander_min_s, maxf(rdef().blind_wander_max_s, rdef().blind_wander_min_s))
+	var dx: float = _wander_x - _pos().x
+	if absf(dx) <= ARRIVE_M:
+		return
+	velocity.x = signf(dx) * rdef().blind_sniff_speed_mps
+	facing = signf(dx)
+	var next_x: float = _pos().x + velocity.x * 0.02
+	if next_x > leash_right or next_x < leash_left:
+		velocity.x = 0.0
+	_apply_facing()
 
 
 # --- Hops over the loft's props ---------------------------------------------------------------------------------------
@@ -841,6 +977,11 @@ func _mouth_toward(deg: float, delta: float, speed_deg: float) -> void:
 
 
 func _pose_mouth() -> void:
+	if _head != null:
+		var shake: float = deg_to_rad(rdef().blind_shake_deg) * sin(TAU * rdef().blind_shake_hz * _shake_t) if mode == Mode.BLIND and rdef() != null else 0.0
+		_head.rotation.z = shake
+		if _eyes_sauce != null:
+			_eyes_sauce.visible = mode == Mode.BLIND
 	if _upper != null:
 		_upper.rotation.z = deg_to_rad(mouth_deg * 0.5)
 	if _lower != null:
@@ -882,13 +1023,28 @@ func _build_body() -> void:
 		var lx: float = [-half + 2.0 * c, -half + 5.5 * c, hinge_x - 3.5 * c, hinge_x - 0.8 * c][i]
 		var lz: float = depth * (0.3 if i % 2 == 0 else -0.3)
 		SetScript.add_mesh(_flip, "Leg%d" % i, SetScript.box_mesh(Vector3(1.5 * c, leg, depth * 0.25)), d.body_color.darkened(0.25), Vector3(lx, leg * 0.5, lz))
+	# The head (ears, eyes, the back of the mouth and both jaws) turns on its own at the jaw's hinge: it shakes when sauce blinds the rat.
+	_head = Node3D.new()
+	_head.name = "Head"
+	_head.position = Vector3(hinge_x, mouth_y, 0.0)
+	_flip.add_child(_head)
 	for i: int in 2:
-		SetScript.add_mesh(_flip, "Ear%d" % i, SetScript.box_mesh(Vector3(1.6 * c, 1.8 * c, depth * 0.12)), d.jaw_color, Vector3(hinge_x - (1.0 + 2.2 * float(i)) * c, height + 0.5 * c, depth * 0.25 * (1.0 if i == 0 else -1.0)))
-	SetScript.add_mesh(_flip, "Eye", SetScript.box_mesh(Vector3(0.9 * c, 0.9 * c, depth * 0.1)), Color(0.05, 0.05, 0.05), Vector3(hinge_x + 0.9 * c, mouth_y + 1.9 * c, depth * 0.47))
-	SetScript.add_mesh(_flip, "MouthBack", SetScript.box_mesh(Vector3(0.6 * c, d.jaw_thickness_cm * c * 1.6, depth * 0.7)), d.mouth_color, Vector3(hinge_x + 0.3 * c, mouth_y, 0.0))
+		SetScript.add_mesh(_head, "Ear%d" % i, SetScript.box_mesh(Vector3(1.6 * c, 1.8 * c, depth * 0.12)), d.jaw_color, Vector3(-(1.0 + 2.2 * float(i)) * c, height + 0.5 * c - mouth_y, depth * 0.25 * (1.0 if i == 0 else -1.0)))
+	SetScript.add_mesh(_head, "Eye", SetScript.box_mesh(Vector3(0.9 * c, 0.9 * c, depth * 0.1)), Color(0.05, 0.05, 0.05), Vector3(0.9 * c, 1.9 * c, depth * 0.47))
+	SetScript.add_mesh(_head, "MouthBack", SetScript.box_mesh(Vector3(0.6 * c, d.jaw_thickness_cm * c * 1.6, depth * 0.7)), d.mouth_color, Vector3(0.3 * c, 0.0, 0.0))
+	# Sauce over its eyes (a blob on each side of the head and a drip under it), seen only while it is blind.
+	_eyes_sauce = Node3D.new()
+	_eyes_sauce.name = "EyeSauce"
+	_eyes_sauce.visible = false
+	_head.add_child(_eyes_sauce)
+	var blob: float = d.blind_eye_blob_cm * c
+	for side: int in 2:
+		var z: float = depth * 0.5 * (1.0 if side == 0 else -1.0)
+		SetScript.add_mesh(_eyes_sauce, "Blob%d" % side, SetScript.box_mesh(Vector3(blob, blob, depth * 0.08)), d.blind_sauce_color, Vector3(0.9 * c, 1.9 * c, z))
+		SetScript.add_mesh(_eyes_sauce, "Drip%d" % side, SetScript.box_mesh(Vector3(blob * 0.35, blob * 1.1, depth * 0.07)), d.blind_sauce_color.darkened(0.15), Vector3(0.9 * c, 1.9 * c - blob * 0.9, z))
 	# The very long jaw: two halves hinged at the head, each with its teeth.
-	_upper = _build_jaw("Upper", true, hinge_x, mouth_y, jaw, depth)
-	_lower = _build_jaw("Lower", false, hinge_x, mouth_y, jaw, depth)
+	_upper = _build_jaw("Upper", true, jaw, depth)
+	_lower = _build_jaw("Lower", false, jaw, depth)
 	# The tail, in segments rising a little.
 	var seg: float = d.tail_length_cm * c / 5.0
 	var thick: float = d.tail_thickness_cm * c
@@ -899,13 +1055,13 @@ func _build_body() -> void:
 	_pose_mouth()
 
 
-func _build_jaw(label: String, upper: bool, hinge_x: float, mouth_y: float, jaw: float, depth: float) -> Node3D:
+func _build_jaw(label: String, upper: bool, jaw: float, depth: float) -> Node3D:
 	var d: DefScript = rdef()
 	var c: float = _scale_m()
 	var pivot: Node3D = Node3D.new()
 	pivot.name = "%sJaw" % label
-	pivot.position = Vector3(hinge_x, mouth_y, 0.0)
-	_flip.add_child(pivot)
+	pivot.position = Vector3.ZERO # on the head's hinge
+	_head.add_child(pivot)
 	var thick: float = d.jaw_thickness_cm * c
 	var dir: float = 1.0 if upper else -1.0
 	SetScript.add_mesh(pivot, "Bone", SetScript.box_mesh(Vector3(jaw, thick, depth * 0.8)), d.jaw_color if upper else d.jaw_color.darkened(0.12), Vector3(jaw * 0.5, dir * thick * 0.5, 0.0))

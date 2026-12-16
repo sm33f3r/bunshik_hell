@@ -17,6 +17,8 @@ const TUNING_PATH: String = "res://data/sauce_tuning.tres"
 var game_state: GameStateScript
 
 var _timer: float = 0.0
+## false: it gives nothing (set_enabled: a switched-off piece of a room holds still).
+var enabled: bool = true
 
 
 func _ready() -> void:
@@ -26,7 +28,13 @@ func _ready() -> void:
 		game_state = get_node_or_null("/root/GameState") as GameStateScript
 
 
+func set_enabled(on: bool) -> void:
+	enabled = on
+
+
 func _physics_process(delta: float) -> void:
+	if not enabled:
+		return
 	var inside: bool = false
 	for body: Node3D in get_overlapping_bodies():
 		if body.is_in_group("player"):

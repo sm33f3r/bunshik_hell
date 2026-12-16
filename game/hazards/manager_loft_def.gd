@@ -12,6 +12,22 @@ const PieceDefScript := preload("res://hazards/manager_loft_piece_def.gd")
 ## The layout platforms it is built against (ids of map01_layout.tres).
 @export var loft_platform_id: String = "k4_loft"
 @export var desk_platform_id: String = "k4_desk"
+## The passage and the hole (a2-3), ids of the layout: the low shelf over the passage, and the end wall behind the hole.
+@export var shelf_platform_id: String = "k4_loft_shelf"
+@export var end_platform_id: String = "k4_loft_end"
+## The 간장 dish on the desk (the spawn group of the layout) that refills his sauce, so he is never without it here.
+@export var dish_spawn_group: String = "loft_dish"
+
+@export_group("Passage and hole (real cm 🔍)")
+## The room under the shelf must be taller than the rat (with its ears) and than him standing, and low enough that he gets no foot over its back:
+## between these two (cm over the loft floor) 🟡.
+@export var clearance_min_cm: float = 9.0
+@export var clearance_max_cm: float = 12.0
+## The hole in the floorboards between the last board and the end wall: wide enough to fall through, not wider than this (cm) 🟡.
+@export var hole_min_cm: float = 10.0
+@export var hole_max_cm: float = 20.0
+## The shelf's top over the loft floor must be out of a jump (taken from the rat's box tops), and this far (cm) from the loft boxes and the desk 🟡.
+@export var shelf_gap_min_cm: float = 30.0
 ## The 찜기 on the desk (placement id): the glow is centred on it.
 @export var steamer_id: String = "map01_kitchen_preboss"
 

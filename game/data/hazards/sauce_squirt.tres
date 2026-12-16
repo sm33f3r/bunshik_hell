@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/sauce_squirt_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+droplets_min = 14
+droplets_max = 22
+droplet_life_s = 0.7
+speed_min_mps = 4.0
+speed_max_mps = 9.5
+spread_deg = 55.0
+up_bias = 0.8
+gravity_mps2 = 22.0
+droplet_cm = 0.9
+color = Color(0.7, 0.09, 0.05, 1)
+splats_min = 2
+splats_max = 4
+splat_spread_m = 1.6
+splat_cm_min = 1.4
+splat_cm_max = 3.4
+splat_thickness_cm = 0.12
+splat_life_s = 3.2
+splat_color = Color(0.5, 0.06, 0.04, 1)
+max_alive = 8

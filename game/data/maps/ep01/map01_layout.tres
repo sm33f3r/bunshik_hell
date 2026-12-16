@@ -31,6 +31,7 @@
 [ext_resource type="PackedScene" path="res://hazards/falling_zone.tscn" id="sc_fall"]
 [ext_resource type="PackedScene" path="res://items/natrium_pickup.tscn" id="sc_natrium"]
 [ext_resource type="PackedScene" path="res://items/sauce_drip.tscn" id="sc_drip"]
+[ext_resource type="PackedScene" path="res://items/sauce_pool.tscn" id="sc_pool"]
 [ext_resource type="PackedScene" path="res://items/ganjang_bottle.tscn" id="sc_bottle"]
 [ext_resource type="PackedScene" path="res://enemies/ramen.tscn" id="sc_ramen"]
 [ext_resource type="Script" path="res://maps/layout/hot_container_placement.gd" id="s_hot"]
@@ -2412,11 +2413,50 @@ chain = false
 main_path = false
 color = Color(0.580, 0.520, 0.380, 1)
 
+; Task 3c-iii-a2-3: THE PASSAGE AND THE HOLE. The old open drop at the loft's right end is gone. The way from the desk to the arena is now a passage on the loft
+; floor under a LOW SHELF (a solid slab over the floor, 318 cm to 450 cm along it: 132 cm = 23.0 m long), and at its end a HOLE in the floorboards (450 to 464 cm,
+; 14 cm = 2.4 m wide: the last floorboard ends at 450, the hole is the drop to the arena floor, 30 m down); behind it a high wall stops the loft (the end wall: a block
+; from the floor's level up 22 cm = 3.8 m, taller than a jump). The shelf's underside is 10.0 cm = 1.75 m over the floor 🟡: the rat is 8 cm = 1.40 m tall (1.49 m with its
+; ears), he is 0.96 m tall, so he walks under it and the rat fits, but feet get no higher than 0.79 m there, far under the rat's back (1.40 m): he cannot jump over it, and a
+; stomp or a landing on it is out of the question. The shelf's top is 16 cm = 2.8 m over the floor: out of a jump from the floor and from the loft boxes (their gap to it is 34 cm =
+; 5.9 m, a jump is 3.9 m), and 20 m from the desk's end. The rat's nest stands at the shelf's right end, just before the hole (the hole is just behind the nest): the hole is reached
+; only past the rat (ProgressGraph.loft_problems checks all of it). Passing it is, for now, "blind it with sauce and slip through" (a2-3); a2-4 adds the trap and the crush.
+
+[sub_resource type="Resource" id="plat_k4_loft_shelf"]
+script = ExtResource("s_plat")
+id = "k4_loft_shelf"
+kind = "table"
+host = "k4_loft"
+anchor = "at"
+along_cm = 318.0
+length_cm = 132.0
+thickness_cm = 6.0
+rise_basis = "cm"
+rise_cm = 16.0
+chain = false
+main_path = false
+color = Color(0.360, 0.270, 0.200, 1)
+
+[sub_resource type="Resource" id="plat_k4_loft_end"]
+script = ExtResource("s_plat")
+id = "k4_loft_end"
+kind = "table"
+host = "k4_loft"
+anchor = "at"
+along_cm = 464.0
+length_cm = 12.0
+thickness_cm = 22.0
+rise_basis = "cm"
+rise_cm = 22.0
+chain = false
+main_path = false
+color = Color(0.230, 0.200, 0.180, 1)
+
 [sub_resource type="Resource" id="mark_k4_rat_nest"]
 script = ExtResource("s_mark")
 id = "k4_slot_rat_nest"
 platform_id = "k4_loft"
-along_m = 23.7
+along_m = 70.7
 
 [sub_resource type="Resource" id="mark_k4_desk_cable"]
 script = ExtResource("s_mark")
@@ -2463,20 +2503,30 @@ scene = ExtResource("sc_loft")
 along_m = 1.0
 group = "loft"
 
-; Task 3c-iii-a2-2: the rat's nest (a picture under the desk, at the named slot's place) and the rat, which starts in it.
+; Task 3c-iii-a2-2: the rat's nest (a picture behind the lane, at the named slot's place: since a2-3 at the end of the passage, 405 cm along the loft floor) and the rat, which starts in it.
 
 [sub_resource type="Resource" id="sp_k4_nest"]
 script = ExtResource("s_spawn")
 platform_id = "k4_loft"
 scene = ExtResource("sc_nest")
-along_m = 23.7
+along_m = 70.7
 group = "rat_nest"
+
+; Task 3c-iii-a2-3: the 간장 dish on the desk, right of the 찜기 (the dining room's sauce pool: +1 sauce every 0.5 s while he stands in it, up to the cap, never used up),
+; so he can never be without sauce here: a death puts him on the 찜기's lid and the dish is a few steps on. Along the 22.7 m desk top: 19.0 m (the 찜기 stands at 7.4 to 15.2 m).
+
+[sub_resource type="Resource" id="sp_k4_dish"]
+script = ExtResource("s_spawn")
+platform_id = "k4_desk"
+scene = ExtResource("sc_pool")
+along_m = 19.0
+group = "loft_dish"
 
 [sub_resource type="Resource" id="sp_k4_rat"]
 script = ExtResource("s_spawn")
 platform_id = "k4_loft"
 scene = ExtResource("sc_rat")
-along_m = 23.7
+along_m = 70.7
 group = "loft_rat"
 
 ; Task 3c-iii-a2-1: the pre-boss 찜기 (map01_kitchen_preboss, the same id, def and rules as in 3c-iii-a) now stands on the manager's desk, on a 부르스타
@@ -2503,8 +2553,8 @@ debug_only = true
 [sub_resource type="Resource" id="sec_kitchen_k4"]
 script = ExtResource("s_section")
 id = "kitchen_k4"
-platforms = Array[ExtResource("s_plat")]([SubResource("plat_k4_floor"), SubResource("plat_k4_rim_1"), SubResource("plat_k4_rim_2"), SubResource("plat_k4_rim_3"), SubResource("plat_k4_boxes"), SubResource("plat_k4_shelf"), SubResource("plat_k4_stairs_r"), SubResource("plat_k4_cab_1"), SubResource("plat_k4_cab_2"), SubResource("plat_k4_cab_3"), SubResource("plat_k4_cab_4"), SubResource("plat_k4_loft"), SubResource("plat_k4_binder_1"), SubResource("plat_k4_binder_2"), SubResource("plat_k4_binder_3"), SubResource("plat_k4_binder_4"), SubResource("plat_k4_binder_5"), SubResource("plat_k4_binder_6"), SubResource("plat_k4_binder_7"), SubResource("plat_k4_desk"), SubResource("plat_k4_loft_box_1"), SubResource("plat_k4_loft_box_2")])
-spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k4_curtain"), SubResource("sp_k4_fryer"), SubResource("sp_k4_loft"), SubResource("sp_k4_nest"), SubResource("sp_k4_rat")])
+platforms = Array[ExtResource("s_plat")]([SubResource("plat_k4_floor"), SubResource("plat_k4_rim_1"), SubResource("plat_k4_rim_2"), SubResource("plat_k4_rim_3"), SubResource("plat_k4_boxes"), SubResource("plat_k4_shelf"), SubResource("plat_k4_stairs_r"), SubResource("plat_k4_cab_1"), SubResource("plat_k4_cab_2"), SubResource("plat_k4_cab_3"), SubResource("plat_k4_cab_4"), SubResource("plat_k4_loft"), SubResource("plat_k4_binder_1"), SubResource("plat_k4_binder_2"), SubResource("plat_k4_binder_3"), SubResource("plat_k4_binder_4"), SubResource("plat_k4_binder_5"), SubResource("plat_k4_binder_6"), SubResource("plat_k4_binder_7"), SubResource("plat_k4_desk"), SubResource("plat_k4_loft_box_1"), SubResource("plat_k4_loft_box_2"), SubResource("plat_k4_loft_shelf"), SubResource("plat_k4_loft_end")])
+spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k4_curtain"), SubResource("sp_k4_fryer"), SubResource("sp_k4_loft"), SubResource("sp_k4_nest"), SubResource("sp_k4_rat"), SubResource("sp_k4_dish")])
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_k4_debug"), SubResource("cp_preboss_debug")])
 jjigi = Array[ExtResource("s_jj")]([SubResource("jj_preboss")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_k4")])

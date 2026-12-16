@@ -1,6 +1,7 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://enemies/loft_rat_def.gd" id="1_def"]
+[ext_resource type="Resource" path="res://data/hazards/sauce_squirt.tres" id="2_squirt"]
 
 [resource]
 script = ExtResource("1_def")
@@ -35,9 +36,10 @@ sight_range_m = 16.0
 sight_down_m = 3.0
 sight_up_m = 6.0
 lose_sight_s = 3.0
-patrol_from_cm = 84.0
-patrol_to_cm = 278.0
-patrol_to_rise_cm = 16.0
+leash_left_cm = 84.0
+patrol_from_cm = 296.0
+patrol_to_cm = 410.0
+patrol_to_rise_cm = 0.0
 patrol_speed_mps = 2.5
 patrol_pause_s = 1.5
 right_end_margin_m = 3.0
@@ -62,7 +64,7 @@ drag_speed_mps = 6.0
 drag_wiggle_s = 2.0
 drag_wiggle_required = 5
 freed_pause_s = 1.5
-nest_width_cm = 70.0
+nest_width_cm = 40.0
 nest_height_cm = 5.0
 nest_depth_cm = 14.0
 nest_color = Color(0.17, 0.16, 0.15, 1)
@@ -71,4 +73,19 @@ chew_interval_s = 1.0
 chew_damage_half_hearts = 1
 nest_wiggle_required = 10
 nest_release_pause_s = 2.0
-stun_s = 1.5
+touch_grabs = true
+blind_s = 4.0
+blind_head_only = true
+blind_sniff_radius_m = 3.0
+blind_sniff_speed_mps = 1.6
+blind_wander_min_s = 0.6
+blind_wander_max_s = 1.6
+blind_snap_min_s = 0.8
+blind_snap_max_s = 2.0
+blind_snap_telegraph_s = 0.25
+blind_snap_hold_s = 0.2
+blind_shake_deg = 14.0
+blind_shake_hz = 3.0
+blind_eye_blob_cm = 2.4
+blind_sauce_color = Color(0.62, 0.1, 0.07, 1)
+squirt = ExtResource("2_squirt")

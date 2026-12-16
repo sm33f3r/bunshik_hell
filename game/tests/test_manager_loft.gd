@@ -305,9 +305,11 @@ func test_the_rat_nest_and_the_cable_have_empty_named_spots_and_nothing_is_built
 			cable = marker
 	check(nest != null and nest.platform_id == "k4_loft", "the rat's nest is a named spot on the loft floor")
 	check(cable != null and cable.platform_id == "k4_desk", "the cable is a named spot on the desk")
-	var desk: LayoutGeometryScript.Placed = _plat(placed, "k4_desk")
+	# Since a2-3 the nest stands at the end of the passage, under the low shelf and just before the hole (it was under the desk in a2-2).
+	var shelf: LayoutGeometryScript.Placed = _plat(placed, "k4_loft_shelf")
+	var loft_end: LayoutGeometryScript.Placed = _plat(placed, "k4_loft")
 	var x: float = LayoutGeometryScript.item_x(placed, nest, layout)
-	check(x > desk.left and x < desk.right, "the nest is under the desk (%.2f m of %.2f..%.2f)" % [x, desk.left, desk.right])
+	check(x > shelf.left and x < loft_end.right, "the nest is in the passage under the shelf (%.2f m of %.2f..%.2f)" % [x, shelf.left, loft_end.right])
 	var loft: LoftScript = _loft()
 	for node_name: String in ["rat", "nest", "cable"]:
 		check(loft.find_child("*%s*" % node_name, true, false) == null, "nothing is built for '%s'" % node_name)
@@ -326,7 +328,7 @@ func test_the_drop_off_the_loft_is_one_way_into_about_15_m_of_empty_floor_and_th
 	var open: float = lane.right - loft.right
 	check(open >= 14.5 and open <= 15.5, "about 15 m of open floor beyond the loft (%.2f m)" % open)
 	for p: LayoutGeometryScript.Placed in placed:
-		if p.def.kind != "floor" and p.def.kind != "existing":
+		if p.def.kind != "floor" and p.def.kind != "existing" and p.def.id != "k4_loft_end": # the end wall stands over the arena (a2-3), past the hole
 			check(p.right <= loft.right + LayoutGeometryScript.EPS, "'%s' is not in or over the arena" % p.def.id)
 	check(loft.top - lane.top > reach.jump_height * 5.0, "the drop is %.1f m: no climbing back" % (loft.top - lane.top))
 	# A platform put in the arena is caught.

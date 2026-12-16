@@ -1,7 +1,8 @@
 extends "res://enemies/enemy_def.gd"
-## The manager's loft rat (task 3c-iii-a2-2), as data: how big it is (real centimetres 🔍, times the world scale), where it patrols, how it
-## sees, chases, bites and grabs, how it drags him to its nest and chews him there, and how long a hit stuns it. It cannot be killed yet
-## (the trap comes in a2-3): the stomp, the roll, the slam, the landing and the sauce only stun it (reaction table row "rat").
+## The manager's loft rat (tasks 3c-iii-a2-2 and a2-3), as data: how big it is (real centimetres 🔍, times the world scale), where it patrols,
+## how it sees, chases, bites and grabs, how it drags him to its nest and chews him there, and how long sauce in its face blinds it. It cannot
+## be killed yet (the trap comes in a2-4): the stomp, the roll, the slam and the landing bounce off it (no stun, reaction table row "rat"), and
+## touching it grabs him; only sauce in its face has an effect: it blinds it.
 ## Data: data/enemies/loft_rat.tres. Every number is 🟡 until a playtest; the sizes are 🔍 (a real brown rat: body ~22 cm, tail ~20 cm).
 
 @export_group("Places")
@@ -46,14 +47,16 @@ extends "res://enemies/enemy_def.gd"
 @export var lose_sight_s: float = 3.0
 
 @export_group("Patrol")
-## The stretch of the loft it patrols, real cm from the loft floor's left end: from the wall of the desk's pocket out to the loft boxes 🟡.
-@export var patrol_from_cm: float = 76.0
-@export var patrol_to_cm: float = 330.0
-## How high over the loft floor the far end of the patrol stands (real cm): the top of the loft boxes, the props it climbs 🟡.
-@export var patrol_to_rise_cm: float = 16.0
+## The farthest left it ever goes (chasing him): the wall of the desk's pocket (the binders' right face), real cm from the loft floor's left end.
+@export var leash_left_cm: float = 84.0
+## The stretch of the loft it patrols, real cm from the loft floor's left end: from the loft boxes (its props) to its nest, in the passage 🟡.
+@export var patrol_from_cm: float = 296.0
+@export var patrol_to_cm: float = 410.0
+## How high over the loft floor the far end of the patrol stands (real cm) 🟡.
+@export var patrol_to_rise_cm: float = 0.0
 @export var patrol_speed_mps: float = 2.5
 @export var patrol_pause_s: float = 1.5
-## It never goes nearer than this to the loft floor's right end (the one-way drop to the arena) 🟡.
+## It never goes nearer than this to the loft floor's right end (the hole to the arena) 🟡.
 @export var right_end_margin_m: float = 3.0
 
 @export_group("Chase")
@@ -93,7 +96,7 @@ extends "res://enemies/enemy_def.gd"
 
 @export_group("Nest")
 ## The nest (a dark pile of shredded invoices under the desk, behind the character lane): size in real cm.
-@export var nest_width_cm: float = 70.0
+@export var nest_width_cm: float = 40.0
 @export var nest_height_cm: float = 5.0
 @export var nest_depth_cm: float = 14.0
 @export var nest_color: Color = Color(0.17, 0.16, 0.15, 1.0)
@@ -106,9 +109,37 @@ extends "res://enemies/enemy_def.gd"
 ## After he wiggles out of the nest it rests this long before it patrols 🟡.
 @export var nest_release_pause_s: float = 2.0
 
-@export_group("Stun")
-## Seconds a stomp, a roll, a slam, a landing or a sauce hit stuns it 🟡.
-@export var stun_s: float = 1.5
+@export_group("Touch")
+## Touching it (from the side or below, not rolling) starts a grab: it is not a bite, so no jaw telegraph first. Never while it rests,
+## hops, is blind or already holds him.
+@export var touch_grabs: bool = true
+
+@export_group("Blind")
+## Sauce in its face (any sauce type: the reaction is keyed by the attack "sauce") blinds it for this long; a new hit starts the time again (never stacks) 🟡.
+@export var blind_s: float = 4.0
+## A flick counts as hitting its head when it comes from the side it faces (it meets the jaw and the eyes first) 🟡.
+@export var blind_head_only: bool = true
+## Blind: it stops chasing, sniffs about this far (metres) either side of where it was hit, at this speed, pausing between wanders 🟡.
+@export var blind_sniff_radius_m: float = 3.0
+@export var blind_sniff_speed_mps: float = 1.6
+@export var blind_wander_min_s: float = 0.6
+@export var blind_wander_max_s: float = 1.6
+## It snaps at random: this long between two snaps (a random time between the two), this long with the jaw opening, and the jaws close on whatever
+## is in reach (a bite: 1 heart; never a grab) 🟡. The snap faces a random way.
+@export var blind_snap_min_s: float = 0.8
+@export var blind_snap_max_s: float = 2.0
+@export var blind_snap_telegraph_s: float = 0.25
+@export var blind_snap_hold_s: float = 0.2
+## The head shakes: the angle either way (degrees) and how often it swings (per second) 🟡.
+@export var blind_shake_deg: float = 14.0
+@export var blind_shake_hz: float = 3.0
+## The sauce over its eyes (real cm, a blob on each side of the head) and its colour.
+@export var blind_eye_blob_cm: float = 2.4
+@export var blind_sauce_color: Color = Color(0.62, 0.1, 0.07, 1.0)
+
+@export_group("Squirt")
+## Every bite and every chew squirts sauce out of him like blood (visual only): the effect's data 🟡.
+@export var squirt: Resource
 
 
 func scale_cm(cm: float, m_per_cm: float) -> float:
@@ -131,8 +162,12 @@ func problems(walk_mps: float, roll_mps: float) -> Array[String]:
 		out.append("the mouth opens only %.0f degrees (a huge mouth opens wide)" % mouth_open_deg)
 	if incisor_length_cm < 2.0 or tooth_count < 3:
 		out.append("the teeth are not oversized (incisors %.1f cm, %d big teeth)" % [incisor_length_cm, tooth_count])
-	if bite_telegraph_s < 0.3 or stun_s <= 0.0 or drag_wiggle_s <= 0.0:
-		out.append("the telegraph, the stun and the wiggle window need real time")
+	if bite_telegraph_s < 0.3 or blind_s <= 0.0 or drag_wiggle_s <= 0.0:
+		out.append("the telegraph, the blindness and the wiggle window need real time")
+	if blind_snap_telegraph_s <= 0.0 or blind_snap_max_s < blind_snap_min_s or blind_wander_max_s < blind_wander_min_s or blind_sniff_radius_m <= 0.0:
+		out.append("the blind rat's snaps, wanders and sniffing radius need real values")
+	if squirt == null:
+		out.append("no squirt effect: a bite and a chew squirt sauce out of him")
 	if nest_wiggle_required <= drag_wiggle_required:
 		out.append("the wiggle out of the nest (%d) must be harder than in the drag (%d)" % [nest_wiggle_required, drag_wiggle_required])
 	if grab_every < 2:

@@ -1,5 +1,5 @@
 extends Node3D
-## The loft rat's nest (task 3c-iii-a2-2): a dark pile of shredded invoices on the loft floor under the manager's desk (the layout's
+## The loft rat's nest (task 3c-iii-a2-2): a dark pile of shredded invoices on the loft floor at the end of the passage, just before the hole (the layout's
 ## k4_slot_rat_nest). A picture only: it stands entirely behind the character lane (nothing here is a collider, and nothing in the lane
 ## may be one he could walk through), so the rat's hold on him happens in front of it. Its size and colours are the rat def's (data/enemies/loft_rat.tres).
 ## The node's origin is the nest's middle on the loft floor's top. It is a spawn of its section, built anew each life. Group "rat_nests".
