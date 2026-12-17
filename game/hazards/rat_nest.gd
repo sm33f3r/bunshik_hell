@@ -26,8 +26,18 @@ func _cm(cm: float) -> float:
 	return cm * m_per_cm
 
 
-## Called by the section builder once the whole section is out.
+## Called by the section builder once the whole section is out: it moves to the hole's middle (the loft floor's last board to the end wall's face), then is built.
 func bind_section(builder: Node, _section_id: String, _life: int) -> void:
+	if def != null:
+		var loft: Object = builder.call("platform", def.loft_platform_id)
+		var wall: Object = builder.call("platform", def.end_wall_platform_id)
+		if loft != null and wall != null:
+			var at: Vector3 = global_position if is_inside_tree() else position
+			at.x = 0.5 * (float(loft.get("right")) + float(wall.get("left")))
+			if is_inside_tree():
+				global_position = at
+			else:
+				position = at
 	setup(float(builder.get("depth_m")))
 
 

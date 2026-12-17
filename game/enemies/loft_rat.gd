@@ -1,20 +1,28 @@
 extends "res://enemies/enemy_base.gd"
 ## The manager's loft rat (task 3c-iii-a2-2; data: enemies/loft_rat_def.gd, data/enemies/loft_rat.tres): a rat the size of a house cat's
 ## cousin at his scale: a ~22 cm body (3.8 m), a ~20 cm tail, a very long jaw (40% of the body), a huge mouth and huge teeth. It lives in
-## the nest under the manager's desk and never leaves the loft.
-##   PATROL     between two places of the loft (the wall of the desk's pocket, and the top of the loft boxes), climbing the loft's props
-##              through the 라면's hop route (enemies/hop_route.gd), resting a moment at each end.
+## the nest over the hole at the end of the manager's passage and never leaves the loft.
+##   HOME       (a2-5) it sits at its home, just before the hole, and leaves it only to chase him, to go for a baited trap, or to sniff while blind;
+##              when that is over (he is out of sight, the bait is gone, the blindness has run out, it was let go of) it runs home. While it is home
+##              (its middle within the guard radius of the hole's middle) and not blind, the HOLE IS GUARDED: when he comes into the guarded zone it
+##              grabs at once (a short telegraph, then a grab lunge). It never climbs what the fire keeps it off (fear zones, below).
+##   JUMP       (a2-5) it climbs and jumps like a real rat (def: about 90 cm up, 120 cm across, times the world scale) through the 라면's hop route
+##              (enemies/hop_route.gd), on a real arc (crouch, gravity, landing), onto the loft boxes, the shelf's top and back down, wherever it hunts.
 ##   CHASE      he is within its sight (range, height and line of sight): it comes for him, faster than his walk, slower than his roll.
 ##   TELEGRAPH  the jaw opens wide (0.5 s); LUNGE a short dash with the mouth open: a BITE (1 heart) or, every 2nd lunge (the first of a
 ##              life by the seed), a GRAB: he is in its jaws and
 ##   DRAG       it carries him back to the nest; he may wiggle free (the 집게's wiggle) within a window, else
-##   CHEW       in the nest it chews him, half a heart a second, until he wiggles out (a harder wiggle). Then it rests and patrols again.
+##   CHEW       in the nest it chews him, half a heart a second, until he wiggles out (a harder wiggle). Then it rests and goes home. Out of the jaws (drag or nest) he is spat away from the hole.
 ##   TOUCH      touching it (from the side or below, not rolling) is a grab at once (the lunge's grab, without the telegraph); it never grabs while
 ##              it rests, hops, holds him or is blind.
 ##   BLIND      sauce in its face (a flick that meets its head: reaction table row "rat", reaction "blind") blinds it for blind_s; another hit
-##              starts the time again, it never stacks. Blind it stops chasing, sniffs about the spot where it was hit, shakes its head and snaps at
+##              starts the time again, it never stacks. Blind it stops chasing and guarding, sniffs about the spot where it was hit, shakes its head and snaps at
 ##              random: a snap bites (1 heart) whoever is in its jaws, never grabs. He can walk through it unharmed (touch does nothing).
-## A stomp, a roll, a slam and a landing bounce off it (no stun, no damage). It cannot be killed yet (a2-4). Every bite and every chew tick
+##   BAIT       (a2-4) a baited snap trap within its smell range (def): it goes for it, its jaws come over the plate and the trap snaps shut on them.
+##   DEATH      (a2-4) the snap trap (any rat whose jaws are over the plate, baited or not) and the heavy object (the table row "heavy_object") kill it;
+##              nothing else does. It dies in a spray of blood, its teeth flying out; the body stays as a low standable prop (the jaw crushed by the trap,
+##              flat under the object) and the blood splats stay until his next death (hazards/rat_gore.gd).
+## A stomp, a roll, a slam and a landing bounce off it (no stun, no damage). Every bite and every chew tick
 ## squirts sauce out of him like blood (hazards/sauce_squirt.gd, visual only). The 찜기 and its steam are none of its business: its route never
 ## includes them.
 ## A new life builds the section anew, so a fresh rat stands in the nest again (seeded by the run's seed and the life).
@@ -31,6 +39,8 @@ signal blinded
 signal snapped(bit_him: bool)
 ## Sauce squirted out of him (a bite or a chew tick).
 signal squirted
+## It smelled a baited trap and set off for it.
+signal went_for_bait
 
 const DefScript := preload("res://enemies/loft_rat_def.gd")
 const HopRouteScript := preload("res://enemies/hop_route.gd")
@@ -39,8 +49,10 @@ const GameplayInputScript := preload("res://systems/gameplay_input.gd")
 const SetScript := preload("res://prologue/prologue_set.gd")
 const SauceSquirtScript := preload("res://hazards/sauce_squirt.gd")
 const WorldScaleScript := preload("res://systems/world_scale.gd")
+const RatGoreScript := preload("res://hazards/rat_gore.gd")
+const GoreDefScript := preload("res://hazards/rat_gore_def.gd")
 
-enum Mode { PATROL, CHASE, TELEGRAPH, LUNGE, RECOVER, BLIND, REST, DRAG, CHEW }
+enum Mode { HOME, CHASE, TELEGRAPH, LUNGE, RECOVER, BLIND, REST, DRAG, CHEW, BAIT }
 enum Snap { NONE, OPENING, HOLD }
 enum Hop { NONE, CROUCH, AIR }
 
@@ -59,25 +71,26 @@ var surfaces: Array[HopRouteScript.Surface] = []
 var start_dir: float = 1.0
 ## Switched off (set_enabled): it holds still.
 var enabled: bool = true
-var mode: Mode = Mode.PATROL
+var mode: Mode = Mode.HOME
 ## +1 = facing right, -1 = left.
 var facing: float = 1.0
 ## Who it hunts (null = the "player" group); tests set it.
 var target: Node3D = null
 
-## The loft, as the layout places it: its x range and top, the nest's x, the patrol's ends (x and the feet level of each) and the farthest left and right it goes.
+## The loft, as the layout places it: its x range and top, the nest's x (over the hole), the hole's two edges and the farthest left and right it goes.
 var loft_left: float = -INF
 var loft_right: float = INF
 var loft_top: float = 0.0
 var nest_x: float = 0.0
-var patrol_left_x: float = 0.0
-var patrol_right_x: float = 0.0
-var patrol_left_feet: float = 0.0
-var patrol_right_feet: float = 0.0
+## The hole to the arena: from the loft floor's last board to the end wall's face.
+var hole_left: float = 0.0
+var hole_right: float = 0.0
 var leash_left: float = -INF
 var leash_right: float = INF
-## Where it starts a life (the nest).
+## Where it starts a life and where it goes back to: its home, just before the hole (the leash's right end).
 var home: Vector3 = Vector3.ZERO
+## What it fears: nodes with flame_lit() and fear_zone() (the 부르스타's 찜기 on the desk). Tests may add stand-ins.
+var fear_sources: Array[Node] = []
 
 var life: int = 1
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -106,13 +119,26 @@ var blind_origin_x: float = 0.0
 ## The last squirt it made (null when none, or out of the tree), and the room it puts them in (null = its own parent).
 var last_squirt: Node3D = null
 var squirt_parent: Node = null
+## The trap it is going for (BAIT), how many times it has gone for one, and how it died ("" = alive; "trap" or "crush").
+var bait_trap: Node3D = null
+var baits: int = 0
+var death_cause: String = ""
+## What its death left: the low body (a StaticBody3D he can stand on) and the gore (blood, flying teeth, splats). Both are its children.
+var corpse: StaticBody3D = null
+var gore: Node3D = null
+## Tests: snap traps to smell on top of the group "snap_traps".
+var smell_traps: Array[Node3D] = []
 
 var _t: float = 0.0
 var _rest_t: float = 0.0
 var _cooldown: float = 0.0
 var _lost_t: float = 0.0
-var _patrol_dir: float = 1.0
-var _pause_t: float = 0.0
+var _guard_grace: float = 0.0
+var _tele_total: float = 0.0
+var _fear_key: String = ""
+## The route's next step by (where it stands, where it goes, half a metre of x): the search is the dear part, and it is the same for as long as the route is.
+var _step_cache: Dictionary = {}
+var _allowed: Array[HopRouteScript.Surface] = []
 var _lunge_grab: bool = false
 var _connected: bool = false
 var _wander_t: float = 0.0
@@ -123,6 +149,10 @@ var _snap_clock: float = 0.0
 var _shake_t: float = 0.0
 var _chew_t: float = 0.0
 var _chew_clock: float = 0.0
+var _bait_t: float = 0.0
+var _bait_cd: float = 0.0
+var _last_attack: String = ""
+var _hit_dir: float = 1.0
 var _target_surface: int = -1
 var _cut: Array[HopRouteScript.Surface] = []
 var _cut_height: float = -1.0
@@ -131,6 +161,8 @@ var _hop_t: float = 0.0
 var _hop_from: Vector3 = Vector3.ZERO
 var _hop_to: Vector3 = Vector3.ZERO
 var _hop_time: float = 0.0
+var _hop_vx: float = 0.0
+var _hop_vy: float = 0.0
 var _hop_cd: float = 0.0
 var _shape_node: CollisionShape3D
 var _flip: Node3D
@@ -157,13 +189,13 @@ func _exit_tree() -> void:
 ## Idempotent (tests call it without a scene).
 func setup() -> void:
 	super()
-	mode = Mode.PATROL
+	mode = Mode.HOME
 	_hop = Hop.NONE
 	_t = 0.0
 	_rest_t = 0.0
 	_cooldown = 0.0
 	_lost_t = 0.0
-	_pause_t = 0.0
+	_guard_grace = 0.0
 	_wander_t = 0.0
 	_snap_t = 0.0
 	_snap = Snap.NONE
@@ -182,6 +214,12 @@ func setup() -> void:
 	squirts = 0
 	blind_left = 0.0
 	last_squirt = null
+	bait_trap = null
+	baits = 0
+	_bait_t = 0.0
+	_bait_cd = 0.0
+	death_cause = ""
+	_last_attack = ""
 	escapes_drag = 0
 	escapes_nest = 0
 	drag_time = 0.0
@@ -252,11 +290,13 @@ func is_harmless() -> bool:
 
 func set_enabled(on: bool) -> void:
 	enabled = on
+	if gore != null and is_instance_valid(gore):
+		gore.call("set_enabled", on)
 
 
 # --- Where it lives ----------------------------------------------------------------------------------------
 
-## Called by the section builder once the whole section is out: the loft's ends and top, the nest, the hop surfaces of the loft's props.
+## Called by the section builder once the whole section is out: the loft's ends and top, the hole, the nest, the hop surfaces of the loft's props, the fire it fears.
 func bind_section(builder: Node, _section_id: String, p_life: int) -> void:
 	if rdef() == null:
 		return
@@ -264,14 +304,25 @@ func bind_section(builder: Node, _section_id: String, p_life: int) -> void:
 	if loft == null:
 		push_warning("loft rat: no platform '%s'" % rdef().loft_platform_id)
 		return
-	var nest_at: float = float(loft.get("left")) + 1.0
+	var hole_to: float = NAN
+	var wall: Object = builder.call("platform", rdef().end_wall_platform_id)
+	if wall != null:
+		hole_to = float(wall.get("left"))
+	var nest_at: float = float(loft.get("right")) + (0.5 * (hole_to - float(loft.get("right"))) if not is_nan(hole_to) else 0.0)
 	if is_inside_tree():
 		var nest: Node3D = get_tree().get_first_node_in_group("rat_nests") as Node3D
 		if nest != null:
 			nest_at = nest.global_position.x
 	configure(float(loft.get("left")), float(loft.get("right")), float(loft.get("top")), nest_at,
 		_loft_surfaces(builder, float(loft.get("left")), float(loft.get("right")), float(loft.get("top"))),
-		int(builder.call("run_seed")), p_life)
+		int(builder.call("run_seed")), p_life, hole_to)
+	fear_sources.clear()
+	var nodes: Variant = builder.get("jjigi_nodes")
+	if nodes is Dictionary:
+		for node: Variant in (nodes as Dictionary).values():
+			if is_instance_valid(node) and (node as Node).has_method("fear_zone") and (node as Node).has_method("flame_lit"):
+				fear_sources.append(node as Node)
+	_set_pos(home)
 
 
 ## The surfaces of the builder that are the loft's own: over its floor, within its ends, and not the 찜기 (which the rat never touches).
@@ -293,9 +344,10 @@ func _loft_surfaces(builder: Node, left: float, right: float, top: float) -> Arr
 	return out
 
 
-## Everything the rat needs to know of its place (x and y in metres): used by bind_section and by tests.
+## Everything the rat needs to know of its place (x and y in metres): used by bind_section and by tests. `p_hole_right` is the end wall's face (NAN = the
+## hole is 14 cm wide).
 func configure(p_loft_left: float, p_loft_right: float, p_loft_top: float, p_nest_x: float, p_surfaces: Array[HopRouteScript.Surface],
-		run_seed: int, p_life: int) -> void:
+		run_seed: int, p_life: int, p_hole_right: float = NAN) -> void:
 	loft_left = p_loft_left
 	loft_right = p_loft_right
 	loft_top = p_loft_top
@@ -303,21 +355,19 @@ func configure(p_loft_left: float, p_loft_right: float, p_loft_top: float, p_nes
 	surfaces = p_surfaces
 	life = p_life
 	_cut_height = -1.0
+	_fear_key = ""
 	var d: DefScript = rdef()
 	var m: float = _scale_m()
 	var half: float = half_length()
-	patrol_left_x = loft_left + d.patrol_from_cm * m
-	patrol_right_x = loft_left + d.patrol_to_cm * m
-	patrol_left_feet = loft_top + EPS
-	patrol_right_feet = loft_top + d.patrol_to_rise_cm * m + EPS
+	hole_left = loft_right
+	hole_right = p_hole_right if not is_nan(p_hole_right) else loft_right + 14.0 * m
 	leash_left = loft_left + d.leash_left_cm * m - 0.5
-	leash_right = loft_right - d.right_end_margin_m - half
+	leash_right = loft_right - d.edge_margin_m - half
 	rng.seed = seed_for(run_seed, p_life)
 	grab_offset = rng.randi_range(0, maxi(d.grab_every, 1) - 1)
-	_patrol_dir = 1.0 if rng.randi_range(0, 1) == 0 else -1.0
-	home = Vector3(nest_x, loft_top, 0.0)
-	start_dir = _patrol_dir
-	facing = _patrol_dir
+	start_dir = 1.0 if rng.randi_range(0, 1) == 0 else -1.0
+	home = Vector3(leash_right, loft_top, 0.0)
+	facing = guard_facing()
 	_pose_mouth()
 
 
@@ -332,14 +382,89 @@ func is_grab_lunge(index: int) -> bool:
 	return (index + grab_offset) % every == every - 1
 
 
+# --- Home, the hole and the guard (a2-5) -----------------------------------------------------------------------------
+
+## The middle of the hole (x), under its nest.
+func hole_center() -> float:
+	return (hole_left + hole_right) * 0.5
+
+
+## The way it faces at home: toward the loft (away from the hole), where he comes from.
+func guard_facing() -> float:
+	return -1.0 if home.x <= hole_center() else 1.0
+
+
+## The guard radius in metres.
+func guard_radius() -> float:
+	return rdef().guard_radius_cm * _scale_m() if rdef() != null else 0.0
+
+
+## Is it home: its middle within the guard radius of the hole's middle, on the loft floor?
+func is_home() -> bool:
+	return absf(_pos().x - hole_center()) <= guard_radius() and absf(_pos().y - loft_top) <= 0.3
+
+
+## Is the hole guarded now: the rat is alive, home, not blind, not holding him, not in the grace after it let go of him?
+func guard_active() -> bool:
+	return alive and enabled and rdef() != null and mode != Mode.BLIND and held == null and _guard_grace <= 0.0 and is_home()
+
+
+## Is he in the guarded zone: within the guard radius of the hole's middle, level with the rat (not above its bite, not under its feet)?
+func in_guard_zone(him: Node3D) -> bool:
+	var tp: Vector3 = _ppos(him)
+	if absf(tp.x - hole_center()) > guard_radius():
+		return false
+	var feet: float = tp.y - _half_height(him)
+	return feet <= _pos().y + rdef().bite_height_cm * _scale_m() and tp.y + _half_height(him) >= _pos().y
+
+
+## The hole is guarded: when he is in the zone and the guard is up, it grabs at once (a short telegraph, then a grab lunge). True when it started.
+func _guard_check(him: Node3D) -> bool:
+	if him == null or _is_dead(him) or held_by_other(him) or _cooldown > 0.0 or not guard_active() or not in_guard_zone(him):
+		return false
+	_start_telegraph(him, true)
+	return true
+
+
+## What it fears: the lit flames' zones (x from..to, y from..to, in metres), from the nodes it knows.
+func fear_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for node: Node in fear_sources:
+		if is_instance_valid(node) and bool(node.call("flame_lit")):
+			var rect: Rect2 = node.call("fear_zone")
+			if rect.size.x > 0.0:
+				out.append(rect)
+	return out
+
+
+## Does the fire keep it off this place to stand (a surface's span and top; the loft floor is never one)?
+func fears(left: float, right: float, top: float) -> bool:
+	if top <= loft_top + EPS:
+		return false
+	for rect: Rect2 in fear_rects():
+		if right > rect.position.x and left < rect.end.x and top >= rect.position.y - EPS and top <= rect.end.y + EPS:
+			return true
+	return false
+
+
+## The jump it has, in metres: up, and across (the body's own length is part of the way across, so the route's gap is what is left of it).
+func jump_height() -> float:
+	return rdef().jump_height_cm * _scale_m()
+
+
+func jump_gap() -> float:
+	return rdef().jump_gap_cm * _scale_m()
+
+
 func reset() -> void:
 	release_held()
 	super()
 
 
 func _on_reset() -> void:
+	_clear_remains()
 	_set_pos(home)
-	mode = Mode.PATROL
+	mode = Mode.HOME
 	_hop = Hop.NONE
 	blind_left = 0.0
 	_snap = Snap.NONE
@@ -365,6 +490,8 @@ func _ai(delta: float) -> void:
 	velocity.x = 0.0
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_hop_cd = maxf(_hop_cd - delta, 0.0)
+	_bait_cd = maxf(_bait_cd - delta, 0.0)
+	_guard_grace = maxf(_guard_grace - delta, 0.0)
 	if not enabled or rdef() == null:
 		return
 	if _hop == Hop.AIR:
@@ -380,10 +507,14 @@ func _ai(delta: float) -> void:
 			_step_blind(delta, him)
 		Mode.REST:
 			_rest_t -= delta
-			if _rest_t <= 0.0:
-				mode = Mode.PATROL
-		Mode.PATROL:
-			_step_patrol(delta, him)
+			if _guard_check(him):
+				pass
+			elif _rest_t <= 0.0:
+				mode = Mode.HOME
+		Mode.HOME:
+			_step_home(delta, him)
+		Mode.BAIT:
+			_step_bait(delta, him)
 		Mode.CHASE:
 			_step_chase(delta, him)
 		Mode.TELEGRAPH:
@@ -394,7 +525,7 @@ func _ai(delta: float) -> void:
 			_t -= delta
 			_mouth_toward(rdef().mouth_rest_deg, delta, 120.0)
 			if _t <= 0.0:
-				mode = Mode.CHASE if him != null and sees(him) else Mode.PATROL
+				mode = Mode.CHASE if him != null and sees(him) else Mode.HOME
 		Mode.DRAG:
 			_step_drag(delta)
 		Mode.CHEW:
@@ -402,50 +533,61 @@ func _ai(delta: float) -> void:
 	_pose_mouth()
 
 
-## The ground it walks: the loft's props, the floors cut where it cannot pass.
+## The ground it walks: the loft's props the fire does not keep it off, the floors cut where it cannot pass.
 func _route() -> Array[HopRouteScript.Surface]:
 	var size: Vector2 = body_size()
-	if not is_equal_approx(size.y, _cut_height):
+	var key: String = str(fear_rects())
+	if not is_equal_approx(size.y, _cut_height) or key != _fear_key:
 		_cut_height = size.y
-		_cut = HopRouteScript.cut_floors(surfaces, size.y)
+		_fear_key = key
+		_allowed = []
+		for s: HopRouteScript.Surface in surfaces:
+			if fears(s.left, s.right, s.top):
+				continue
+			# the loft floor is the floor it walks (cut round the boxes it must hop over), whatever the layout calls it
+			_allowed.append(HopRouteScript.Surface.new(s.left, s.right, s.top, s.thickness, true) if s.top <= loft_top + EPS else s)
+		_cut = HopRouteScript.cut_floors(_allowed, size.y)
+		_step_cache.clear()
 		_target_surface = -1
 	return _cut
 
 
-func _step_patrol(delta: float, him: Node3D) -> void:
+## At home it sits and guards the hole; away from it (it was lured, it hunted, it sniffed) it runs home.
+func _step_home(delta: float, him: Node3D) -> void:
 	_mouth_toward(rdef().mouth_rest_deg, delta, 120.0)
+	if _guard_check(him):
+		return
 	if him != null and sees(him):
 		mode = Mode.CHASE
 		_lost_t = 0.0
 		return
-	if _pause_t > 0.0:
-		_pause_t -= delta
+	var smelled: Node3D = smelled_trap()
+	if smelled != null:
+		_start_bait(smelled)
 		return
-	var goal_x: float = patrol_right_x if _patrol_dir > 0.0 else patrol_left_x
-	var feet: float = patrol_right_feet if _patrol_dir > 0.0 else patrol_left_feet
-	if absf(goal_x - _pos().x) <= ARRIVE_M and absf(feet - EPS - _pos().y) <= 0.3:
-		_patrol_dir = -_patrol_dir
-		_pause_t = rdef().patrol_pause_s
+	var at: Vector3 = _pos()
+	if absf(home.x - at.x) <= ARRIVE_M and absf(home.y - at.y) <= 0.3:
+		facing = guard_facing()
+		_apply_facing()
 		return
-	var goal_surface: int = HopRouteScript.index_under(_route(), goal_x, feet, half_length())
-	_go(goal_x, goal_surface, rdef().patrol_speed_mps, false)
-	if is_inside_tree() and is_on_wall() and _hop == Hop.NONE and velocity.x != 0.0:
-		_patrol_dir = -_patrol_dir # a wall it cannot hop: turn round
-		_pause_t = rdef().patrol_pause_s * 0.5
+	var goal_surface: int = HopRouteScript.index_under(_route(), home.x, loft_top + EPS, half_length())
+	_go(home.x, goal_surface, rdef().home_speed_mps, false)
 
 
 func _step_chase(delta: float, him: Node3D) -> void:
 	_mouth_toward(rdef().mouth_rest_deg, delta, 120.0)
 	if him == null or _is_dead(him) or held_by_other(him):
-		mode = Mode.PATROL
+		mode = Mode.HOME
 		return
 	if sees(him):
 		_lost_t = 0.0
 	else:
 		_lost_t += delta
 		if _lost_t >= rdef().lose_sight_s:
-			mode = Mode.PATROL
+			mode = Mode.HOME
 			return
+	if _guard_check(him):
+		return
 	if _cooldown <= 0.0 and sees(him) and in_bite_range(him):
 		_start_telegraph(him)
 		return
@@ -471,7 +613,12 @@ func _go(goal_x: float, goal_surface: int, speed: float, face_goal: bool) -> voi
 	var mine: int = HopRouteScript.index_under(route, at.x, at.y, size.x * 0.5)
 	var step: HopRouteScript.Step = null
 	if goal_surface >= 0 and mine >= 0 and goal_surface != mine:
-		step = HopRouteScript.next_step(route, mine, at.x, goal_surface, size, rdef().hop_height_m, rdef().hop_gap_m)
+		var key: Vector3i = Vector3i(mine, goal_surface, int(floor(at.x * 2.0)))
+		if _step_cache.has(key):
+			step = _step_cache[key]
+		else:
+			step = HopRouteScript.next_step(route, mine, at.x, goal_surface, size, jump_height(), maxf(jump_gap() - size.x, 0.0))
+			_step_cache[key] = step
 	if step == null:
 		var aim: float = clampf(goal_x, leash_left, leash_right)
 		var dx: float = aim - at.x
@@ -493,6 +640,61 @@ func _go(goal_x: float, goal_surface: int, speed: float, face_goal: bool) -> voi
 	if (velocity.x > 0.0 and next_x > leash_right) or (velocity.x < 0.0 and next_x < leash_left and mine >= 0 and route[mine].top <= loft_top + EPS):
 		velocity.x = 0.0
 	_apply_facing()
+
+
+# --- Bait (the snap trap) -------------------------------------------------------------------------------------------
+
+## The nearest baited, armed snap trap on its floor within its smell range, or null. It never smells while it holds him, is blind or waits out a retry.
+func smelled_trap() -> Node3D:
+	if rdef() == null or _bait_cd > 0.0 or held != null or mode == Mode.BLIND or not alive:
+		return null
+	var all: Array[Node3D] = smell_traps.duplicate()
+	if is_inside_tree():
+		for node: Node in get_tree().get_nodes_in_group("snap_traps"):
+			if node is Node3D and not all.has(node):
+				all.append(node as Node3D)
+	var at: Vector3 = _pos()
+	var best: Node3D = null
+	var best_d: float = INF
+	for trap: Node3D in all:
+		if not is_instance_valid(trap) or not bool(trap.call("is_baited")):
+			continue
+		var d: float = absf(float(trap.call("center_x")) - at.x)
+		if d <= rdef().smell_range_m and absf(float(trap.call("floor_y")) - at.y) <= 0.5 and d < best_d:
+			best = trap
+			best_d = d
+	return best
+
+
+func _start_bait(trap: Node3D) -> void:
+	mode = Mode.BAIT
+	bait_trap = trap
+	_bait_t = rdef().bait_give_up_s
+	baits += 1
+	went_for_bait.emit()
+
+
+## It goes for the trap: its jaws over the pad. It chases him instead when it sees him; it gives up when the bait is gone or too long has passed.
+func _step_bait(delta: float, him: Node3D) -> void:
+	_mouth_toward(rdef().mouth_rest_deg, delta, 120.0)
+	if him != null and sees(him):
+		mode = Mode.CHASE
+		_lost_t = 0.0
+		return
+	_bait_t -= delta
+	if bait_trap == null or not is_instance_valid(bait_trap) or not bool(bait_trap.call("is_baited")) or _bait_t <= 0.0:
+		if _bait_t <= 0.0:
+			_bait_cd = rdef().bait_retry_s
+		bait_trap = null
+		mode = Mode.HOME
+		return
+	var pad: float = float(bait_trap.call("center_x"))
+	var toward: float = signf(pad - _pos().x)
+	var face: float = facing if toward == 0.0 else toward
+	# the body is behind its jaw: put the middle of the mouth over the pad
+	var aim: float = pad - face * (half_length() - jaw_length() * 0.5)
+	var surface: int = HopRouteScript.index_under(_route(), pad, float(bait_trap.call("floor_y")) + EPS, half_length())
+	_go(aim, surface, rdef().bait_speed_mps, true)
 
 
 # --- Seeing him ------------------------------------------------------------------------------------------------
@@ -565,20 +767,24 @@ func in_bite_range(him: Node3D) -> bool:
 
 # --- The bite --------------------------------------------------------------------------------------------------
 
-func _start_telegraph(him: Node3D) -> void:
+## `guard`: the hole guard's grab: always a grab, and a much shorter telegraph (the def's guard_telegraph_s). A rat that is home with the guard up always attacks that way.
+func _start_telegraph(him: Node3D, guard: bool = false) -> void:
+	# at home with the guard up every attack is the guard's: quick, and a grab
+	guard = guard or guard_active()
 	var tp: Vector3 = _ppos(him)
 	if absf(tp.x - _pos().x) > 0.3:
 		facing = signf(tp.x - _pos().x)
 	_apply_facing()
-	_lunge_grab = is_grab_lunge(lunges)
+	_lunge_grab = guard or is_grab_lunge(lunges)
 	mode = Mode.TELEGRAPH
-	_t = rdef().bite_telegraph_s
+	_t = rdef().guard_telegraph_s if guard else rdef().bite_telegraph_s
+	_tele_total = _t
 	telegraphed.emit(_lunge_grab)
 
 
 func _step_telegraph(delta: float, _him: Node3D) -> void:
 	_t -= delta
-	var k: float = 1.0 - clampf(_t / maxf(rdef().bite_telegraph_s, 0.01), 0.0, 1.0)
+	var k: float = 1.0 - clampf(_t / maxf(_tele_total, 0.01), 0.0, 1.0)
 	mouth_deg = lerpf(rdef().mouth_rest_deg, rdef().mouth_open_deg, k)
 	if _t > 0.0:
 		return
@@ -653,7 +859,7 @@ func _seize(him: Node3D) -> bool:
 	mode = Mode.DRAG
 	velocity.x = 0.0
 	mouth_deg = maxf(mouth_deg, rdef().mouth_open_deg) # the same jaws open as for a bite
-	var toward: float = signf(nest_x - _pos().x)
+	var toward: float = signf(home.x - _pos().x)
 	if toward != 0.0:
 		facing = toward
 	_apply_facing()
@@ -666,7 +872,7 @@ func _seize(him: Node3D) -> bool:
 func on_touched(him: Node3D) -> void:
 	if rdef() == null or not rdef().touch_grabs or not alive or not enabled or held != null or _hop != Hop.NONE:
 		return
-	if mode == Mode.PATROL or mode == Mode.CHASE or mode == Mode.TELEGRAPH or mode == Mode.RECOVER:
+	if mode == Mode.HOME or mode == Mode.CHASE or mode == Mode.TELEGRAPH or mode == Mode.RECOVER:
 		_seize(him)
 
 
@@ -713,16 +919,15 @@ func _step_drag(delta: float) -> void:
 	if mode != Mode.DRAG:
 		return
 	_mouth_toward(rdef().mouth_rest_deg + 4.0, delta, 120.0)
-	if absf(mouth_x() - nest_x) <= rdef().nest_arrive_m:
+	var at: Vector3 = _pos()
+	if absf(at.x - home.x) <= rdef().nest_arrive_m and absf(at.y - home.y) <= 0.3:
 		_enter_nest()
 		return
-	var goal_surface: int = HopRouteScript.index_under(_route(), nest_x, loft_top + EPS, half_length())
-	var at: Vector3 = _pos()
-	var toward: float = signf(nest_x - at.x)
-	# straight at the nest's mouth spot: the rat's body is behind its jaw
-	var aim: float = nest_x - facing * (half_length() - jaw_length() * 0.5)
-	_go(aim, goal_surface, rdef().drag_speed_mps, true)
-	if toward != 0.0 and velocity.x == 0.0 and absf(aim - at.x) > ARRIVE_M and _hop == Hop.NONE and is_inside_tree() and is_on_wall():
+	var goal_surface: int = HopRouteScript.index_under(_route(), home.x, loft_top + EPS, half_length())
+	var toward: float = signf(home.x - at.x)
+	# home is where the nest is for it: the hole's edge
+	_go(home.x, goal_surface, rdef().drag_speed_mps, true)
+	if toward != 0.0 and velocity.x == 0.0 and absf(home.x - at.x) > ARRIVE_M and _hop == Hop.NONE and is_inside_tree() and is_on_wall():
 		_enter_nest() # something solid in the way: it holds him where it stands
 	_carry_held()
 
@@ -730,6 +935,10 @@ func _step_drag(delta: float) -> void:
 func _enter_nest() -> void:
 	mode = Mode.CHEW
 	velocity.x = 0.0
+	# It turns its back on the hole: he is held (and, freed, spat out) on the side he came from.
+	facing = guard_facing()
+	_apply_facing()
+	_carry_held()
 	_chew_t = 0.0
 	_chew_clock = 0.0
 	wiggle = WiggleScript.new(rdef().nest_wiggle_required)
@@ -801,7 +1010,9 @@ func wiggle_press(dir: int) -> void:
 			escapes_drag += 1
 		else:
 			escapes_nest += 1
+		var freed: Node3D = held
 		release_held()
+		_spit(freed)
 		_let_go(rdef().freed_pause_s if where == "drag" else rdef().nest_release_pause_s)
 		freed_him.emit(where)
 
@@ -814,11 +1025,119 @@ func release_held() -> void:
 	wiggle = null
 
 
+## Out of the jaws he is spat away from the hole (a little arc, no damage): the hole is never one step from the jaws that just let go of him.
+func _spit(him: Node3D) -> void:
+	if him == null or not is_instance_valid(him) or _is_dead(him) or not him.has_method("toss"):
+		return
+	him.call("toss", Vector2(guard_facing() * rdef().spit_speed_mps, rdef().spit_rise_mps))
+
+
 func _let_go(pause: float) -> void:
+	_guard_grace = rdef().guard_grace_s
 	mode = Mode.REST
 	_rest_t = pause
 	_cooldown = maxf(_cooldown, rdef().bite_cooldown_s)
 	velocity.x = 0.0
+
+
+# --- Death (a2-4) -------------------------------------------------------------------------------------------------------
+
+## The table decides (rat x trap and rat x heavy object kill it); the attack is remembered for the picture of the body.
+func receive_attack(attack: String, hit_dir: float = 1.0, params: Dictionary = {}) -> Dictionary:
+	if alive:
+		_last_attack = attack
+		_hit_dir = hit_dir
+	return super(attack, hit_dir, params)
+
+
+func _die(tip_over: bool, hit_dir: float) -> void:
+	release_held() # a rat that dies with him in its jaws lets him go where he is
+	_hop = Hop.NONE
+	mode = Mode.REST
+	bait_trap = null
+	super(tip_over, hit_dir)
+	_make_remains()
+
+
+## It stays where it is (the body is a prop now): no vanishing.
+func _play_death(_tip_over: bool, _hit_dir: float) -> bool:
+	return true
+
+
+## "trap": the jaw crushed. Otherwise (the heavy object) the body flattened.
+func _make_remains() -> void:
+	if rdef() == null or corpse != null:
+		return
+	death_cause = "trap" if _last_attack == ReactionTableScript.ATTACK_TRAP else "crush"
+	var d: DefScript = rdef()
+	var c: float = _scale_m()
+	var trapped: bool = death_cause == "trap"
+	var g: Resource = d.gore
+	var length: float = (d.corpse_trap_length_cm if trapped else d.corpse_crush_length_cm) * c
+	var height: float = (d.corpse_trap_height_cm if trapped else d.corpse_crush_height_cm) * c
+	corpse = StaticBody3D.new()
+	corpse.name = "Corpse"
+	corpse.collision_layer = Layers.WORLD
+	corpse.collision_mask = 0
+	var shape_node: CollisionShape3D = CollisionShape3D.new()
+	shape_node.name = "CollisionShape3D"
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(length, height, d.depth_cm * c)
+	shape_node.shape = box
+	shape_node.position = Vector3(0.0, height * 0.5, 0.0)
+	corpse.add_child(shape_node)
+	add_child(corpse)
+	# The picture: its teeth are out (they fly), the jaw crushed or the body flat, the mouth shut.
+	mouth_deg = 0.0
+	_snap = Snap.NONE
+	if _head != null:
+		_head.rotation.z = 0.0
+	if _eyes_sauce != null:
+		_eyes_sauce.visible = false
+	for jaw: Node3D in [_upper, _lower]:
+		if jaw == null:
+			continue
+		for part: Node in jaw.get_children():
+			if String(part.name).begins_with("Incisor") or String(part.name).begins_with("Tooth"):
+				(part as Node3D).visible = false
+	_pose_mouth()
+	if g != null and _flip != null:
+		if trapped:
+			_flip.scale.y = float(g.get("trap_lie_scale_y"))
+			for jaw: Node3D in [_upper, _lower]:
+				if jaw != null:
+					jaw.scale.x = float(g.get("crushed_jaw_scale"))
+			if _head != null:
+				_head.rotation.z = -deg_to_rad(float(g.get("crushed_head_droop_deg")))
+		else:
+			var flat: Vector3 = g.get("flatten_scale")
+			_flip.scale = Vector3(signf(_flip.scale.x) * flat.x, flat.y, flat.z)
+	if g != null:
+		var mouth: Vector3 = Vector3(facing * (half_length() - jaw_length() * 0.5), d.mouth_height_cm * c, 0.0)
+		var tooth: Vector3 = Vector3(d.incisor_width_cm * c, d.incisor_length_cm * c, d.depth_cm * c * 0.16)
+		var dir: float = facing if trapped else (signf(_hit_dir) if _hit_dir != 0.0 else facing)
+		gore = RatGoreScript.burst(self, g as GoreDefScript, mouth, mouth.y, dir, death_cause, hash([rng.seed, "death"]), c, tooth, d.tooth_color)
+		if gore != null:
+			gore.call("set_enabled", enabled)
+
+
+## Takes the body and the gore away and puts the picture back (a reset, a test).
+func _clear_remains() -> void:
+	for node: Node in [corpse, gore]:
+		if node != null and is_instance_valid(node):
+			if node.get_parent() != null:
+				node.get_parent().remove_child(node)
+			node.free()
+	corpse = null
+	gore = null
+	if _flip != null:
+		_flip.scale = Vector3(1.0 if facing >= 0.0 else -1.0, 1.0, 1.0)
+	for jaw: Node3D in [_upper, _lower]:
+		if jaw == null:
+			continue
+		jaw.scale = Vector3.ONE
+		for part: Node in jaw.get_children():
+			(part as Node3D).visible = true
 
 
 # --- Blind ---------------------------------------------------------------------------------------------------------
@@ -869,7 +1188,7 @@ func _step_blind(delta: float, him: Node3D) -> void:
 	blind_left = maxf(blind_left - delta, 0.0)
 	_shake_t += delta
 	if blind_left <= 0.0:
-		mode = Mode.PATROL
+		mode = Mode.HOME
 		_snap = Snap.NONE
 		_cooldown = maxf(_cooldown, rdef().bite_cooldown_s)
 		_refresh_visual()
@@ -927,36 +1246,93 @@ func _wander(delta: float) -> void:
 	_apply_facing()
 
 
-# --- Hops over the loft's props ---------------------------------------------------------------------------------------
+# --- Jumps (a2-5: a real rat's, everywhere in the loft) ---------------------------------------------------------------
 
-func _try_hop(to: Vector3) -> void:
-	if _hop_cd > 0.0 or to.y - _pos().y > rdef().hop_height_m + EPS:
-		return
+## The air time of an arc that peaks `apex` over the takeoff and lands `rise` above it, under gravity g.
+static func air_time(apex: float, rise: float, g: float) -> float:
+	return sqrt(2.0 * apex / g) + sqrt(maxf(2.0 * (apex - rise), 0.0) / g)
+
+
+## The arc of a jump from one feet position to another: {"ok", "apex" (over the takeoff), "time", "vy" (up at the takeoff), "vx"}. It peaks the data's
+## clearance over the higher end; a long jump goes higher (never faster than hop_air_speed_max_mps); nothing above the jump height is "ok".
+func hop_plan(from: Vector3, to: Vector3) -> Dictionary:
+	var d: DefScript = rdef()
+	var g: float = d.hop_gravity_mps2
+	var rise: float = to.y - from.y
+	var dx: float = to.x - from.x
+	var most: float = jump_height()
+	var apex: float = maxf(rise, 0.0) + d.hop_clear_cm * _scale_m()
+	if apex > most + EPS * 0.1:
+		return {"ok": false}
+	var time: float = air_time(apex, rise, g)
+	if absf(dx) / time > d.hop_air_speed_max_mps:
+		var need: float = absf(dx) / d.hop_air_speed_max_mps
+		if air_time(most, rise, g) < need:
+			return {"ok": false}
+		var low: float = apex
+		var high: float = most
+		for i: int in 32:
+			var mid: float = 0.5 * (low + high)
+			if air_time(mid, rise, g) < need:
+				low = mid
+			else:
+				high = mid
+		apex = high
+		time = air_time(apex, rise, g)
+	return {"ok": true, "apex": apex, "time": time, "vy": sqrt(2.0 * g * apex), "vx": dx / time}
+
+
+## Can it land with its middle at x and its feet at y: on a place of the route within its leash, which the fire does not keep it off?
+func can_land(x: float, y: float) -> bool:
+	if x < leash_left - 0.001 or x > leash_right + 0.001:
+		return false
+	for s: HopRouteScript.Surface in _route():
+		if absf(s.top - y) <= EPS and x >= s.left - 0.001 and x <= s.right + 0.001:
+			return true
+	return false
+
+
+## Starts a jump (the crouch first) to `to`. False when it cannot: resting from the last one, a place it cannot land on, or a rise or a run beyond a rat's.
+func _try_hop(to: Vector3) -> bool:
+	if _hop_cd > 0.0 or _hop != Hop.NONE:
+		return false
+	var plan: Dictionary = hop_plan(_pos(), to)
+	if not bool(plan["ok"]) or not can_land(to.x, to.y):
+		return false
 	_hop = Hop.CROUCH
 	_hop_t = rdef().hop_crouch_s
 	_hop_to = to
 	velocity.x = 0.0
+	return true
 
 
 func _step_crouch(delta: float) -> void:
 	_hop_t -= delta
 	if _hop_t > 0.0:
 		return
+	var plan: Dictionary = hop_plan(_pos(), _hop_to)
+	if not bool(plan["ok"]):
+		_hop = Hop.NONE # blindness, a push or the like moved it out of reach: no jump
+		return
 	_hop = Hop.AIR
 	_hop_t = 0.0
 	_hop_from = _pos()
-	_hop_time = maxf(_hop_from.distance_to(_hop_to) / maxf(rdef().hop_speed_mps, 0.1), 0.25)
+	_hop_time = float(plan["time"])
+	_hop_vx = float(plan["vx"])
+	_hop_vy = float(plan["vy"])
 	velocity = Vector3.ZERO
 
 
+## In the air it is carried along the arc itself: x at its speed, y under gravity (the physics has no say until it lands).
 func _step_air(delta: float) -> void:
-	_hop_t += delta
-	var k: float = clampf(_hop_t / _hop_time, 0.0, 1.0)
-	var at: Vector3 = _hop_from.lerp(_hop_to, k)
-	at.y += (rdef().hop_arc_m + absf(_hop_to.y - _hop_from.y) * 0.5) * 4.0 * k * (1.0 - k)
+	_hop_t = minf(_hop_t + delta, _hop_time)
+	var g: float = rdef().hop_gravity_mps2
+	var at: Vector3 = Vector3(_hop_from.x + _hop_vx * _hop_t, _hop_from.y + _hop_vy * _hop_t - 0.5 * g * _hop_t * _hop_t, _hop_from.z)
+	if _hop_t >= _hop_time:
+		at = _hop_to
 	_set_pos(at)
 	velocity = Vector3.ZERO
-	if k >= 1.0:
+	if _hop_t >= _hop_time:
 		_hop = Hop.NONE
 		_hop_cd = rdef().hop_rest_s
 

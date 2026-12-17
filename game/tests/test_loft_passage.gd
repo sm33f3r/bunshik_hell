@@ -199,7 +199,7 @@ func test_the_graph_catches_a_nest_that_is_not_in_the_passage_and_a_rat_that_is_
 	for marker: Resource in far.section("kitchen_k4").markers:
 		if marker.id == "k4_slot_rat_nest":
 			marker.along_m = 23.7 # the old place under the desk
-	check("not in the passage" in " ".join(_problems(far)), "a nest under the desk is caught: " + str(_problems(far).slice(0, 2)))
+	check("not at the loft's last board" in " ".join(_problems(far)), "a nest under the desk is caught (it must be over the hole): " + str(_problems(far).slice(0, 2)))
 	var no_rat: MapLayoutScript = _layout().duplicate(true) as MapLayoutScript
 	var kept: Array = []
 	for entry: Resource in no_rat.section("kitchen_k4").spawns:
@@ -215,12 +215,13 @@ func test_the_graph_catches_a_missing_dish_and_a_rat_that_is_blind_too_briefly()
 	var no_dish: MapLayoutScript = _layout().duplicate(true) as MapLayoutScript
 	var kept: Array = []
 	for entry: Resource in no_dish.section("kitchen_k4").spawns:
-		if entry.group != "loft_dish":
+		if not ["loft_dish", "loft_trap", "loft_crumb"].has(entry.group): # (a2-4: the trap and the crush are ways past too: without them the dish is the only way)
 			kept.append(entry)
 	no_dish.section("kitchen_k4").spawns.clear()
 	for entry: Resource in kept:
 		no_dish.section("kitchen_k4").spawns.append(entry)
-	check("no 간장 dish" in " ".join(_problems(no_dish)), "no dish: caught")
+	no_dish.section("kitchen_k4").fixtures.clear()
+	check("no 간장 dish" in " ".join(_problems(no_dish)), "no dish and no other way past: caught")
 	var wrong: MapLayoutScript = _layout().duplicate(true) as MapLayoutScript
 	for entry: Resource in wrong.section("kitchen_k4").spawns:
 		if entry.group == "loft_dish":

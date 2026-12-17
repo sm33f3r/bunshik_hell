@@ -9,7 +9,9 @@
 ; base, 42.5 cm tall in all (x 17.45: 7.85 m by 7.42 m): the 부르스타 10.5 cm, three tiers of 8 cm and a lid of 8 cm, each part 8 cm
 ; narrower than the one under it, so every top is a 4 cm (0.70 m) ledge and the tops form a staircase of one rise of 10.5 cm and four of 8 cm
 ; (1.83 m, then 1.40 m each; a safe jump is 1.87 m, checked in progress_graph.gd jjigi_problems). Solid and standable; he works it by
-; standing on the lid and pressing up. Every number here is 🟡 (gray box).
+; standing on the lid and pressing up. Task 3c-iii-a2-5: the 부르스타 has a LIT FLAME (blue tongues along its front) that never goes out, not even
+; after the 찜기 is used; the loft rat fears it: it keeps off every place to stand within 80 cm either side of the 찜기, from 30 cm under the burner's base to 40 cm over it
+; (the whole desk: 71..201 cm, the 찜기 stands at 136 cm), so it never climbs the desk (fear_* below, 🟡). Every number here is 🟡 (gray box).
 
 [sub_resource type="Resource" id="part_burner"]
 script = ExtResource("2_part")
@@ -59,6 +61,13 @@ zone_height_m = 1.2
 zone_below_m = 0.12
 feet_tolerance_m = 0.25
 used_blend = 0.75
+flame_part_id = "burner"
+flame_tongues = 7
+flame_height_cm = 3.0
+flame_color = Color(0.3, 0.6, 1, 1)
+fear_half_width_cm = 80.0
+fear_down_cm = 30.0
+fear_up_cm = 40.0
 body_color = Color(0.7, 0.72, 0.76, 1)
 used_body_color = Color(0.2, 0.2, 0.22, 1)
 lid_color = Color(0.88, 0.95, 1, 1)

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://enemies/loft_rat_def.gd" id="1_def"]
 [ext_resource type="Resource" path="res://data/hazards/sauce_squirt.tres" id="2_squirt"]
+[ext_resource type="Resource" path="res://data/hazards/rat_gore.tres" id="3_gore"]
 
 [resource]
 script = ExtResource("1_def")
@@ -36,20 +37,23 @@ sight_range_m = 16.0
 sight_down_m = 3.0
 sight_up_m = 6.0
 lose_sight_s = 3.0
+end_wall_platform_id = "k4_loft_end"
+edge_margin_m = 0.8
 leash_left_cm = 84.0
-patrol_from_cm = 296.0
-patrol_to_cm = 410.0
-patrol_to_rise_cm = 0.0
-patrol_speed_mps = 2.5
-patrol_pause_s = 1.5
-right_end_margin_m = 3.0
-chase_speed_mps = 8.0
-hop_height_m = 1.65
-hop_gap_m = 2.5
+guard_radius_cm = 40.0
+guard_telegraph_s = 0.12
+guard_grace_s = 0.7
+home_speed_mps = 8.0
+spit_speed_mps = 9.0
+spit_rise_mps = 3.0
+jump_height_cm = 90.0
+jump_gap_cm = 120.0
 hop_crouch_s = 0.2
-hop_speed_mps = 7.0
 hop_rest_s = 0.4
-hop_arc_m = 0.9
+hop_gravity_mps2 = 60.0
+hop_clear_cm = 3.0
+hop_air_speed_max_mps = 30.0
+chase_speed_mps = 8.0
 bite_range_m = 5.5
 bite_telegraph_s = 0.5
 lunge_dash_mps = 16.0
@@ -64,7 +68,7 @@ drag_speed_mps = 6.0
 drag_wiggle_s = 2.0
 drag_wiggle_required = 5
 freed_pause_s = 1.5
-nest_width_cm = 40.0
+nest_width_cm = 32.0
 nest_height_cm = 5.0
 nest_depth_cm = 14.0
 nest_color = Color(0.17, 0.16, 0.15, 1)
@@ -88,4 +92,13 @@ blind_shake_deg = 14.0
 blind_shake_hz = 3.0
 blind_eye_blob_cm = 2.4
 blind_sauce_color = Color(0.62, 0.1, 0.07, 1)
+smell_range_m = 40.0
+bait_speed_mps = 6.0
+bait_give_up_s = 25.0
+bait_retry_s = 10.0
+gore = ExtResource("3_gore")
+corpse_trap_length_cm = 17.0
+corpse_trap_height_cm = 2.4
+corpse_crush_length_cm = 26.0
+corpse_crush_height_cm = 1.2
 squirt = ExtResource("2_squirt")

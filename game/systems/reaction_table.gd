@@ -21,6 +21,8 @@ const ATTACK_STAB: String = "stab"
 const ATTACK_BOILING_WATER: String = "boiling_water"
 ## A fried enemy coming into the K4 fryer's oil (a hazard, not the 떡's doing): it is re-fried.
 const ATTACK_FRYER_OIL: String = "fryer_oil"
+## The loft's snap trap going off on the rat's jaws (a hazard, not the 떡's doing): it kills the rat (task 3c-iii-a2-4).
+const ATTACK_TRAP: String = "trap"
 
 const REACTION_DAMAGE: String = "damage"
 const REACTION_KILL: String = "kill"

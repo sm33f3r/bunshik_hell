@@ -1,6 +1,6 @@
 extends "res://tests/base_test.gd"
 ## Task 3c-iii-a2-2 (the manager's loft rat), fast checks on fresh instances (no autoload, no scene): the def's values and sizes, the picture
-## (a very long jaw, a huge mouth, huge teeth), the patrol's bounds and the props it climbs, its sight and line of sight, the chase speed, the
+## (a very long jaw, a huge mouth, huge teeth), the home it guards and the props it climbs, its sight and line of sight, the chase speed, the
 ## bite's telegraph timing, the seeded grab pattern, the drag to the nest, the chew (half a heart a second), the wiggle out of the drag and
 ## out of the nest, the bounce of every attack of his and the blindness from sauce (4.0 s, renewed not stacked, sniffing, random snaps, touch and squirts), the reset of a life, that it never leaves the loft, and that a switched-off rat holds
 ## still. The rat is stepped by hand: run_ai(delta), then it is moved by its velocity (the physics does that in the real room).
@@ -50,6 +50,7 @@ class Him:
 	var game_state: FakeState = FakeState.new()
 	var hurts: Array[int] = []
 	var releases: int = 0
+	var tosses: Array[Vector2] = []
 
 	func state_name() -> String:
 		return "dead" if dead else "idle"
@@ -73,6 +74,14 @@ class Him:
 	func release_grab() -> void:
 		held_by = null
 		releases += 1
+
+	## Spat out: the stand-in just records it and moves him a rough flight (0.8 s) that way.
+	func toss(launch: Vector2) -> bool:
+		if dead or held_by != null:
+			return false
+		tosses.append(launch)
+		position.x += launch.x * 0.8
+		return true
 
 
 var _nodes: Array[Object] = []
@@ -132,19 +141,20 @@ func _surfaces() -> Array[HopRouteScript.Surface]:
 
 
 func _nest_x() -> float:
-	return LayoutGeometryScript.x_on(_plat("k4_loft"), 70.7) # the passage's end, just before the hole (a2-3: it was under the desk)
+	return 0.5 * (_plat("k4_loft").right + _plat("k4_loft_end").left) # the nest sits on the hole (a2-5)
 
 
-## A fresh rat on the loft, at the nest, configured for the run seed and life; its body is built.
-func _rat(run_seed: int = 7, life: int = 1, build: bool = false) -> RatScript:
+## A fresh rat on the loft, configured for the run seed and life, standing in the open passage 10 m left of its home (not home: the hole's guard is not up);
+## `at_home`: standing at its home instead. Its body is built if asked.
+func _rat(run_seed: int = 7, life: int = 1, build: bool = false, at_home: bool = false) -> RatScript:
 	var rat: RatScript = RatScript.new()
 	_nodes.append(rat)
 	rat.def = _def()
 	rat.m_per_cm = _m()
 	rat.setup()
 	var loft: LayoutGeometryScript.Placed = _plat("k4_loft")
-	rat.configure(loft.left, loft.right, loft.top, _nest_x(), _surfaces(), run_seed, life)
-	rat.position = rat.home
+	rat.configure(loft.left, loft.right, loft.top, _nest_x(), _surfaces(), run_seed, life, _plat("k4_loft_end").left)
+	rat.position = rat.home if at_home else rat.home - Vector3(10.0, 0.0, 0.0)
 	if build:
 		rat._build_body()
 	return rat
@@ -241,9 +251,10 @@ func test_the_nest_is_a_dark_pile_behind_the_lane_in_the_passage() -> void:
 	check(box.size.x >= 0.9 * _def().nest_width_cm * _m(), "the pile is %.1f m wide" % box.size.x)
 	check(box.end.z <= -lane_depth * 0.5 + 0.001, "it stands behind the lane (back of the lane %.2f, its front edge %.2f)" % [-lane_depth * 0.5, box.end.z])
 	check(box.end.y > 0.0 and box.position.y >= -0.001, "it is a pile on the floor")
-	var shelf: LayoutGeometryScript.Placed = _plat("k4_loft_shelf")
-	var half: float = _def().nest_width_cm * _m() * 0.5
-	check(_nest_x() - half > shelf.left and _nest_x() + half < _plat("k4_loft").right, "the nest (x %.1f) is wholly in the passage under the shelf (%.1f..%.1f), before the hole" % [_nest_x(), shelf.left, _plat("k4_loft").right])
+	var loft: LayoutGeometryScript.Placed = _plat("k4_loft")
+	var wall: LayoutGeometryScript.Placed = _plat("k4_loft_end")
+	check(_nest_x() > loft.right and _nest_x() < wall.left, "the nest (x %.1f) sits ON THE HOLE (%.1f..%.1f), behind the lane" % [_nest_x(), loft.right, wall.left])
+	check(box.size.x <= 2.5 * (wall.left - loft.right) + 1.0, "and is no wider than the hole and the wall it leans on (%.1f m)" % box.size.x)
 	nest.set_enabled(false)
 	check(not nest.enabled, "the nest can be switched off")
 
@@ -262,50 +273,48 @@ func test_the_rat_and_the_nest_stand_at_the_named_slot() -> void:
 		var path: String = entry.scene.resource_path if entry.scene != null else ""
 		if path.ends_with("loft_rat.tscn") or path.ends_with("rat_nest.tscn"):
 			found.append(path.get_file())
-			check(entry.platform_id == slot.platform_id and is_equal_approx(entry.along_m, slot.along_m), "'%s' stands at the slot" % path.get_file())
+			var near: bool = is_equal_approx(entry.along_m, slot.along_m) or (path.ends_with("loft_rat.tscn") and absf(entry.along_m - slot.along_m) < 4.0)
+			check(entry.platform_id == slot.platform_id and near, "'%s' stands at the slot (the rat: at its home just before it, the nest moves itself onto the hole)" % path.get_file())
 	check(found.has("loft_rat.tscn") and found.has("rat_nest.tscn"), "both the rat and the nest are spawns of the K4 section: " + str(found))
 
 
-func test_the_patrol_is_inside_the_loft_and_the_nest_is_in_it() -> void:
-	var rat: RatScript = _rat()
+func test_the_home_is_before_the_hole_inside_the_guard_radius_and_the_nest_is_on_the_hole() -> void:
+	var rat: RatScript = _rat(7, 1, false, true)
 	var loft: LayoutGeometryScript.Placed = _plat("k4_loft")
-	check(rat.patrol_left_x > loft.left and rat.patrol_right_x < rat.leash_right + 0.001, "the patrol (%.1f..%.1f) is inside the loft (%.1f..%.1f), clear of the right end by %.1f m" % [rat.patrol_left_x, rat.patrol_right_x, loft.left, loft.right, _def().right_end_margin_m])
-	check(rat.leash_right <= loft.right - _def().right_end_margin_m, "its leash stops short of the hole to the arena")
-	check(rat.patrol_left_x < rat.home.x and rat.home.x < rat.patrol_right_x, "the nest (%.1f) is between the patrol's ends" % rat.home.x)
 	var wall: LayoutGeometryScript.Placed = _plat("k4_binder_7")
-	check(rat.patrol_left_x - rat.half_length() >= wall.right - 0.01, "its left end leaves room for the body before the binders' wall (%.2f vs %.2f)" % [rat.patrol_left_x - rat.half_length(), wall.right])
-	var box2: LayoutGeometryScript.Placed = _plat("k4_loft_box_2")
-	check(rat.patrol_left_x > box2.right and rat.patrol_right_x < rat.leash_right + 0.001, "the patrol lies past the loft boxes, in the passage (they are the props it hops over when it chases him)")
-	check(rat.leash_left >= wall.right - 0.01 and rat.leash_left < box2.left, "and its leash still reaches left over the boxes to the desk's pocket wall (%.2f)" % rat.leash_left)
+	check(absf(rat.hole_center() - _nest_x()) < 0.001, "the nest (x %.2f) is over the hole's middle (%.2f)" % [_nest_x(), rat.hole_center()])
+	check(rat.nose_x() + 0.001 >= rat.home.x - rat.half_length() and rat.home.x + rat.half_length() <= loft.right - _def().edge_margin_m + 0.001, "its nose stops %.1f m short of the last board (%.2f)" % [_def().edge_margin_m, loft.right])
+	check(absf(rat.leash_right - rat.home.x) < 0.001, "home is the end of its leash: it never goes nearer the hole")
+	check(rat.is_home() and rat.guard_active(), "at home the guard is up")
+	check(absf(rat.home.x - rat.hole_center()) <= rat.guard_radius(), "home is within the guard radius (%.2f m) of the hole (%.2f m from it)" % [rat.guard_radius(), absf(rat.home.x - rat.hole_center())])
+	check(rat.leash_left >= wall.right - 0.01 and rat.leash_left < _plat("k4_loft_box_2").left, "its leash still reaches left over the boxes to the desk's pocket wall (%.2f)" % rat.leash_left)
+	check(rat.facing < 0.0 and rat.guard_facing() < 0.0, "it faces the loft, away from the hole")
 	var jump: float = JumpReachScript.new(_tuning(), load(MapFlowScript.WHEEL_DEF_PATH), _m()).jump_height
-	check((_plat("k4_loft_box_1").top - _plat("k4_loft").top) < jump and (box2.top - _plat("k4_loft_box_1").top) < jump, "every box is within a jump of the one below (he can climb them too)")
+	check((_plat("k4_loft_box_1").top - _plat("k4_loft").top) < jump and (_plat("k4_loft_box_2").top - _plat("k4_loft_box_1").top) < jump, "every box is within a jump of the one below (he can climb them too)")
 
 
-# --- Patrol --------------------------------------------------------------------------------------------------------
+# --- Home ----------------------------------------------------------------------------------------------------------
 
-func test_it_patrols_between_its_two_ends_in_the_passage() -> void:
-	var rat: RatScript = _rat()
-	var low: float = INF
-	var high: float = -INF
-	var peak: float = -INF
-	for i: int in 60 * 80:
+func test_it_sits_at_home_and_does_not_patrol() -> void:
+	var rat: RatScript = _rat(7, 1, false, true)
+	var start: float = rat.position.x
+	for i: int in 60 * 40:
 		_tick(rat)
-		low = minf(low, rat.position.x)
-		high = maxf(high, rat.position.x)
-		peak = maxf(peak, rat.position.y)
-		if rat.mode != RatScript.Mode.PATROL:
-			failures.append("it left PATROL without seeing anybody (tick %d, mode %d)" % [i, rat.mode])
+		if rat.mode != RatScript.Mode.HOME or absf(rat.position.x - start) > 0.001:
+			failures.append("it left home without anybody to hunt (tick %d, mode %d, x %.2f)" % [i, rat.mode, rat.position.x])
 			return
-	check(low >= rat.leash_left - 0.05 and low <= rat.patrol_left_x + 0.3, "it walks to the left end (lowest x %.2f, end %.2f)" % [low, rat.patrol_left_x])
-	check(high <= rat.leash_right and high >= rat.patrol_right_x - 0.3, "and to the right end (highest x %.2f, end %.2f)" % [high, rat.patrol_right_x])
-	check(peak < rat.loft_top + 0.2, "and it stays on the loft floor (highest feet %.2f m over it)" % (peak - rat.loft_top))
+	check(true, "40 s with nobody near: it never leaves home")
 
 
-func test_the_patrol_speed_is_slower_than_the_chase() -> void:
+func test_away_from_home_it_runs_home_faster_than_his_walk() -> void:
 	var rat: RatScript = _rat()
 	_tick(rat, 5)
-	check(absf(absf(rat.velocity.x) - _def().patrol_speed_mps) < 0.001 or rat.velocity.x == 0.0, "it patrols at the patrol speed")
-	check(_def().patrol_speed_mps < _def().chase_speed_mps, "slower than it chases")
+	check(absf(rat.velocity.x - _def().home_speed_mps) < 0.001, "it runs home at the home speed (%.1f m/s)" % rat.velocity.x)
+	check(_def().home_speed_mps > float(_tuning().get("max_speed")), "faster than his walk")
+	var arrived: int = _until(rat, func() -> bool: return absf(rat.position.x - rat.home.x) <= RatScript.ARRIVE_M, 60 * 10)
+	check(arrived >= 0 and rat.mode == RatScript.Mode.HOME, "and it gets there (%d ticks)" % arrived)
+	_tick(rat, 5)
+	check(rat.facing < 0.0, "facing the loft again")
 
 
 # --- Sight ----------------------------------------------------------------------------------------------------------
@@ -337,7 +346,7 @@ func test_the_binder_steps_and_the_desk_hide_him_from_the_pocket() -> void:
 	var rat: RatScript = _rat()
 	var binder: LayoutGeometryScript.Placed = _plat("k4_binder_2")
 	var on_steps: Vector3 = Vector3(binder.left + 0.5, binder.top + 0.32, 0.0)
-	rat.position.x = rat.patrol_left_x
+	rat.position.x = rat.leash_left + 3.0
 	check(not rat.sees(_him(on_steps)), "he is on the binder steps, the rat is in the pocket under the desk: the stack is between them")
 	var desk: LayoutGeometryScript.Placed = _plat("k4_desk")
 	check(not rat.sees(_him(Vector3(desk.left + 5.0, desk.top + 0.32, 0.0))), "he is on the desk (the slab is over it): not seen")
@@ -371,8 +380,11 @@ func test_it_gives_up_after_losing_sight_for_a_while() -> void:
 	_tick(rat, 2)
 	check_eq(rat.mode, RatScript.Mode.CHASE, "chasing")
 	him.position.x = rat.position.x - 60.0
-	_tick(rat, int(_def().lose_sight_s * 60.0) + 5)
-	check_eq(rat.mode, RatScript.Mode.PATROL, "out of sight for %.0f s: patrolling again" % _def().lose_sight_s)
+	var lost: int = 0
+	while rat.mode == RatScript.Mode.CHASE and lost < 60 * 20: # (a hop in the air does not count the time)
+		_tick(rat)
+		lost += 1
+	check_eq(rat.mode, RatScript.Mode.HOME, "out of sight for %.0f s: going home" % _def().lose_sight_s)
 
 
 # --- The bite --------------------------------------------------------------------------------------------------------
@@ -445,13 +457,13 @@ func test_the_pattern_is_seeded_per_run_and_life() -> void:
 	var a: RatScript = _rat(11, 1)
 	var b: RatScript = _rat(11, 1)
 	check_eq(a.grab_offset, b.grab_offset, "the same run and life: the same pattern")
-	check_eq(a._patrol_dir, b._patrol_dir, "and the same first walk")
+	check_eq(a.start_dir, b.start_dir, "and the same first direction")
 	var offsets: Dictionary = {}
 	var dirs: Dictionary = {}
 	for life: int in range(1, 25):
 		var r: RatScript = _rat(11, life)
 		offsets[r.grab_offset] = true
-		dirs[r._patrol_dir] = true
+		dirs[r.start_dir] = true
 	check(offsets.size() == 2, "across lives both patterns turn up: " + str(offsets.keys()))
 	check(dirs.size() == 2, "and both first directions: " + str(dirs.keys()))
 	check_eq(RatScript.seed_for(3, 4), RatScript.seed_for(3, 4), "the seed of a life is stable")
@@ -497,7 +509,8 @@ func test_it_drags_him_toward_the_nest() -> void:
 	check(before - after > _def().drag_speed_mps * 0.8, "he is %.1f m nearer the nest after a second (drag speed %.1f m/s)" % [before - after, _def().drag_speed_mps])
 	check(absf(him.position.x - rat.mouth_x()) < 0.15 and him.held_by == rat, "still in its jaws")
 	check(_until(rat, func() -> bool: return rat.mode == RatScript.Mode.CHEW, 60 * 30) >= 0, "it reaches the nest")
-	check(absf(rat.mouth_x() - rat.home.x) <= _def().nest_arrive_m + 0.1, "with its mouth at the nest")
+	check(absf(rat.position.x - rat.home.x) <= _def().nest_arrive_m + 0.1, "with the rat at its home (the nest on the hole)")
+	check(rat.facing < 0.0 and him.position.x < rat.position.x, "it has turned its back on the hole: he is held on the loft side")
 	check(him.held_by == rat, "and holds him there")
 
 
@@ -517,7 +530,7 @@ func test_in_the_nest_it_chews_half_a_heart_a_second() -> void:
 	_tick(rat, 60)
 	check_eq(him.game_state.lost() - base, 3, "and another: half a heart a second")
 	check(him.game_state.hits.size() == 3 and him.game_state.hits[0] == 1, "each chew is one half-heart")
-	check(absf(him.position.x - rat.home.x) < _def().nest_arrive_m + 0.3, "he stays at the nest")
+	check(absf(him.position.x - rat.mouth_x()) < 0.15 and absf(rat.position.x - rat.home.x) < _def().nest_arrive_m + 0.1, "he stays in its jaws at the nest")
 
 
 func test_he_can_wiggle_free_of_the_drag_inside_the_window() -> void:
@@ -537,7 +550,7 @@ func test_he_can_wiggle_free_of_the_drag_inside_the_window() -> void:
 	_tick(rat, 5)
 	check(absf(rat.position.x - at) < 0.01, "it stays where it is while it rests")
 	_until(rat, func() -> bool: return rat.mode != RatScript.Mode.REST, 60 * 5)
-	check(rat.mode != RatScript.Mode.REST, "then it goes on (patrol or chase)")
+	check(rat.mode != RatScript.Mode.REST, "then it goes on (home or chase)")
 
 
 func test_the_same_direction_twice_does_not_count_for_the_wiggle() -> void:
@@ -575,10 +588,11 @@ func test_he_can_wiggle_out_of_the_nest_with_a_harder_wiggle() -> void:
 	check(him.held_by == null, "enough alternations free him")
 	check_eq(presses, _def().nest_wiggle_required, "it takes %d" % _def().nest_wiggle_required)
 	check_eq(rat.escapes_nest, 1, "an escape from the nest is counted")
+	check(him.tosses.size() == 1 and him.tosses[0].x < 0.0 and him.tosses[0].y > 0.0, "he is spat out away from the hole (a little arc)")
 	check_eq(rat.mode, RatScript.Mode.REST, "the rat rests")
 	var chewed: int = rat.chews
 	var rest_ticks: int = _until(rat, func() -> bool: return rat.mode != RatScript.Mode.REST, 60 * 10)
-	check(absi(rest_ticks - int(_def().nest_release_pause_s * 60.0)) <= 2, "it rests %.1f s before it goes back to patrol (%d ticks)" % [_def().nest_release_pause_s, rest_ticks])
+	check(absi(rest_ticks - int(_def().nest_release_pause_s * 60.0)) <= 2, "it rests %.1f s before it goes home (%d ticks)" % [_def().nest_release_pause_s, rest_ticks])
 	check_eq(rat.chews, chewed, "no more chewing once he is out")
 
 
@@ -617,8 +631,10 @@ func test_the_table_has_a_rat_row_that_bounces_everything_and_blinds_with_sauce(
 		check_eq(table.lookup(attack, "rat")["damage"], 0, "%s does no damage" % attack)
 	check_eq(table.lookup("sauce", "rat")["reaction"], "blind", "sauce on a rat: blind")
 	check_eq(table.lookup("sauce", "rat")["damage"], 0, "sauce does no damage")
-	for attack: String in ["water", "heavy_object", "foot", "stab"]:
-		check(table.lookup(attack, "rat")["reaction"] == "absorb", "%s on a rat: nothing (it cannot be killed here)" % attack)
+	for attack: String in ["water", "foot", "stab"]:
+		check(table.lookup(attack, "rat")["reaction"] == "absorb", "%s on a rat: nothing" % attack)
+	for attack: String in ["trap", "heavy_object"]:
+		check_eq(table.lookup(attack, "rat")["reaction"], "kill", "%s on a rat: it dies (a2-4: the snap trap and the crush)" % attack)
 	check(not ReactionTableScript.REACTION_BLIND.is_empty() and not "stun" in table.entries["rat"].values().map(func(cell: Dictionary) -> String: return cell["reaction"]), "no stun is left in the row")
 
 
@@ -628,13 +644,13 @@ func test_his_stomp_roll_slam_and_landing_bounce_off_with_no_stun() -> void:
 		var at: float = rat.position.x
 		var result: Dictionary = rat.receive_attack(attack, 1.0)
 		check_eq(result["reaction"], "bounce_off", "%s: bounce_off" % attack)
-		check(rat.alive and not result["killed"] and rat.blinds == 0 and rat.mode == RatScript.Mode.PATROL, "%s does nothing to it (it is %d)" % [attack, rat.mode])
+		check(rat.alive and not result["killed"] and rat.blinds == 0 and rat.mode == RatScript.Mode.HOME, "%s does nothing to it (it is %d)" % [attack, rat.mode])
 		_tick(rat, 30)
 		check(absf(rat.position.x - at) > 0.5, "%s: it walks on at once (no stun)" % attack)
 
 
 func test_touching_it_starts_a_grab() -> void:
-	for start: int in [RatScript.Mode.PATROL, RatScript.Mode.CHASE, RatScript.Mode.TELEGRAPH, RatScript.Mode.RECOVER]:
+	for start: int in [RatScript.Mode.HOME, RatScript.Mode.CHASE, RatScript.Mode.TELEGRAPH, RatScript.Mode.RECOVER]:
 		var rat: RatScript = _rat()
 		rat.mode = start
 		var him: Him = _him(_on_loft(rat.position.x + 0.5))
@@ -761,7 +777,7 @@ func test_sauce_in_its_face_blinds_it_for_four_seconds() -> void:
 	_tick(rat, 236)
 	check(rat.is_blind(), "still blind after 3.9 s")
 	_tick(rat, 6)
-	check(not rat.is_blind() and rat.mode == RatScript.Mode.PATROL, "over after 4.0 s: it patrols again")
+	check(not rat.is_blind() and rat.mode == RatScript.Mode.HOME, "over after 4.0 s: it is on its way home")
 
 
 func test_sauce_on_its_back_does_not_blind_it() -> void:
@@ -913,11 +929,11 @@ func test_a_hit_does_not_reach_it_while_it_holds_him() -> void:
 	check(rat.mode == RatScript.Mode.DRAG and him.held_by == rat and not rat.is_blind(), "sauce on it while it carries him does not blind it")
 
 
-func test_it_cannot_be_killed_here() -> void:
+func test_only_the_trap_and_the_crush_kill_it() -> void:
 	var rat: RatScript = _rat()
-	for attack: String in ["stomp", "roll", "slam", "sauce", "landing", "water", "heavy_object", "foot", "stab"]:
+	for attack: String in ["stomp", "roll", "slam", "sauce", "landing", "water", "foot", "stab"]:
 		rat.receive_attack(attack, 1.0)
-	check(rat.alive and rat.hp == 1, "nine kinds of hit and it is alive")
+	check(rat.alive and rat.hp == 1, "eight kinds of hit and it is alive")
 
 
 # --- A new life, the loft's limits, pause -------------------------------------------------------------------------------------
@@ -930,7 +946,7 @@ func test_a_new_life_puts_it_back_in_the_nest() -> void:
 	rat.held = him
 	him.held_by = rat
 	rat.reset()
-	check(absf(rat.position.x - rat.home.x) < 0.001 and rat.mode == RatScript.Mode.PATROL, "reset: at the nest, patrolling")
+	check(absf(rat.position.x - rat.home.x) < 0.001 and rat.mode == RatScript.Mode.HOME, "reset: at home")
 	check(rat.held == null and him.held_by == null, "and it holds nobody")
 
 
@@ -950,7 +966,7 @@ func test_it_never_goes_past_the_loft_or_the_pocket_wall() -> void:
 	check(rat.position.y >= rat.loft_top - 0.01, "and it never drops below the loft")
 	# And on the other side: him standing left of the pocket wall.
 	var rat2: RatScript = _rat()
-	rat2.target = _him(Vector3(rat2.patrol_left_x - 3.0, rat2.loft_top + 0.32, 0.0))
+	rat2.target = _him(Vector3(rat2.leash_left + 3.0, rat2.loft_top + 0.32, 0.0))
 	var least: float = INF
 	for i: int in 60 * 10:
 		_tick(rat2)

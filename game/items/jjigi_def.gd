@@ -31,6 +31,19 @@ const JjigiPartDefScript := preload("res://items/jjigi_part_def.gd")
 ## A used 찜기's body colours are this much (0..1) of the way to `used_body_color`.
 @export var used_blend: float = 0.75
 
+@export_group("Flame (the 부르스타's)")
+## The part that is a burner with a lit flame ("" = none). The flame is lit as long as the 찜기 stands, also after it is used: it is not the
+## steam. Its look: blue tongues along the burner's front, `flame_height_cm` tall (real cm, 🟡).
+@export var flame_part_id: String = ""
+@export var flame_tongues: int = 7
+@export var flame_height_cm: float = 3.0
+@export var flame_color: Color = Color(0.3, 0.6, 1.0, 1)
+## The fear zone: a creature that fears fire keeps off every place to stand within this half-width (real cm) either side of the 찜기's middle, from this
+## far under to this far over the burner's base (real cm). 0 = no zone. 🟡
+@export var fear_half_width_cm: float = 0.0
+@export var fear_down_cm: float = 0.0
+@export var fear_up_cm: float = 0.0
+
 @export_group("Look")
 @export var body_color: Color = Color(0.55, 0.38, 0.22, 1)
 @export var used_body_color: Color = Color(0.26, 0.24, 0.23, 1)
@@ -128,3 +141,22 @@ func rises_cm() -> Array[float]:
 			out.append(surface.z - last)
 			last = surface.z
 	return out
+
+
+## Does it have a lit flame (a flame part that exists)?
+func has_flame() -> bool:
+	if flame_part_id == "":
+		return false
+	for part: JjigiPartDefScript in built_parts():
+		if part.id == flame_part_id:
+			return true
+	return false
+
+
+## The fear zone as a rectangle (x from..to, y from..to) in metres, for a 찜기 whose middle is at `center_x` on a surface at `base_y`. Empty (size 0)
+## when there is no flame or no zone.
+func fear_rect(center_x: float, base_y: float, m_per_cm: float) -> Rect2:
+	if not has_flame() or fear_half_width_cm <= 0.0:
+		return Rect2()
+	return Rect2(center_x - fear_half_width_cm * m_per_cm, base_y - fear_down_cm * m_per_cm,
+		2.0 * fear_half_width_cm * m_per_cm, (fear_down_cm + fear_up_cm) * m_per_cm)

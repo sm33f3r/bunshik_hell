@@ -6,3 +6,6 @@ extends "res://maps/layout/fixture_placement.gd"
 const EnvSpecialDefScript := preload("res://systems/env_special_def.gd")
 
 @export var def: EnvSpecialDefScript
+## "" = it drops to the floor lane under it (the usual). Else the id of the platform it lands on: an object over the loft floor, which is no floor lane
+## (the loft's stapler, task 3c-iii-a2-4).
+@export var drop_platform_id: String = ""

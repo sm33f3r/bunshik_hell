@@ -24,6 +24,8 @@ const DoorPlacementScript := preload("res://maps/layout/door_placement.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
 const SideWorkerPlacementScript := preload("res://maps/layout/side_worker_placement.gd")
 const PlatformDefScript := preload("res://maps/layout/platform_def.gd")
+const FixturePlacementScript := preload("res://maps/layout/fixture_placement.gd")
+const HopRouteScript := preload("res://enemies/hop_route.gd")
 const FryerVatScript := preload("res://hazards/fryer_vat.gd")
 const HandDefScript := preload("res://hazards/fryer_hand_def.gd")
 
@@ -1088,9 +1090,9 @@ static func loft_def_problems(def: Resource, entry_platform_id: String, layout: 
 			out.append("%s: the spot '%s' must be on '%s'" % [label, slot_id, wanted[slot_id]])
 		elif slot_id == "k4_slot_rat_nest":
 			var x: float = LayoutGeometryScript.item_x(placed, slot, layout)
-			var shelf: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.shelf_platform_id))
-			if shelf == null or x < shelf.left or x > loft.right:
-				out.append("%s: the rat's nest spot (x=%.2f m) is not in the passage under the shelf, before the hole" % [label, x])
+			var wall_end: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.end_platform_id))
+			if wall_end == null or absf(x - loft.right) > 0.5:
+				out.append("%s: the rat's nest spot (x=%.2f m) is not at the loft's last board (%.2f m): the nest is built over the hole just behind it" % [label, x, loft.right])
 	out.append_array(passage_problems(def, loft, desk, layout, placed, reach))
 	return out
 
@@ -1101,12 +1103,14 @@ const STANDING_HEIGHT_M: float = 0.64
 const RAT_EARS_CM: float = 1.5
 ## At least this much sauce is needed to blind it, a flick costing `flick_cost` each: the dish keeps him stocked (the dish needs only to exist and be reachable).
 const BLIND_MIN_S: float = 3.0
+## He needs this much of a lead over the blinded rat that runs home (seconds, 🟡).
+const BLIND_RUN_MARGIN_S: float = 0.5
 
 
 ## One readable line per problem of the passage and the hole (task 3c-iii-a2-3; empty = none): the low shelf over the passage leaves room for the
 ## rat and for him standing but not for a jump over it (his feet get no higher than the rat's back less the contact tolerance); the shelf and the
 ## end wall cannot be climbed or hopped onto from the loft floor, its boxes or the desk; nothing else stands in the passage; the hole lies between
-## the last board and the end wall and is wide enough to fall through; the nest and the rat stand in the passage, the rat's patrol ends at the nest, so
+## the last board and the end wall and is wide enough to fall through; the nest and the rat stand in the passage, the rat lives at its home before it, so
 ## the hole is reachable only past the rat; the rat can be blinded for long enough to slip through, and a 간장 dish on the desk refills his sauce.
 static func passage_problems(def: Resource, loft: LayoutGeometryScript.Placed, desk: LayoutGeometryScript.Placed, layout: MapLayoutScript,
 		placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
@@ -1166,31 +1170,162 @@ static func passage_problems(def: Resource, loft: LayoutGeometryScript.Placed, d
 		out.append("%s: the hole is %.1f cm wide, not %.0f to %.0f cm" % [label, hole_cm, def.hole_min_cm, def.hole_max_cm])
 	if wall.top - wall.thickness > loft.top + LayoutGeometryScript.EPS:
 		out.append("%s: the end wall must reach down to the loft floor's level (nobody walks under it into the hole)" % label)
-	# The nest and the rat stand in the passage; the rat's patrol ends at the nest: the hole is past the rat.
+	# The nest sits ON THE HOLE and the rat lives just before it: its home is within the guard radius of the hole's middle (a2-5).
 	var nest_x: float = INF
 	for section: MapSectionScript in layout.sections:
 		for marker: Resource in section.markers:
 			if String(marker.id) == "k4_slot_rat_nest":
 				nest_x = LayoutGeometryScript.item_x(placed, marker, layout)
-	if nest_x < shelf.left or nest_x > loft.right:
-		out.append("%s: the nest is not in the passage" % label)
-	else:
-		if absf(LayoutGeometryScript.item_x(placed, rat_entry, layout) - nest_x) > 1.0:
-			out.append("%s: the rat does not start in its nest" % label)
-		var patrol_end: float = loft.left + float(rat_def.patrol_to_cm) * m
-		if absf(patrol_end - nest_x) > 2.0 or patrol_end < shelf.left:
-			out.append("%s: the rat's patrol ends at %.2f m, not at its nest (%.2f m) in the passage" % [label, patrol_end, nest_x])
-		if loft.right - nest_x > 8.0:
-			out.append("%s: the nest is %.1f m before the hole: the hole is not just behind it" % [label, loft.right - nest_x])
-	# The way past is blindness (until the trap): long enough, and the 간장 dish on the desk keeps him in sauce.
-	if float(rat_def.blind_s) < BLIND_MIN_S:
-		out.append("%s: the rat is blind for only %.1f s (at least %.1f s are needed to slip past)" % [label, rat_def.blind_s, BLIND_MIN_S])
+	out.append_array(_rat_home_problems(def, loft, desk, shelf, wall, layout, placed, reach, rat_def, rat_entry, nest_x, label))
+	# The body that stays is a low prop: he can always hop it (even under the shelf) and it never covers the hole.
+	var corpse_cm: float = maxf(float(rat_def.corpse_trap_height_cm), float(rat_def.corpse_crush_height_cm))
+	if corpse_cm * m > feet_most - 0.2:
+		out.append("%s: the rat's body (%.1f cm = %.2f m) is too high a prop for under the shelf (his feet reach %.2f m)" % [label, corpse_cm, corpse_cm * m, feet_most])
+	var corpse_long: float = maxf(float(rat_def.corpse_trap_length_cm), float(rat_def.corpse_crush_length_cm)) * m
+	var leash_right: float = loft.right - float(rat_def.edge_margin_m) - float(rat_def.body_length_cm) * m * 0.5
+	if leash_right + corpse_long * 0.5 > loft.right - 0.2:
+		out.append("%s: a body lying where the rat's leash ends would reach the hole (%.2f m of it, the hole at %.2f m)" % [label, leash_right + corpse_long * 0.5, loft.right])
+	# The ways past the rat: blind it and slip by (the 간장 dish keeps him in sauce), the snap trap (a crumb pushed onto it), the crush (a heavy object
+	# dropped on it). Any ONE of them is enough; one that is built must be built right.
+	var ways: Dictionary = {}
+	ways["blind"] = _blind_way_problems(def, desk, layout, placed, rat_def, label)
+	ways["trap"] = _trap_way_problems(loft, desk, layout, placed, reach, rat_def, label)
+	ways["crush"] = _crush_way_problems(loft, desk, shelf, layout, placed, reach, rat_def, label)
+	var working: int = 0
+	var absent: Array[String] = []
+	for way: String in ways:
+		var issues: Variant = ways[way]
+		if issues == null:
+			absent.append(way)
+		elif (issues as Array).is_empty():
+			working += 1
+		else:
+			out.append_array(issues as Array[String])
+	if working == 0:
+		out.append("%s: no way past the rat works (blind it with sauce and slip by, the snap trap, the heavy object); not built: %s" % [label, ", ".join(absent) if not absent.is_empty() else "none"])
+		if absent.has("blind"):
+			out.append("%s: no 간장 dish (a sauce pool, spawn group '%s')" % [label, def.dish_spawn_group])
+	return out
+
+
+## The rat's home, the hole's guard, its jumps and the fire it fears (task 3c-iii-a2-5; empty = none): the nest stands over the hole and the rat starts at its
+## home (within the guard radius of the hole's middle) just before it; the guard's reach covers the whole guarded zone and its grab beats a walk to the hole;
+## with the real jump the rat reaches the loft boxes and the low shelf's top, without the fire it would reach the desk, with the fire it does not (the
+## 부르스타's fear zone covers the desk top); and blinded at the passage's mouth he beats it to the hole (it runs home only once it can see again).
+static func _rat_home_problems(def: Resource, loft: LayoutGeometryScript.Placed, desk: LayoutGeometryScript.Placed, shelf: LayoutGeometryScript.Placed,
+		wall: LayoutGeometryScript.Placed, layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript, rat_def: Resource,
+		rat_entry: SpawnEntryScript, nest_x: float, label: String) -> Array[String]:
+	var out: Array[String] = []
+	var m: float = reach.m_per_cm
+	var hole_c: float = 0.5 * (loft.right + wall.left)
+	var half: float = float(rat_def.body_length_cm) * m * 0.5
+	var home_x: float = loft.right - float(rat_def.edge_margin_m) - half
+	var radius: float = float(rat_def.guard_radius_cm) * m
+	if absf(nest_x - loft.right) > 0.5 or wall.left - loft.right < 0.0:
+		out.append("%s: the nest slot (x=%.2f m) is not at the loft's last board (%.2f m): the nest is built over the hole (%.2f..%.2f m) just behind it" % [label, nest_x, loft.right, loft.right, wall.left])
+	if absf(LayoutGeometryScript.item_x(placed, rat_entry, layout) - home_x) > 1.0:
+		out.append("%s: the rat does not start at its home (%.2f m, its nose %.1f m short of the hole)" % [label, home_x, rat_def.edge_margin_m])
+	if absf(home_x - hole_c) > radius:
+		out.append("%s: the rat's home (%.2f m) is outside the guard radius (%.2f m) of the hole's middle (%.2f m): the hole would never be guarded" % [label, home_x, radius, hole_c])
+	if hole_c - radius < shelf.left:
+		out.append("%s: the guarded zone (from %.2f m) reaches out from under the shelf (it starts at %.2f m)" % [label, hole_c - radius, shelf.left])
+	# The guard's grab reaches all of the zone and is quicker than he is.
+	var nose: float = home_x - half
+	var lunge_reach: float = float(rat_def.lunge_dash_mps) * float(rat_def.lunge_dash_s) + float(rat_def.lunge_slack_m) + 0.3
+	if nose - lunge_reach > hole_c - radius + 0.3:
+		out.append("%s: the guard's lunge (%.1f m past its nose at %.2f m) does not reach the edge of its zone (%.2f m)" % [label, lunge_reach, nose, hole_c - radius])
+	var walk: float = reach.tuning.max_speed
+	var to_edge: float = (loft.right - (hole_c - radius)) / walk
+	if to_edge <= float(rat_def.guard_telegraph_s) + float(rat_def.lunge_dash_s):
+		out.append("%s: from the edge of the guarded zone he walks to the hole in %.2f s, before the guard's grab (%.2f s)" % [label, to_edge, float(rat_def.guard_telegraph_s) + float(rat_def.lunge_dash_s)])
+	# The way home, and a blind rat far from home: he must win the run to the hole from the passage's mouth.
+	var hole_run: float = (loft.right - shelf.left) / walk
+	var rat_run: float = float(rat_def.blind_s) + maxf(home_x - radius - shelf.left, 0.0) / float(rat_def.home_speed_mps)
+	if hole_run + BLIND_RUN_MARGIN_S > rat_run:
+		out.append("%s: blinded at the passage's mouth (%.2f m) he needs %.1f s to the hole, the rat is back in its zone after %.1f s (he needs a lead of %.1f s)" % [label, shelf.left, hole_run, rat_run, BLIND_RUN_MARGIN_S])
+	# Its jumps: the real jump's reach over the loft's props, and the fire.
+	var zone: Rect2 = Rect2()
+	for section: MapSectionScript in layout.sections:
+		for placement: Resource in section.jjigi:
+			var jdef: Resource = placement.get("def")
+			if jdef != null and jdef.has_method("has_flame") and bool(jdef.call("has_flame")) and String(placement.platform_id) == String(desk.def.id):
+				zone = jdef.call("fear_rect", LayoutGeometryScript.x_on(desk, float(placement.along_m)), desk.top + float(placement.lift_m), m)
+	if zone.size.x <= 0.0:
+		out.append("%s: no lit flame on the desk with a fear zone: the rat could climb the desk" % label)
+	var surfaces: Array[HopRouteScript.Surface] = []
+	var allowed: Array[HopRouteScript.Surface] = []
+	var by_id: Dictionary = {}
+	for p: LayoutGeometryScript.Placed in placed:
+		if p.def.kind == "floor" or p.def.kind == "existing" or p.right < loft.left or p.left > loft.right or p.top < loft.top - LayoutGeometryScript.EPS:
+			continue
+		var s: HopRouteScript.Surface = HopRouteScript.Surface.new(p.left, p.right, p.top, p.thickness, p.def.id == loft.def.id)
+		surfaces.append(s)
+		by_id[String(p.def.id)] = s
+		var feared: bool = p.top > loft.top + LayoutGeometryScript.EPS and zone.size.x > 0.0 and p.right > zone.position.x and p.left < zone.end.x \
+			and p.top >= zone.position.y - LayoutGeometryScript.EPS and p.top <= zone.end.y + LayoutGeometryScript.EPS
+		if not feared:
+			allowed.append(s)
+	var size: Vector2 = Vector2(float(rat_def.body_length_cm), float(rat_def.body_height_cm)) * m
+	var jump_h: float = float(rat_def.jump_height_cm) * m
+	var jump_g: float = maxf(float(rat_def.jump_gap_cm) * m - size.x, 0.0)
+	var wanted: Array[String] = [String(def.loft_platform_id), "k4_loft_box_1", "k4_loft_box_2", String(def.shelf_platform_id)]
+	var cut_all: Array[HopRouteScript.Surface] = HopRouteScript.cut_floors(surfaces, size.y)
+	var cut_ok: Array[HopRouteScript.Surface] = HopRouteScript.cut_floors(allowed, size.y)
+	var from_all: int = HopRouteScript.index_under(cut_all, home_x, loft.top + LayoutGeometryScript.EPS, size.x * 0.5)
+	var from_ok: int = HopRouteScript.index_under(cut_ok, home_x, loft.top + LayoutGeometryScript.EPS, size.x * 0.5)
+	for id: String in wanted:
+		if not by_id.has(id):
+			continue
+		var s: HopRouteScript.Surface = by_id[id]
+		var to_ok: int = _surface_index(cut_ok, s)
+		if id != String(def.loft_platform_id) and (to_ok < 0 or HopRouteScript.next_step(cut_ok, from_ok, home_x, to_ok, size, jump_h, jump_g) == null):
+			out.append("%s: the rat cannot get from its home onto '%s' with a real rat's jump (%.0f cm up, %.0f cm across)" % [label, id, rat_def.jump_height_cm, rat_def.jump_gap_cm])
+	var desk_surface: HopRouteScript.Surface = by_id.get(String(desk.def.id))
+	if desk_surface != null:
+		var open_to: int = _surface_index(cut_all, desk_surface)
+		if open_to < 0 or HopRouteScript.next_step(cut_all, from_all, home_x, open_to, size, jump_h, jump_g) == null:
+			out.append("%s: even without the fire the rat could not reach the desk: the jump is too short to test the flame against" % label)
+		if _surface_index(cut_ok, desk_surface) >= 0:
+			out.append("%s: the desk is not inside the flame's fear zone: the rat would climb it" % label)
+	return out
+
+
+static func _surface_index(surfaces: Array[HopRouteScript.Surface], target: HopRouteScript.Surface) -> int:
+	for i: int in surfaces.size():
+		if surfaces[i] == target:
+			return i
+	return -1
+
+
+## The ways past the rat that are built in the layout: "blind" (a 간장 dish), "trap" (a snap trap or a crumb), "crush" (a heavy object over the loft floor).
+static func ways_past(layout: MapLayoutScript, def: Resource) -> Array[String]:
+	var out: Array[String] = []
+	for section: MapSectionScript in layout.sections:
+		for entry: SpawnEntryScript in section.spawns:
+			if entry.group == String(def.dish_spawn_group) and not out.has("blind"):
+				out.append("blind")
+			if entry.scene != null and (entry.scene.resource_path.ends_with("snap_trap.tscn") or entry.scene.resource_path.ends_with("loft_crumb.tscn")) and not out.has("trap"):
+				out.append("trap")
+		for fixture: FixturePlacementScript in section.fixtures:
+			if fixture.kind == "heavy_object" and String(fixture.get("drop_platform_id")) == String(def.loft_platform_id) and not out.has("crush"):
+				out.append("crush")
+	return out
+
+
+## Blind it and slip by: long enough, and the 간장 dish on the desk keeps him in sauce. null = no dish at all (the way is not built).
+static func _blind_way_problems(def: Resource, desk: LayoutGeometryScript.Placed, layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed],
+		rat_def: Resource, label: String) -> Variant:
 	var dish: SpawnEntryScript = null
 	for section: MapSectionScript in layout.sections:
 		for entry: SpawnEntryScript in section.spawns:
 			if entry.group == String(def.dish_spawn_group):
 				dish = entry
-	if dish == null or dish.scene == null or not dish.scene.resource_path.ends_with("sauce_pool.tscn"):
+	if dish == null:
+		return null
+	var out: Array[String] = []
+	if float(rat_def.blind_s) < BLIND_MIN_S:
+		out.append("%s: the rat is blind for only %.1f s (at least %.1f s are needed to slip past)" % [label, rat_def.blind_s, BLIND_MIN_S])
+	if dish.scene == null or not dish.scene.resource_path.ends_with("sauce_pool.tscn"):
 		out.append("%s: no 간장 dish (a sauce pool, spawn group '%s')" % [label, def.dish_spawn_group])
 	elif dish.platform_id != desk.def.id:
 		out.append("%s: the 간장 dish stands on '%s', not on the desk" % [label, dish.platform_id])
@@ -1198,6 +1333,107 @@ static func passage_problems(def: Resource, loft: LayoutGeometryScript.Placed, d
 		var dish_x: float = LayoutGeometryScript.item_x(placed, dish, layout)
 		if dish_x < desk.left or dish_x > desk.right:
 			out.append("%s: the 간장 dish (x=%.2f m) is off the desk" % [label, dish_x])
+	return out
+
+
+## The snap trap and its crumb (task 3c-iii-a2-4). null = neither is built. The trap lies on the open loft floor between the desk and the first prop
+## to its right, out of the rat's patrol (a patrolling rat must not set it off), within the rat's smell range of the patrol's near end and on the way a chasing rat
+## takes (right of its leash); the crumb stands on the desk, and pushed off the desk's right end at his walking speed it lands on the plate.
+static func _trap_way_problems(loft: LayoutGeometryScript.Placed, desk: LayoutGeometryScript.Placed, layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed],
+		reach: JumpReachScript, rat_def: Resource, label: String) -> Variant:
+	var trap: SpawnEntryScript = null
+	var crumb: SpawnEntryScript = null
+	for section: MapSectionScript in layout.sections:
+		for entry: SpawnEntryScript in section.spawns:
+			if entry.scene == null:
+				continue
+			if entry.scene.resource_path.ends_with("snap_trap.tscn"):
+				trap = entry
+			elif entry.scene.resource_path.ends_with("loft_crumb.tscn"):
+				crumb = entry
+	if trap == null and crumb == null:
+		return null
+	var out: Array[String] = []
+	label = "%s (snap trap)" % label
+	if trap == null or crumb == null:
+		out.append("%s: it needs both a trap and a crumb" % label)
+		return out
+	var tdef: Resource = def_of(trap)
+	if tdef == null or not tdef.has_method("landing_past_edge_m"):
+		out.append("%s: the trap has no def" % label)
+		return out
+	for line: String in tdef.problems():
+		out.append("%s: %s" % [label, line])
+	var m: float = reach.m_per_cm
+	if trap.platform_id != loft.def.id:
+		out.append("%s: the trap must lie on the loft floor '%s'" % [label, loft.def.id])
+		return out
+	var x: float = LayoutGeometryScript.item_x(placed, trap, layout)
+	var half: float = float(tdef.trap_length_cm) * m * 0.5
+	# open floor around the plate: after the desk and before the first prop on the floor to its right
+	var ahead: float = loft.right
+	for p: LayoutGeometryScript.Placed in placed:
+		if p != loft and p != desk and p.def.kind != "floor" and p.def.kind != "existing" and p.top > loft.top and p.left > desk.right and p.left < ahead:
+			ahead = p.left
+	if x - half < desk.right + 0.5 or x + half > ahead - 0.5:
+		out.append("%s: the trap (%.2f..%.2f m) is not on the open floor between the desk's end (%.2f m) and the first prop (%.2f m)" % [label, x - half, x + half, desk.right, ahead])
+	var rat_half: float = float(rat_def.body_length_cm) * m * 0.5
+	var home_x: float = loft.right - float(rat_def.edge_margin_m) - rat_half
+	if x + half + 0.3 > home_x - rat_half:
+		out.append("%s: the trap (to %.2f m) lies at the rat's home (it reaches %.2f m): it would go off on its own" % [label, x + half, home_x - rat_half])
+	if absf(home_x - x) > float(rat_def.smell_range_m):
+		out.append("%s: the trap is %.1f m from the rat's home, beyond its smell range (%.1f m): it would never go for the bait" % [label, absf(home_x - x), rat_def.smell_range_m])
+	if x < loft.left + float(rat_def.leash_left_cm) * m:
+		out.append("%s: the trap lies left of the rat's leash: a chase could never cross it" % label)
+	# the crumb: on the desk, pushed off its right end it lands on the plate
+	if crumb.platform_id != desk.def.id:
+		out.append("%s: the crumb must lie on the desk '%s'" % [label, desk.def.id])
+		return out
+	var crumb_x: float = LayoutGeometryScript.item_x(placed, crumb, layout)
+	if crumb_x < desk.left + 1.0 or crumb_x > desk.right - 1.0:
+		out.append("%s: the crumb (x=%.2f m) is not on the desk (%.2f..%.2f m, 1 m clear of each end)" % [label, crumb_x, desk.left, desk.right])
+	var land: float = desk.right + float(tdef.landing_past_edge_m(reach.tuning.max_speed, desk.top - loft.top))
+	if land < x - half or land > x + half:
+		out.append("%s: a crumb pushed off the desk at his walk lands at %.2f m, not on the plate (%.2f..%.2f m)" % [label, land, x - half, x + half])
+	return out
+
+
+## The heavy object on the low shelf's level (task 3c-iii-a2-4). null = none is built. It stands at the passage's mouth, wholly left of the shelf (it would
+## fall through the slab otherwise), over the stretch the rat walks, drops onto the loft floor, and lies there as a prop he can hop.
+static func _crush_way_problems(loft: LayoutGeometryScript.Placed, desk: LayoutGeometryScript.Placed, shelf: LayoutGeometryScript.Placed, layout: MapLayoutScript,
+		placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript, rat_def: Resource, label: String) -> Variant:
+	var item: FixturePlacementScript = null
+	for section: MapSectionScript in layout.sections:
+		for fixture: FixturePlacementScript in section.fixtures:
+			if fixture.kind == "heavy_object" and String(fixture.get("drop_platform_id")) == loft.def.id:
+				item = fixture
+	if item == null:
+		return null
+	var out: Array[String] = []
+	label = "%s (crush)" % label
+	var m: float = reach.m_per_cm
+	var def: Resource = item.get("def")
+	if def == null or not def.has_method("is_heavy_object") or not def.is_heavy_object():
+		out.append("%s: it is not a heavy object" % label)
+		return out
+	if item.platform_id != loft.def.id:
+		out.append("%s: it must stand over the loft floor '%s'" % [label, loft.def.id])
+		return out
+	var x: float = LayoutGeometryScript.item_x(placed, item, layout)
+	var half: float = float(item.width_cm) * m * 0.5
+	if absf(float(item.width_cm) - float(def.width_cm)) > 0.001 or absf(float(item.height_cm) - float(def.height_cm)) > 0.001:
+		out.append("%s: the placement's size (%.1f x %.1f cm) differs from the def's (%.1f x %.1f cm)" % [label, item.width_cm, item.height_cm, def.width_cm, def.height_cm])
+	if x + half > shelf.left - 0.2 or x - half < desk.right + 0.5:
+		out.append("%s: the drop (%.2f..%.2f m) must lie between the desk's end (%.2f m) and the shelf's left end (%.2f m): over the slab it would fall through it" % [label, x - half, x + half, desk.right, shelf.left])
+	var rat_half: float = float(rat_def.body_length_cm) * m * 0.5
+	var run_left: float = loft.left + float(rat_def.leash_left_cm) * m - 0.5 - rat_half
+	var run_right: float = loft.right - float(rat_def.edge_margin_m)
+	if x + half < run_left or x - half > run_right:
+		out.append("%s: the drop (%.2f..%.2f m) is not over a place the rat runs to (%.2f..%.2f m): lure it there" % [label, x - half, x + half, run_left, run_right])
+	if float(def.height_cm) * m >= reach.jump_height:
+		out.append("%s: the object lying on the floor (%.2f m) is higher than a jump" % [label, float(def.height_cm) * m])
+	if item.mount_cm <= 0.0:
+		out.append("%s: it must stand on a ledge over the lane (mount_cm above 0): it is dropped from there" % label)
 	return out
 
 

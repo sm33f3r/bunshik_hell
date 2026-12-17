@@ -152,9 +152,18 @@ static func _hop_edge(surfaces: Array[Surface], a: int, b: int, from_x: float, s
 	var gap: float = maxf(0.0, maxf(t.left - s.right, s.left - t.right))
 	if rise > hop_height or rise < -hop_height or gap > hop_gap:
 		return null
-	var dir: float = 1.0 if t.left + t.right >= s.left + s.right else -1.0
-	if t.right > s.left + EPS and t.left < s.right - EPS: # one over the other: from the side it stands on
-		dir = 1.0 if (t.left + t.right) * 0.5 >= from_x else -1.0
+	if t.right > s.left + EPS and t.left < s.right - EPS: # one over the other: from whichever side works, the nearer first (a floor under a shelf can only leave it from the side)
+		var best: Step = null
+		for dir: float in [-1.0, 1.0]:
+			var one: Step = _hop_edge_side(surfaces, s, t, dir, size, hop_gap, gap)
+			if one != null and one.takeoff_x >= s.left and one.takeoff_x <= s.right and (best == null or absf(one.takeoff_x - from_x) < absf(best.takeoff_x - from_x)):
+				best = one
+		return best
+	return _hop_edge_side(surfaces, s, t, 1.0 if t.left + t.right >= s.left + s.right else -1.0, size, hop_gap, gap)
+
+
+## The hop from s to t leaving toward `dir` (+1 right, -1 left), or null.
+static func _hop_edge_side(surfaces: Array[Surface], s: Surface, t: Surface, dir: float, size: Vector2, _hop_gap: float, gap: float) -> Step:
 	var half: float = size.x * 0.5
 	var step: Step = Step.new()
 	step.hop = true

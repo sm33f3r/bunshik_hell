@@ -347,6 +347,10 @@ entries = {
 }
 },
 "rat": {
+"heavy_object": {
+"damage": 0,
+"reaction": "kill"
+},
 "landing": {
 "damage": 0,
 "reaction": "bounce_off"
@@ -366,6 +370,10 @@ entries = {
 "stomp": {
 "damage": 0,
 "reaction": "bounce_off"
+},
+"trap": {
+"damage": 0,
+"reaction": "kill"
 }
 },
 "soft": {

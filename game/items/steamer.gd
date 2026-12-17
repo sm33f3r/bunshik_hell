@@ -45,6 +45,8 @@ var _steam: CPUParticles3D
 var _tween: Tween
 var _depth_m: float = 0.0
 var _enabled: bool = true
+var _flame: Node3D
+var _flame_t: float = 0.0
 
 
 func _ready() -> void:
@@ -57,6 +59,7 @@ func _ready() -> void:
 	_build_body()
 	_build_zone()
 	_build_extras()
+	_build_flame()
 	_build_steam()
 	if game_state == null:
 		game_state = get_node_or_null("/root/GameState") as GameStateScript
@@ -66,7 +69,9 @@ func _ready() -> void:
 	_refresh_look()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if _enabled:
+		_flicker(delta)
 	if _zone == null or game_state == null or not _enabled:
 		return
 	var near: bool = standing_on_lid()
@@ -291,6 +296,64 @@ func _build_extras() -> void:
 	_puff.position = Vector3(0.0, lid_top_m() + sphere.height * 0.3, 0.0)
 	_puff.visible = false
 	add_child(_puff)
+
+
+## The flame of the 부르스타: a row of blue tongues along the burner part's front face (a picture on the burner's collider, flush with the lane's front edge).
+## It never goes out: not when the 찜기 is used (that only dulls the body and the lid).
+func _build_flame() -> void:
+	if not _def().has_flame():
+		return
+	_flame = Node3D.new()
+	_flame.name = "Flame"
+	_base.add_child(_flame)
+	var bottom: float = 0.0
+	for entry: Dictionary in _parts:
+		var part: JjigiPartDefScript = entry["def"]
+		if part.id == _def().flame_part_id:
+			bottom = float(entry["bottom"])
+			break
+	var width: float = 0.0
+	for part: JjigiPartDefScript in _def().built_parts():
+		if part.id == _def().flame_part_id:
+			width = part.width_cm * m_per_cm
+	var count: int = maxi(_def().flame_tongues, 1)
+	var tongue: float = _def().flame_height_cm * m_per_cm
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = _def().flame_color
+	for i: int in count:
+		var mesh: MeshInstance3D = MeshInstance3D.new()
+		mesh.name = "Tongue%d" % i
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(width / float(count) * 0.5, tongue, tongue * 0.3)
+		mesh.mesh = box
+		mesh.material_override = material
+		mesh.position = Vector3((float(i) + 0.5) / float(count) * width - width * 0.5, bottom + tongue * 0.6, _depth_m * 0.5 + tongue * 0.1)
+		_flame.add_child(mesh)
+
+
+## True while the flame burns: always, once the 찜기 has a flame (also after it is used).
+func flame_lit() -> bool:
+	return _flame != null
+
+
+## The fear zone of the flame in metres (x from..to, y from..to), or an empty rectangle when there is none. Where it stands is read from the node.
+func fear_zone() -> Rect2:
+	if _flame == null:
+		return Rect2()
+	var at: Vector3 = global_position if is_inside_tree() else position
+	return _def().fear_rect(at.x, at.y, m_per_cm)
+
+
+## The tongues waver (scale only; it stands still while switched off or paused).
+func _flicker(delta: float) -> void:
+	if _flame == null:
+		return
+	_flame_t += delta
+	var i: int = 0
+	for child: Node in _flame.get_children():
+		(child as Node3D).scale.y = 1.0 + 0.25 * sin(_flame_t * 14.0 + float(i) * 1.7)
+		i += 1
 
 
 func _build_steam() -> void:

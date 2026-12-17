@@ -1,0 +1,44 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/snap_trap_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/stick_def.gd" id="2_stick"]
+
+; Task 3c-iii-a2-4: the loft's snap trap and its mozzarella crumb (hazards/snap_trap.gd, hazards/loft_crumb.gd). Sizes are real centimetres 🔍, every
+; other number is 🟡 until a playtest. The pin is the stick status: 1.5 s, or he wiggles free (4 alternations); enemy hits never free him here.
+
+[sub_resource type="Resource" id="pin"]
+script = ExtResource("2_stick")
+wiggle_required = 4
+enemy_hits_required = 99
+timeout_s = 1.5
+rearm_s = 0.0
+
+[resource]
+script = ExtResource("1_def")
+trap_length_cm = 10.0
+trap_depth_cm = 5.0
+trap_height_cm = 2.2
+pad_width_cm = 2.4
+bar_thickness_cm = 0.5
+snap_s = 0.08
+wood_color = Color(0.72, 0.55, 0.32, 1)
+bar_color = Color(0.62, 0.64, 0.68, 1)
+pad_color = Color(0.45, 0.33, 0.2, 1)
+trigger_margin_cm = 0.3
+body_half_width_m = 0.48
+damage_half_hearts = 4
+pin = SubResource("pin")
+rat_height_slack_m = 0.8
+crumb_width_cm = 1.6
+crumb_height_cm = 1.0
+crumb_depth_cm = 1.4
+crumb_color = Color(0.98, 0.9, 0.55, 1)
+push_gain = 0.5
+push_max_mps = 6.0
+push_feet_window_m = 0.35
+push_contact_m = 0.05
+friction_mps2 = 14.0
+gravity_mps2 = 30.0
+land_keep = 0.7
+fall_cap_mps = 25.0
+lost_below_m = 60.0

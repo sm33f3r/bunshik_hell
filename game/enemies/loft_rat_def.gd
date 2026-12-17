@@ -1,5 +1,5 @@
 extends "res://enemies/enemy_def.gd"
-## The manager's loft rat (tasks 3c-iii-a2-2 and a2-3), as data: how big it is (real centimetres 🔍, times the world scale), where it patrols,
+## The manager's loft rat (tasks 3c-iii-a2-2, a2-3 and a2-5), as data: how big it is (real centimetres 🔍, times the world scale), where its home is,
 ## how it sees, chases, bites and grabs, how it drags him to its nest and chews him there, and how long sauce in its face blinds it. It cannot
 ## be killed yet (the trap comes in a2-4): the stomp, the roll, the slam and the landing bounce off it (no stun, reaction table row "rat"), and
 ## touching it grabs him; only sauce in its face has an effect: it blinds it.
@@ -43,32 +43,44 @@ extends "res://enemies/enemy_def.gd"
 @export var sight_range_m: float = 16.0
 @export var sight_down_m: float = 3.0
 @export var sight_up_m: float = 6.0
-## How long it keeps chasing after it has lost sight of him, then it goes back to patrolling 🟡.
+## How long it keeps chasing after it has lost sight of him, then it goes home 🟡.
 @export var lose_sight_s: float = 3.0
 
-@export_group("Patrol")
+@export_group("Home (the nest on the hole, a2-5)")
+## The platform's end wall, past the hole (an id of the layout): the hole is between the loft floor's last board and its left face.
+@export var end_wall_platform_id: String = "k4_loft_end"
+## It never goes nearer than this to the loft floor's right end (the hole): its nose stops this far short of the edge. That spot is its home (metres) 🟡.
+@export var edge_margin_m: float = 0.8
 ## The farthest left it ever goes (chasing him): the wall of the desk's pocket (the binders' right face), real cm from the loft floor's left end.
 @export var leash_left_cm: float = 84.0
-## The stretch of the loft it patrols, real cm from the loft floor's left end: from the loft boxes (its props) to its nest, in the passage 🟡.
-@export var patrol_from_cm: float = 296.0
-@export var patrol_to_cm: float = 410.0
-## How high over the loft floor the far end of the patrol stands (real cm) 🟡.
-@export var patrol_to_rise_cm: float = 0.0
-@export var patrol_speed_mps: float = 2.5
-@export var patrol_pause_s: float = 1.5
-## It never goes nearer than this to the loft floor's right end (the hole to the arena) 🟡.
-@export var right_end_margin_m: float = 3.0
+## It is home when its middle is within the guard radius of the hole's middle, and the hole is guarded while it is home and not blind (real cm) 🟡.
+@export var guard_radius_cm: float = 40.0
+## A guard grab: when he comes into the guarded zone the jaws open this long (seconds, the usual 0.5 s is far too slow for a guard), then the lunge is a grab.
+@export var guard_telegraph_s: float = 0.12
+## After he is spat out of the nest or the jaws it does not guard for this long (he may get away) 🟡.
+@export var guard_grace_s: float = 0.7
+## Coming home: this fast (faster than his walk, 5.5 m/s) 🟡.
+@export var home_speed_mps: float = 8.0
+## Spat out (free of the jaws, drag or nest): thrown away from the hole at this speed, this high (metres per second) 🟡.
+@export var spit_speed_mps: float = 9.0
+@export var spit_rise_mps: float = 3.0
+
+@export_group("Jump (a real rat 🔍)")
+## How high and how far a rat jumps (real cm 🔍: a brown rat clears about 90 cm up and 120 cm across), times the world scale. The route and the hop are made from these.
+@export var jump_height_cm: float = 90.0
+@export var jump_gap_cm: float = 120.0
+## The crouch before a jump, the rest after it landing (seconds) 🟡.
+@export var hop_crouch_s: float = 0.2
+@export var hop_rest_s: float = 0.4
+## The arc is a real one: gravity (m/s², the game's world is not at real time: 🟡), the least room over the higher end (real cm), and the fastest it
+## travels along the way (m/s: a long jump goes higher, not faster).
+@export var hop_gravity_mps2: float = 60.0
+@export var hop_clear_cm: float = 3.0
+@export var hop_air_speed_max_mps: float = 30.0
 
 @export_group("Chase")
 ## Faster than his walk (5.5 m/s), slower than his roll (12 m/s) 🟡.
 @export var chase_speed_mps: float = 8.0
-## Props: it hops up and down no more than this, across no wider a gap (the 라면's hop route) 🟡.
-@export var hop_height_m: float = 1.65
-@export var hop_gap_m: float = 2.5
-@export var hop_crouch_s: float = 0.2
-@export var hop_speed_mps: float = 7.0
-@export var hop_rest_s: float = 0.4
-@export var hop_arc_m: float = 0.9
 
 @export_group("Bite")
 ## The jaw opens wide this long (the telegraph), then the lunge; it starts when he is within this far of its nose 🟡.
@@ -91,22 +103,22 @@ extends "res://enemies/enemy_def.gd"
 @export var drag_speed_mps: float = 6.0
 @export var drag_wiggle_s: float = 2.0
 @export var drag_wiggle_required: int = 5
-## Free of the jaws: it rests this long before it patrols again 🟡.
+## Free of the jaws: it rests this long before it goes home again 🟡.
 @export var freed_pause_s: float = 1.5
 
 @export_group("Nest")
-## The nest (a dark pile of shredded invoices under the desk, behind the character lane): size in real cm.
-@export var nest_width_cm: float = 40.0
+## The nest (a dark pile of shredded invoices over the hole at the end of the passage, behind the character lane): size in real cm.
+@export var nest_width_cm: float = 32.0
 @export var nest_height_cm: float = 5.0
 @export var nest_depth_cm: float = 14.0
 @export var nest_color: Color = Color(0.17, 0.16, 0.15, 1.0)
-## It has him when its mouth is this near the nest's middle (metres).
+## It has him in the nest when its middle is this near its home (metres).
 @export var nest_arrive_m: float = 0.4
 ## Held in the nest: this much every second (half-hearts), and the harder wiggle 🟡.
 @export var chew_interval_s: float = 1.0
 @export var chew_damage_half_hearts: int = 1
 @export var nest_wiggle_required: int = 10
-## After he wiggles out of the nest it rests this long before it patrols 🟡.
+## After he wiggles out of the nest it rests this long before it goes home 🟡.
 @export var nest_release_pause_s: float = 2.0
 
 @export_group("Touch")
@@ -136,6 +148,23 @@ extends "res://enemies/enemy_def.gd"
 ## The sauce over its eyes (real cm, a blob on each side of the head) and its colour.
 @export var blind_eye_blob_cm: float = 2.4
 @export var blind_sauce_color: Color = Color(0.62, 0.1, 0.07, 1.0)
+
+@export_group("Bait (the snap trap, a2-4)")
+## It smells a baited snap trap this far away (metres along the loft, measured from its middle to the trap's middle) while it is home or resting (from its home to the trap is the whole passage and more), goes for it
+## at this speed so that its jaws come over the plate, and gives up after this long (seconds), not smelling that trap again for the retry time 🟡.
+@export var smell_range_m: float = 40.0
+@export var bait_speed_mps: float = 6.0
+@export var bait_give_up_s: float = 25.0
+@export var bait_retry_s: float = 10.0
+
+@export_group("Death (a2-4)")
+## What it leaves (blood, teeth, splats; hazards/rat_gore_def.gd) and the body that stays: a low standable prop, never in the way. The trap leaves it
+## lying with its jaw crushed, the heavy object flat: length and height in real cm 🟡 (the body is lower than he can ever be blocked by: 2.4 cm = 0.42 m).
+@export var gore: Resource
+@export var corpse_trap_length_cm: float = 17.0
+@export var corpse_trap_height_cm: float = 2.4
+@export var corpse_crush_length_cm: float = 26.0
+@export var corpse_crush_height_cm: float = 1.2
 
 @export_group("Squirt")
 ## Every bite and every chew squirts sauce out of him like blood (visual only): the effect's data 🟡.
@@ -168,8 +197,22 @@ func problems(walk_mps: float, roll_mps: float) -> Array[String]:
 		out.append("the blind rat's snaps, wanders and sniffing radius need real values")
 	if squirt == null:
 		out.append("no squirt effect: a bite and a chew squirt sauce out of him")
+	if gore == null:
+		out.append("no gore: its death leaves blood, teeth and splats")
+	elif gore.has_method("problems"):
+		out.append_array(gore.call("problems"))
+	if smell_range_m <= 0.0 or bait_speed_mps <= 0.0 or bait_give_up_s <= 0.0:
+		out.append("the bait needs a smell range, a speed and a give-up time above 0")
+	if corpse_trap_height_cm <= 0.0 or corpse_crush_height_cm <= 0.0 or corpse_trap_height_cm > 3.0 or corpse_crush_height_cm > 3.0:
+		out.append("the body is a low prop (a few cm: he can always hop it, even under the shelf)")
 	if nest_wiggle_required <= drag_wiggle_required:
 		out.append("the wiggle out of the nest (%d) must be harder than in the drag (%d)" % [nest_wiggle_required, drag_wiggle_required])
+	if jump_height_cm < 60.0 or jump_height_cm > 120.0 or jump_gap_cm < 80.0 or jump_gap_cm > 160.0 or hop_gravity_mps2 <= 0.0 or hop_air_speed_max_mps <= 0.0 or hop_clear_cm <= 0.0 or hop_crouch_s <= 0.0:
+		out.append("a rat jumps about 90 cm up and 120 cm across (%.0f, %.0f), with a real arc and a crouch before it" % [jump_height_cm, jump_gap_cm])
+	if home_speed_mps <= walk_mps or guard_radius_cm <= 0.0 or guard_telegraph_s <= 0.0 or guard_telegraph_s >= bite_telegraph_s or guard_grace_s < 0.0 or edge_margin_m <= 0.0:
+		out.append("the way home (%.1f m/s) must be faster than his walk (%.1f), and the guard needs a radius, a quick (but real) telegraph and an edge margin" % [home_speed_mps, walk_mps])
+	if spit_speed_mps <= 0.0:
+		out.append("the rat spits him out away from the hole")
 	if grab_every < 2:
 		out.append("not every lunge may be a grab")
 	if bite_damage_half_hearts != 2:

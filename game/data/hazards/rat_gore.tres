@@ -1,0 +1,35 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/rat_gore_def.gd" id="1_def"]
+
+; Task 3c-iii-a2-4: what the loft rat leaves when it dies (hazards/rat_gore.gd). Every number is 🟡 until a playtest.
+
+[resource]
+script = ExtResource("1_def")
+spray_droplets_min = 26
+spray_droplets_max = 36
+spray_life_s = 0.9
+spray_speed_min_mps = 4.0
+spray_speed_max_mps = 12.0
+spray_spread_deg = 70.0
+spray_up_bias = 0.7
+spray_gravity_mps2 = 22.0
+spray_droplet_cm = 1.1
+blood_color = Color(0.62, 0.04, 0.05, 1)
+teeth_count = 6
+teeth_speed_min_mps = 4.0
+teeth_speed_max_mps = 9.0
+teeth_life_s = 1.6
+teeth_spin_deg_s = 540.0
+teeth_gravity_mps2 = 24.0
+splats_min = 9
+splats_max = 13
+splat_spread_m = 2.6
+splat_cm_min = 1.6
+splat_cm_max = 4.6
+splat_thickness_cm = 0.12
+splat_color = Color(0.42, 0.03, 0.04, 1)
+crushed_jaw_scale = 0.55
+crushed_head_droop_deg = 24.0
+flatten_scale = Vector3(1.18, 0.15, 1.3)
+trap_lie_scale_y = 0.3

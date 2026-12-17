@@ -263,6 +263,8 @@ func _build_heavy_object(node: HeavyObjectScript, item: HeavyObjectPlacementScri
 		shelf_depth = _shelf_depth(item.platform_id)
 		node.global_position += Vector3(0.0, item.mount_cm * m_per_cm, -depth_m * 0.5 - SHELF_CLEAR_M - shelf_depth * 0.5)
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.floor_at(placed, node.global_position.x)
+	if item.drop_platform_id != "":
+		lane = LayoutGeometryScript.find(placed, item.drop_platform_id)
 	node.game_state = game_state
 	node.setup_drop(item.def, m_per_cm, stand_y, lane.top if lane != null else stand_y, shelf_depth)
 

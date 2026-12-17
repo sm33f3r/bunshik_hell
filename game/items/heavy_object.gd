@@ -104,7 +104,7 @@ func step_fall(delta: float) -> void:
 	var pos: Vector3 = global_position
 	pos.y = maxf(pos.y - _fall_speed * delta, floor_y)
 	pos.z = lerpf(_home.origin.z, 0.0, clampf(_fall_time / FORWARD_S, 0.0, 1.0))
-	if pos.y <= floor_y:
+	if pos.y <= floor_y + 0.0001: # (a Vector3 holds float32: a floor at 30.02 rounds a hair above the double)
 		pos.z = 0.0
 		phase = Phase.SPENT
 	global_position = pos
@@ -263,12 +263,18 @@ func _build_visual() -> void:
 		"ladle":
 			_cylinder("Cup", w * 0.16, w * 0.1, h, Vector3(-w * 0.34, h * 0.5, 0.0))
 			_box("Handle", Vector3(w * 0.7, h * 0.3, w * 0.07), Vector3(w * 0.15, h * 0.6, 0.0))
+		"stapler":
+			_box("Base", Vector3(w, h * 0.4, size_m.z), Vector3(0.0, h * 0.2, 0.0))
+			_box("Arm", Vector3(w * 0.92, h * 0.5, size_m.z * 0.85), Vector3(-w * 0.02, h * 0.65, 0.0))
+			_box("Head", Vector3(w * 0.14, h * 0.3, size_m.z * 0.7), Vector3(-w * 0.43, h * 0.45, 0.0))
 		"spoon":
 			_cylinder("Cup", w * 0.14, w * 0.1, h, Vector3(-w * 0.36, h * 0.5, 0.0))
 			_box("Handle", Vector3(w * 0.74, h * 0.45, w * 0.07), Vector3(w * 0.13, h * 0.35, 0.0))
 		_: # chopsticks
 			_box("StickA", Vector3(w, h * 0.6, h * 0.6), Vector3(0.0, h * 0.3, -h * 0.6))
 			_box("StickB", Vector3(w, h * 0.6, h * 0.6), Vector3(0.0, h * 0.7, h * 0.6))
+	if def.display_name == "":
+		return # a thing with no name has no label (the loft's stapler: no text)
 	_label = Label3D.new()
 	_label.text = "%s\n[special: %d 나트륨]" % [def.display_name, def.natrium_cost]
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
