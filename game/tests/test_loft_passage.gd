@@ -215,7 +215,7 @@ func test_the_graph_catches_a_missing_dish_and_a_rat_that_is_blind_too_briefly()
 	var no_dish: MapLayoutScript = _layout().duplicate(true) as MapLayoutScript
 	var kept: Array = []
 	for entry: Resource in no_dish.section("kitchen_k4").spawns:
-		if not ["loft_dish", "loft_trap", "loft_crumb"].has(entry.group): # (a2-4: the trap and the crush are ways past too: without them the dish is the only way)
+		if not ["loft_dish", "loft_trap", "loft_crumb", "loft_crawl"].has(entry.group): # (a2-4, a2-6: the trap, the crush and the crawl passage are ways past too: without them the dish is the only way)
 			kept.append(entry)
 	no_dish.section("kitchen_k4").spawns.clear()
 	for entry: Resource in kept:

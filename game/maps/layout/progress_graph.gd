@@ -1097,6 +1097,9 @@ static func loft_def_problems(def: Resource, entry_platform_id: String, layout: 
 	return out
 
 
+## His capsule's whole height and width (ddeok.tscn), metres (the crawl passage and its lip).
+const PLAYER_HEIGHT_M: float = 0.96
+const PLAYER_WIDTH_M: float = 0.64
 ## The height of him standing (his capsule, ddeok.tscn), metres.
 const STANDING_HEIGHT_M: float = 0.64
 ## The rat's ears stand this far (real cm 🔍) over its back (rat_def.body_height_cm).
@@ -1191,6 +1194,7 @@ static func passage_problems(def: Resource, loft: LayoutGeometryScript.Placed, d
 	ways["blind"] = _blind_way_problems(def, desk, layout, placed, rat_def, label)
 	ways["trap"] = _trap_way_problems(loft, desk, layout, placed, reach, rat_def, label)
 	ways["crush"] = _crush_way_problems(loft, desk, shelf, layout, placed, reach, rat_def, label)
+	ways["crawl"] = _crawl_way_problems(loft, wall, layout, placed, reach, rat_def, label)
 	var working: int = 0
 	var absent: Array[String] = []
 	for way: String in ways:
@@ -1202,7 +1206,7 @@ static func passage_problems(def: Resource, loft: LayoutGeometryScript.Placed, d
 		else:
 			out.append_array(issues as Array[String])
 	if working == 0:
-		out.append("%s: no way past the rat works (blind it with sauce and slip by, the snap trap, the heavy object); not built: %s" % [label, ", ".join(absent) if not absent.is_empty() else "none"])
+		out.append("%s: no way past the rat works (blind it with sauce and slip by, the snap trap, the heavy object, the crawl passage); not built: %s" % [label, ", ".join(absent) if not absent.is_empty() else "none"])
 		if absent.has("blind"):
 			out.append("%s: no 간장 dish (a sauce pool, spawn group '%s')" % [label, def.dish_spawn_group])
 	return out
@@ -1297,7 +1301,8 @@ static func _surface_index(surfaces: Array[HopRouteScript.Surface], target: HopR
 	return -1
 
 
-## The ways past the rat that are built in the layout: "blind" (a 간장 dish), "trap" (a snap trap or a crumb), "crush" (a heavy object over the loft floor).
+## The ways past the rat that are built in the layout: "blind" (a 간장 dish), "trap" (a snap trap or a crumb), "crush" (a heavy object over the loft floor),
+## "crawl" (the passage under the floorboards).
 static func ways_past(layout: MapLayoutScript, def: Resource) -> Array[String]:
 	var out: Array[String] = []
 	for section: MapSectionScript in layout.sections:
@@ -1306,9 +1311,53 @@ static func ways_past(layout: MapLayoutScript, def: Resource) -> Array[String]:
 				out.append("blind")
 			if entry.scene != null and (entry.scene.resource_path.ends_with("snap_trap.tscn") or entry.scene.resource_path.ends_with("loft_crumb.tscn")) and not out.has("trap"):
 				out.append("trap")
+			if entry.scene != null and entry.scene.resource_path.ends_with("crawl_passage.tscn") and not out.has("crawl"):
+				out.append("crawl")
 		for fixture: FixturePlacementScript in section.fixtures:
 			if fixture.kind == "heavy_object" and String(fixture.get("drop_platform_id")) == String(def.loft_platform_id) and not out.has("crush"):
 				out.append("crush")
+	return out
+
+
+## The crawl passage (task 3c-iii-a2-6). null = none is built. Its floor is the top of a step that stands against the loft's left face; it is high enough for
+## him and too low for the rat, under the floorboards; it ends before the last board; the lip at the hole's far edge holds him and leaves a gap he can fall
+## through; and the rat looks ahead long enough between two checks behind for him to drop.
+static func _crawl_way_problems(loft: LayoutGeometryScript.Placed, wall: LayoutGeometryScript.Placed, layout: MapLayoutScript,
+		placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript, rat_def: Resource, label: String) -> Variant:
+	var entry: SpawnEntryScript = null
+	for section: MapSectionScript in layout.sections:
+		for spawn: SpawnEntryScript in section.spawns:
+			if spawn.scene != null and spawn.scene.resource_path.ends_with("crawl_passage.tscn"):
+				entry = spawn
+	if entry == null:
+		return null
+	var out: Array[String] = []
+	label = "%s (crawl passage)" % label
+	var d: Resource = def_of(entry)
+	if d == null or not "lip_width_cm" in d:
+		out.append("%s: the passage has no def" % label)
+		return out
+	var m: float = reach.m_per_cm
+	var step: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(d.step_platform_id))
+	if step == null or absf(step.right - loft.left) > 0.1:
+		out.append("%s: no step '%s' against the loft's left face" % [label, d.step_platform_id])
+		return out
+	var height: float = float(d.height_cm) * m
+	if height <= PLAYER_HEIGHT_M + 0.05:
+		out.append("%s: %.2f m high: he (%.2f m) does not fit" % [label, height, PLAYER_HEIGHT_M])
+	if float(d.height_cm) >= float(rat_def.body_height_cm):
+		out.append("%s: %.1f cm high: the rat (%.1f cm) could get in" % [label, d.height_cm, rat_def.body_height_cm])
+	if step.top + height >= loft.top - 0.2:
+		out.append("%s: no floorboards left over it (its floor is %.1f cm under the loft floor)" % [label, (loft.top - step.top) / m])
+	if float(d.end_margin_cm) <= 0.0 or float(d.mouth_wall_cm) < 0.0:
+		out.append("%s: it must end before the last board" % label)
+	var lip: float = float(d.lip_width_cm) * m
+	if lip < PLAYER_WIDTH_M:
+		out.append("%s: the lip (%.2f m) is narrower than he is (%.2f m)" % [label, lip, PLAYER_WIDTH_M])
+	if wall.left - lip - loft.right < PLAYER_WIDTH_M + 0.2:
+		out.append("%s: the lip leaves %.2f m of hole: he could not drop through" % [label, wall.left - lip - loft.right])
+	if float(rat_def.look_behind_min_s) < 1.0 or float(rat_def.look_turn_s) <= 0.0:
+		out.append("%s: the rat must look ahead for at least 1 s between two checks behind, and turn its head before it sees" % label)
 	return out
 
 

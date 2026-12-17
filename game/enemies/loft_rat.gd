@@ -25,6 +25,13 @@ extends "res://enemies/enemy_base.gd"
 ## A stomp, a roll, a slam and a landing bounce off it (no stun, no damage). Every bite and every chew tick
 ## squirts sauce out of him like blood (hazards/sauce_squirt.gd, visual only). The 찜기 and its steam are none of its business: its route never
 ## includes them.
+##   GLUE       (a2-6) a glue board it lands on holds it for a few seconds (hold_glued); while he is stuck on one, nearby, it knows and comes (alert).
+##   CUP        (a2-6) hidden under the paper cup he is neither seen nor grabbed: a chasing rat sniffs about the cup, gives up and goes home (SNIFF);
+##              a rat near enough to see him duck in flips the cup after a telegraph (FLIP).
+##   LOOK       (a2-6) at home it faces the loft and every few seconds turns its head to check behind (a visible turn first). Whoever is past the
+##              hole's near edge while it looks ahead is behind it and unseen (he comes out of the crawl passage there).
+##   GUARD GRAB (a2-6) the hole guard's grab is not blocked by a roll or by the frames of invulnerability: if he is still in the guarded zone
+##              when its lunge ends, it has him.
 ## A new life builds the section anew, so a fresh rat stands in the nest again (seeded by the run's seed and the life).
 
 signal telegraphed(is_grab: bool)
@@ -52,7 +59,7 @@ const WorldScaleScript := preload("res://systems/world_scale.gd")
 const RatGoreScript := preload("res://hazards/rat_gore.gd")
 const GoreDefScript := preload("res://hazards/rat_gore_def.gd")
 
-enum Mode { HOME, CHASE, TELEGRAPH, LUNGE, RECOVER, BLIND, REST, DRAG, CHEW, BAIT }
+enum Mode { HOME, CHASE, TELEGRAPH, LUNGE, RECOVER, BLIND, REST, DRAG, CHEW, BAIT, SNIFF, FLIP }
 enum Snap { NONE, OPENING, HOLD }
 enum Hop { NONE, CROUCH, AIR }
 
@@ -128,6 +135,25 @@ var corpse: StaticBody3D = null
 var gore: Node3D = null
 ## Tests: snap traps to smell on top of the group "snap_traps".
 var smell_traps: Array[Node3D] = []
+## Seconds it is still held by a glue board (0 = free), and how often one caught it.
+var glued_left: float = 0.0
+var glued_times: int = 0
+## Its head is turned back (at home), and how far the turn has come (0 = ahead, 1 = behind).
+var looking_back: bool = false
+var head_turn: float = 0.0
+
+var _look_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _look_wait: float = 0.0
+var _look_left: float = 0.0
+var _alert_t: float = 0.0
+var _lunge_guard: bool = false
+var _cup: Node3D = null
+var _sniff_x: float = 0.0
+var _sniff_left: float = 0.0
+var _sniff_radius: float = 0.0
+var _sniff_speed: float = 0.0
+var _sniff_side: float = 1.0
+var _head_y: float = 0.0
 
 var _t: float = 0.0
 var _rest_t: float = 0.0
@@ -223,6 +249,13 @@ func setup() -> void:
 	escapes_drag = 0
 	escapes_nest = 0
 	drag_time = 0.0
+	glued_left = 0.0
+	glued_times = 0
+	_alert_t = 0.0
+	_lunge_guard = false
+	_cup = null
+	_sniff_left = 0.0
+	_end_look()
 	if rdef() != null:
 		body_height = rdef().body_height_cm * _scale_m()
 		mouth_deg = rdef().mouth_rest_deg
@@ -368,6 +401,9 @@ func configure(p_loft_left: float, p_loft_right: float, p_loft_top: float, p_nes
 	start_dir = 1.0 if rng.randi_range(0, 1) == 0 else -1.0
 	home = Vector3(leash_right, loft_top, 0.0)
 	facing = guard_facing()
+	_look_rng.seed = hash(["look", run_seed, p_life])
+	_look_wait = 0.0
+	_end_look()
 	_pose_mouth()
 
 
@@ -406,7 +442,7 @@ func is_home() -> bool:
 
 ## Is the hole guarded now: the rat is alive, home, not blind, not holding him, not in the grace after it let go of him?
 func guard_active() -> bool:
-	return alive and enabled and rdef() != null and mode != Mode.BLIND and held == null and _guard_grace <= 0.0 and is_home()
+	return alive and enabled and rdef() != null and mode != Mode.BLIND and held == null and glued_left <= 0.0 and _guard_grace <= 0.0 and is_home()
 
 
 ## Is he in the guarded zone: within the guard radius of the hole's middle, level with the rat (not above its bite, not under its feet)?
@@ -418,9 +454,20 @@ func in_guard_zone(him: Node3D) -> bool:
 	return feet <= _pos().y + rdef().bite_height_cm * _scale_m() and tp.y + _half_height(him) >= _pos().y
 
 
+## Is he behind it where it cannot see: past the hole's near edge while it sits (or rests) at home looking ahead, into the loft (a2-6)?
+func hidden_behind(him: Node3D) -> bool:
+	return (mode == Mode.HOME or mode == Mode.REST) and not looking_back and facing == guard_facing() and is_home() and _ppos(him).x > hole_left
+
+
+## Is he under something that hides him (the paper cup)?
+func is_hidden_away(him: Node3D) -> bool:
+	var by: Variant = him.get("held_by")
+	return by != null and is_instance_valid(by) and (by as Node).has_method("is_hiding")
+
+
 ## The hole is guarded: when he is in the zone and the guard is up, it grabs at once (a short telegraph, then a grab lunge). True when it started.
-func _guard_check(him: Node3D) -> bool:
-	if him == null or _is_dead(him) or held_by_other(him) or _cooldown > 0.0 or not guard_active() or not in_guard_zone(him):
+func _guard_check(him: Node3D, ignore_cooldown: bool = false) -> bool:
+	if him == null or _is_dead(him) or held_by_other(him) or (_cooldown > 0.0 and not ignore_cooldown) or not guard_active() or not in_guard_zone(him) or hidden_behind(him):
 		return false
 	_start_telegraph(him, true)
 	return true
@@ -463,6 +510,10 @@ func reset() -> void:
 
 func _on_reset() -> void:
 	_clear_remains()
+	glued_left = 0.0
+	_alert_t = 0.0
+	_cup = null
+	_end_look()
 	_set_pos(home)
 	mode = Mode.HOME
 	_hop = Hop.NONE
@@ -492,6 +543,7 @@ func _ai(delta: float) -> void:
 	_hop_cd = maxf(_hop_cd - delta, 0.0)
 	_bait_cd = maxf(_bait_cd - delta, 0.0)
 	_guard_grace = maxf(_guard_grace - delta, 0.0)
+	_alert_t = maxf(_alert_t - delta, 0.0)
 	if not enabled or rdef() == null:
 		return
 	if _hop == Hop.AIR:
@@ -500,6 +552,9 @@ func _ai(delta: float) -> void:
 		return
 	if _hop == Hop.CROUCH:
 		_step_crouch(delta)
+		return
+	if glued_left > 0.0:
+		_step_glued(delta)
 		return
 	var him: Node3D = _player()
 	match mode:
@@ -521,15 +576,23 @@ func _ai(delta: float) -> void:
 			_step_telegraph(delta, him)
 		Mode.LUNGE:
 			_step_lunge(delta, him)
+		Mode.SNIFF:
+			_step_sniff(delta, him)
+		Mode.FLIP:
+			_step_flip(delta)
 		Mode.RECOVER:
 			_t -= delta
 			_mouth_toward(rdef().mouth_rest_deg, delta, 120.0)
-			if _t <= 0.0:
+			if _guard_check(him, true):
+				pass
+			elif _t <= 0.0:
 				mode = Mode.CHASE if him != null and sees(him) else Mode.HOME
 		Mode.DRAG:
 			_step_drag(delta)
 		Mode.CHEW:
 			_step_chew(delta)
+	if mode != Mode.HOME:
+		_end_look()
 	_pose_mouth()
 
 
@@ -569,7 +632,9 @@ func _step_home(delta: float, him: Node3D) -> void:
 	if absf(home.x - at.x) <= ARRIVE_M and absf(home.y - at.y) <= 0.3:
 		facing = guard_facing()
 		_apply_facing()
+		_step_look(delta)
 		return
+	_end_look()
 	var goal_surface: int = HopRouteScript.index_under(_route(), home.x, loft_top + EPS, half_length())
 	_go(home.x, goal_surface, rdef().home_speed_mps, false)
 
@@ -579,7 +644,7 @@ func _step_chase(delta: float, him: Node3D) -> void:
 	if him == null or _is_dead(him) or held_by_other(him):
 		mode = Mode.HOME
 		return
-	if sees(him):
+	if sees(him) or _alert_t > 0.0:
 		_lost_t = 0.0
 	else:
 		_lost_t += delta
@@ -709,6 +774,8 @@ func eye_point() -> Vector2:
 func sees(him: Node3D) -> bool:
 	if him == null or rdef() == null or _is_dead(him) or mode == Mode.BLIND:
 		return false # sauce in its eyes: it sees nothing
+	if is_hidden_away(him) or hidden_behind(him):
+		return false
 	var at: Vector3 = _pos()
 	var tp: Vector3 = _ppos(him)
 	if absf(tp.x - at.x) > rdef().sight_range_m:
@@ -771,6 +838,8 @@ func in_bite_range(him: Node3D) -> bool:
 func _start_telegraph(him: Node3D, guard: bool = false) -> void:
 	# at home with the guard up every attack is the guard's: quick, and a grab
 	guard = guard or guard_active()
+	_lunge_guard = guard
+	_end_look()
 	var tp: Vector3 = _ppos(him)
 	if absf(tp.x - _pos().x) > 0.3:
 		facing = signf(tp.x - _pos().x)
@@ -802,8 +871,10 @@ func _step_lunge(delta: float, him: Node3D) -> void:
 	var next_x: float = _pos().x + velocity.x * delta
 	if next_x > leash_right or next_x < leash_left:
 		velocity.x = 0.0 # a lunge never carries it off the loft
-	if not _connected and him != null and in_jaws(him):
-		_connected = _strike(him)
+	# The guard's grab: neither a roll nor the frames of invulnerability save him while he is still in the zone when the lunge ends.
+	var guarded: bool = _lunge_guard and him != null and not _is_dead(him) and not held_by_other(him) and in_guard_zone(him)
+	if not _connected and him != null and (in_jaws(him) or (guarded and _t <= 0.0)):
+		_connected = _seize(him, true) if guarded else _strike(him)
 		if _connected and _lunge_grab and held != null:
 			return
 	if _t <= 0.0:
@@ -848,8 +919,8 @@ func _bite(him: Node3D) -> bool:
 
 
 ## He is in its jaws: it has him and turns for the nest. False when he cannot be held (invulnerable, dead, held by someone else).
-func _seize(him: Node3D) -> bool:
-	var busy: bool = him.has_method("is_invulnerable") and bool(him.call("is_invulnerable"))
+func _seize(him: Node3D, guard: bool = false) -> bool:
+	var busy: bool = not guard and him.has_method("is_invulnerable") and bool(him.call("is_invulnerable"))
 	if busy or not him.has_method("grab") or not bool(him.call("grab", self)):
 		return false
 	held = him
@@ -870,9 +941,9 @@ func _seize(him: Node3D) -> bool:
 
 ## Touching it is a grab: from the side or from below, not rolling (the player calls this). Not while it rests, hops, holds him, is blind or lunges.
 func on_touched(him: Node3D) -> void:
-	if rdef() == null or not rdef().touch_grabs or not alive or not enabled or held != null or _hop != Hop.NONE:
+	if rdef() == null or not rdef().touch_grabs or not alive or not enabled or held != null or _hop != Hop.NONE or glued_left > 0.0:
 		return
-	if mode == Mode.HOME or mode == Mode.CHASE or mode == Mode.TELEGRAPH or mode == Mode.RECOVER:
+	if mode == Mode.HOME or mode == Mode.CHASE or mode == Mode.TELEGRAPH or mode == Mode.RECOVER or mode == Mode.SNIFF or mode == Mode.FLIP:
 		_seize(him)
 
 
@@ -1038,6 +1109,155 @@ func _let_go(pause: float) -> void:
 	_rest_t = pause
 	_cooldown = maxf(_cooldown, rdef().bite_cooldown_s)
 	velocity.x = 0.0
+
+
+# --- Glue, the cup, the look behind (a2-6) ------------------------------------------------------------------------------
+
+## A glue board holds it: it cannot move, attack or guard until the time is over. A jump in the making is off.
+func hold_glued(seconds: float) -> void:
+	if not alive or glued_left > 0.0:
+		return
+	glued_left = seconds
+	glued_times += 1
+	_hop = Hop.NONE
+	velocity = Vector3.ZERO
+	_end_look()
+	if mode == Mode.TELEGRAPH or mode == Mode.LUNGE or mode == Mode.RECOVER or mode == Mode.FLIP:
+		mode = Mode.CHASE
+
+
+func is_glued() -> bool:
+	return glued_left > 0.0
+
+
+## Stuck fast: the time runs (and a blindness with it); what it holds may still wiggle out.
+func _step_glued(delta: float) -> void:
+	velocity.x = 0.0
+	glued_left = maxf(glued_left - delta, 0.0)
+	if mode == Mode.BLIND:
+		blind_left = maxf(blind_left - delta, 0.0)
+		if blind_left <= 0.0:
+			mode = Mode.HOME
+			_refresh_visual()
+	elif held != null and _hold_ok():
+		_poll_wiggle()
+		_carry_held()
+	_pose_mouth()
+
+
+## He is stuck somewhere near and it knows: it comes for him, sight or no sight. Called every tick while that lasts.
+func alert() -> void:
+	if not can_notice():
+		return
+	_alert_t = 0.25
+	if mode == Mode.HOME or mode == Mode.REST or mode == Mode.BAIT or mode == Mode.SNIFF:
+		mode = Mode.CHASE
+		_lost_t = 0.0
+
+
+## Can something catch its attention now?
+func can_notice() -> bool:
+	return alive and enabled and rdef() != null and mode != Mode.BLIND and held == null and glued_left <= 0.0
+
+
+func is_chasing() -> bool:
+	return mode == Mode.CHASE or mode == Mode.TELEGRAPH or mode == Mode.LUNGE or mode == Mode.RECOVER
+
+
+## He ducked into the cup out of its view: it sniffs about it for `seconds`, then goes home.
+func sniff_around(x: float, seconds: float, radius: float, speed: float) -> void:
+	mode = Mode.SNIFF
+	_sniff_x = x
+	_sniff_left = seconds
+	_sniff_radius = radius
+	_sniff_speed = speed
+	_sniff_side = 1.0 if _pos().x < x else -1.0
+	velocity.x = 0.0
+
+
+## It saw him duck in: the jaws open (the telegraph), it closes in and flips the cup (cup.flip()).
+func flip_after(cup: Node3D, seconds: float) -> void:
+	_cup = cup
+	mode = Mode.FLIP
+	_t = seconds
+	_tele_total = seconds
+	_hop = Hop.NONE
+	var toward: float = signf(_ppos(cup).x - _pos().x)
+	if toward != 0.0:
+		facing = toward
+	_apply_facing()
+	telegraphed.emit(false)
+
+
+func _step_sniff(delta: float, him: Node3D) -> void:
+	_mouth_toward(rdef().mouth_rest_deg, delta, 120.0)
+	if him != null and sees(him):
+		mode = Mode.CHASE
+		_lost_t = 0.0
+		return
+	_sniff_left -= delta
+	if _sniff_left <= 0.0:
+		mode = Mode.HOME
+		return
+	var aim: float = clampf(_sniff_x + _sniff_side * (_sniff_radius + half_length()), leash_left, leash_right)
+	var dx: float = aim - _pos().x
+	if absf(dx) <= ARRIVE_M:
+		_sniff_side = -_sniff_side
+		return
+	velocity.x = signf(dx) * _sniff_speed
+	facing = signf(dx)
+	_apply_facing()
+
+
+func _step_flip(delta: float) -> void:
+	if _cup == null or not is_instance_valid(_cup) or not bool(_cup.call("is_hiding")):
+		mode = Mode.CHASE
+		_lost_t = 0.0
+		_cup = null
+		return
+	mouth_deg = lerpf(rdef().mouth_rest_deg, rdef().mouth_open_deg, 1.0 - clampf(_t / maxf(_tele_total, 0.01), 0.0, 1.0))
+	# Its nose comes to the cup within the telegraph.
+	var speed: float = maxf(absf(_ppos(_cup).x - _pos().x) - half_length(), 0.0) / maxf(_t, delta)
+	var next_x: float = _pos().x + facing * speed * delta
+	if next_x <= leash_right and next_x >= leash_left:
+		velocity.x = facing * speed
+	_t -= delta
+	if _t > 0.0:
+		return
+	_cup.call("flip")
+	_cup = null
+	mode = Mode.HOME
+	_cooldown = maxf(_cooldown, rdef().bite_cooldown_s)
+
+
+func _next_look_wait() -> float:
+	return _look_rng.randf_range(rdef().look_behind_min_s, maxf(rdef().look_behind_max_s, rdef().look_behind_min_s)) if rdef() != null else 0.0
+
+
+## Its head is ahead again and the next check is a new wait away.
+func _end_look() -> void:
+	if looking_back or head_turn > 0.0 or _look_wait <= 0.0:
+		_look_wait = _next_look_wait()
+	looking_back = false
+	head_turn = 0.0
+	_look_left = 0.0
+
+
+## At home: wait, turn the head (the telegraph), look back, turn ahead again.
+func _step_look(delta: float) -> void:
+	if looking_back:
+		_look_left -= delta
+		if _look_left <= 0.0:
+			_end_look()
+		return
+	if head_turn <= 0.0:
+		_look_wait -= delta
+		if _look_wait > 0.0:
+			return
+	head_turn = minf(head_turn + delta / maxf(rdef().look_turn_s, 0.01), 1.0)
+	if head_turn >= 1.0:
+		looking_back = true
+		_look_left = rdef().look_behind_s
 
 
 # --- Death (a2-4) -------------------------------------------------------------------------------------------------------
@@ -1356,6 +1576,8 @@ func _pose_mouth() -> void:
 	if _head != null:
 		var shake: float = deg_to_rad(rdef().blind_shake_deg) * sin(TAU * rdef().blind_shake_hz * _shake_t) if mode == Mode.BLIND and rdef() != null else 0.0
 		_head.rotation.z = shake
+		_head.rotation.y = PI * head_turn
+		_head.position.y = _head_y + (rdef().look_lift_cm * _scale_m() * head_turn if rdef() != null else 0.0)
 		if _eyes_sauce != null:
 			_eyes_sauce.visible = mode == Mode.BLIND
 	if _upper != null:
@@ -1403,6 +1625,7 @@ func _build_body() -> void:
 	_head = Node3D.new()
 	_head.name = "Head"
 	_head.position = Vector3(hinge_x, mouth_y, 0.0)
+	_head_y = mouth_y
 	_flip.add_child(_head)
 	for i: int in 2:
 		SetScript.add_mesh(_head, "Ear%d" % i, SetScript.box_mesh(Vector3(1.6 * c, 1.8 * c, depth * 0.12)), d.jaw_color, Vector3(-(1.0 + 2.2 * float(i)) * c, height + 0.5 * c - mouth_y, depth * 0.25 * (1.0 if i == 0 else -1.0)))

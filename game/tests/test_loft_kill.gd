@@ -748,6 +748,7 @@ func _only(ways: Array[String]) -> MapLayoutScript:
 	var kept: Array = []
 	for entry: Resource in section.spawns:
 		var drop: bool = (entry.group == "loft_dish" and not ways.has("blind")) or ((entry.group == "loft_trap" or entry.group == "loft_crumb") and not ways.has("trap"))
+		drop = drop or (entry.group == "loft_crawl" and not ways.has("crawl"))
 		if not drop:
 			kept.append(entry)
 	section.spawns.clear()

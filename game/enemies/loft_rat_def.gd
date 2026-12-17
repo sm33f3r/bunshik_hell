@@ -65,6 +65,15 @@ extends "res://enemies/enemy_def.gd"
 @export var spit_speed_mps: float = 9.0
 @export var spit_rise_mps: float = 3.0
 
+@export_group("Look behind (a2-6)")
+## At home it faces the loft and checks behind (the hole's side) after a random time between these two, for this long; the head turns first, this long
+## (the telegraph), and is lifted this far (real cm) while turned so that it shows over its back 🟡.
+@export var look_behind_min_s: float = 3.0
+@export var look_behind_max_s: float = 6.0
+@export var look_behind_s: float = 1.5
+@export var look_turn_s: float = 0.3
+@export var look_lift_cm: float = 3.0
+
 @export_group("Jump (a real rat 🔍)")
 ## How high and how far a rat jumps (real cm 🔍: a brown rat clears about 90 cm up and 120 cm across), times the world scale. The route and the hop are made from these.
 @export var jump_height_cm: float = 90.0

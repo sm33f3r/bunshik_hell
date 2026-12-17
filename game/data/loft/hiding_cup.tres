@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/hiding_cup_def.gd" id="1_def"]
+
+; Task 3c-iii-a2-6: the overturned paper cup. Sizes are real centimetres 🔍, every other number is 🟡 until a playtest.
+
+[resource]
+script = ExtResource("1_def")
+rim_width_cm = 7.0
+top_width_cm = 5.3
+height_cm = 9.0
+color = Color(0.93, 0.91, 0.86, 1)
+reach_m = 0.2
+feet_window_m = 0.2
+saw_range_m = 2.0
+flip_telegraph_s = 0.5
+sniff_s = 4.0
+sniff_radius_m = 1.5
+sniff_speed_mps = 2.0

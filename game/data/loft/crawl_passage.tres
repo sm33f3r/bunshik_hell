@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/crawl_passage_def.gd" id="1_def"]
+
+; Task 3c-iii-a2-6: the secret crawl passage under the floorboards. Sizes are real centimetres 🔍 and 🟡 until a playtest.
+
+[resource]
+script = ExtResource("1_def")
+step_platform_id = "k4_cab_4"
+loft_platform_id = "k4_loft"
+end_wall_platform_id = "k4_loft_end"
+height_cm = 6.0
+mouth_wall_cm = 0.4
+end_margin_cm = 2.0
+use_reach_cm = 8.0
+lip_width_cm = 4.0
+lip_thickness_cm = 1.0
+dark_color = Color(0.05, 0.04, 0.04, 1)
+lip_color = Color(0.36, 0.28, 0.2, 1)

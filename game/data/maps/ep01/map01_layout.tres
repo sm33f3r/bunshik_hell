@@ -53,6 +53,9 @@
 [ext_resource type="PackedScene" path="res://enemies/loft_rat.tscn" id="sc_rat"]
 [ext_resource type="PackedScene" path="res://hazards/snap_trap.tscn" id="sc_trap"]
 [ext_resource type="PackedScene" path="res://hazards/loft_crumb.tscn" id="sc_crumb"]
+[ext_resource type="PackedScene" path="res://hazards/glue_trap.tscn" id="sc_glue"]
+[ext_resource type="PackedScene" path="res://hazards/hiding_cup.tscn" id="sc_cup"]
+[ext_resource type="PackedScene" path="res://hazards/crawl_passage.tscn" id="sc_crawl"]
 [ext_resource type="Resource" path="res://data/env_specials/heavy_stapler.tres" id="h_stapler"]
 
 [sub_resource type="Resource" id="plat_prologue_exit_table"]
@@ -2568,6 +2571,38 @@ scene = ExtResource("sc_rat")
 along_m = 75.8
 group = "loft_rat"
 
+; Task 3c-iii-a2-6: two GLUE BOARDS (15 x 20 cm) on the ledges (the low shelf's top at 330 cm along the loft, the first loft box's top at 256 cm), an
+; overturned PAPER CUP on the loft floor at 293 cm (between the boxes and the stapler), and the CRAWL PASSAGE under the floorboards (from the top cabinet
+; step to a lip at the hole's far edge). ProgressGraph.passage_problems checks the passage; the boards and the cup are never part of the way on.
+
+[sub_resource type="Resource" id="sp_k4_glue_shelf"]
+script = ExtResource("s_spawn")
+platform_id = "k4_loft_shelf"
+scene = ExtResource("sc_glue")
+along_m = 2.09
+group = "loft_glue_shelf"
+
+[sub_resource type="Resource" id="sp_k4_glue_box"]
+script = ExtResource("s_spawn")
+platform_id = "k4_loft_box_1"
+scene = ExtResource("sc_glue")
+along_m = 2.79
+group = "loft_glue_box"
+
+[sub_resource type="Resource" id="sp_k4_cup"]
+script = ExtResource("s_spawn")
+platform_id = "k4_loft"
+scene = ExtResource("sc_cup")
+along_m = 51.13
+group = "loft_cup"
+
+[sub_resource type="Resource" id="sp_k4_crawl"]
+script = ExtResource("s_spawn")
+platform_id = "k4_loft"
+scene = ExtResource("sc_crawl")
+along_m = 1.0
+group = "loft_crawl"
+
 ; Task 3c-iii-a2-1: the pre-boss 찜기 (map01_kitchen_preboss, the same id, def and rules as in 3c-iii-a) now stands on the manager's desk, on a 부르스타
 ; (the def's burner part), 11.3 m along the 22.7 m desk top (its middle). The kitchen's first 찜기 and first respawn point: W on the lid
 ; heals once, saves, and a death after it puts him back on the lid, on the desk. kitchen_preboss_start is a debug-only start (--start-at, never a
@@ -2593,7 +2628,7 @@ debug_only = true
 script = ExtResource("s_section")
 id = "kitchen_k4"
 platforms = Array[ExtResource("s_plat")]([SubResource("plat_k4_floor"), SubResource("plat_k4_rim_1"), SubResource("plat_k4_rim_2"), SubResource("plat_k4_rim_3"), SubResource("plat_k4_boxes"), SubResource("plat_k4_shelf"), SubResource("plat_k4_stairs_r"), SubResource("plat_k4_cab_1"), SubResource("plat_k4_cab_2"), SubResource("plat_k4_cab_3"), SubResource("plat_k4_cab_4"), SubResource("plat_k4_loft"), SubResource("plat_k4_binder_1"), SubResource("plat_k4_binder_2"), SubResource("plat_k4_binder_3"), SubResource("plat_k4_binder_4"), SubResource("plat_k4_binder_5"), SubResource("plat_k4_binder_6"), SubResource("plat_k4_binder_7"), SubResource("plat_k4_desk"), SubResource("plat_k4_loft_box_1"), SubResource("plat_k4_loft_box_2"), SubResource("plat_k4_loft_shelf"), SubResource("plat_k4_loft_end")])
-spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k4_curtain"), SubResource("sp_k4_fryer"), SubResource("sp_k4_loft"), SubResource("sp_k4_nest"), SubResource("sp_k4_rat"), SubResource("sp_k4_dish"), SubResource("sp_k4_trap"), SubResource("sp_k4_crumb")])
+spawns = Array[ExtResource("s_spawn")]([SubResource("sp_k4_curtain"), SubResource("sp_k4_fryer"), SubResource("sp_k4_loft"), SubResource("sp_k4_nest"), SubResource("sp_k4_rat"), SubResource("sp_k4_dish"), SubResource("sp_k4_trap"), SubResource("sp_k4_crumb"), SubResource("sp_k4_glue_shelf"), SubResource("sp_k4_glue_box"), SubResource("sp_k4_cup"), SubResource("sp_k4_crawl")])
 fixtures = Array[ExtResource("s_fix")]([SubResource("fx_k4_stapler")])
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_k4_debug"), SubResource("cp_preboss_debug")])
 jjigi = Array[ExtResource("s_jj")]([SubResource("jj_preboss")])

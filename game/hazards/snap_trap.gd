@@ -160,6 +160,8 @@ func _sets_off(body: Node3D) -> bool:
 		var at: Vector3 = body.global_position if body.is_inside_tree() else body.position
 		var half_h: Variant = body.get("body_half_height")
 		var feet: float = at.y - (float(half_h) if half_h != null else 0.32)
+		if at.y + (at.y - feet) < floor_y():
+			return false # wholly under the floorboards (the crawl space)
 		return absf(at.x - center_x()) <= half_length() + def.body_half_width_m and feet < top_y() + _cm(def.trigger_margin_cm)
 	return false
 

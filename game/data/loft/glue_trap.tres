@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/glue_trap_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/stick_def.gd" id="2_stick"]
+
+; Task 3c-iii-a2-6: the glue boards on the loft's ledges. Sizes are real centimetres 🔍, every other number is 🟡 until a playtest.
+
+[sub_resource type="Resource" id="glue"]
+script = ExtResource("2_stick")
+wiggle_required = 16
+enemy_hits_required = 99
+timeout_s = 12.0
+rearm_s = 0.0
+
+[resource]
+script = ExtResource("1_def")
+length_cm = 15.0
+depth_cm = 20.0
+thickness_cm = 0.3
+board_color = Color(0.8, 0.66, 0.38, 1)
+glue_color = Color(0.92, 0.86, 0.6, 1)
+fur_color = Color(0.34, 0.3, 0.29, 1)
+stick = SubResource("glue")
+feet_window_m = 0.15
+rat_hold_s = 5.0
+alert_range_m = 35.0
