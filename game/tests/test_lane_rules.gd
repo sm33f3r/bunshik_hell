@@ -27,6 +27,12 @@ func after_each() -> void:
 	_nodes.clear()
 
 
+## The runner starts a suite before the root is in the tree: run alone, nodes added to it had no global transforms (in a full run an earlier
+## suite had already waited a frame). Every test that builds something waits one first.
+func _in_tree() -> void:
+	await tree.process_frame
+
+
 func _data() -> PrologueDataScript:
 	return load("res://data/prologue/prologue.tres") as PrologueDataScript
 
@@ -78,6 +84,7 @@ func test_decor_z_puts_a_piece_just_outside_the_lane() -> void:
 
 
 func test_the_validator_lists_a_leg_in_the_lane_and_accepts_one_behind() -> void:
+	await _in_tree()
 	var root: Node3D = Node3D.new()
 	tree.root.add_child(root)
 	_nodes.append(root)
@@ -92,6 +99,7 @@ func test_the_validator_lists_a_leg_in_the_lane_and_accepts_one_behind() -> void
 
 
 func test_a_foreground_piece_is_allowed_only_in_front_and_low() -> void:
+	await _in_tree()
 	var root: Node3D = Node3D.new()
 	tree.root.add_child(root)
 	_nodes.append(root)
@@ -104,6 +112,7 @@ func test_a_foreground_piece_is_allowed_only_in_front_and_low() -> void:
 
 
 func test_a_mesh_that_is_a_colliders_picture_is_not_decor() -> void:
+	await _in_tree()
 	var root: Node3D = Node3D.new()
 	tree.root.add_child(root)
 	_nodes.append(root)
@@ -122,6 +131,7 @@ func test_a_mesh_that_is_a_colliders_picture_is_not_decor() -> void:
 
 
 func test_hazards_and_enemies_are_not_decor() -> void:
+	await _in_tree()
 	var root: Node3D = Node3D.new()
 	tree.root.add_child(root)
 	_nodes.append(root)
@@ -135,6 +145,7 @@ func test_hazards_and_enemies_are_not_decor() -> void:
 # --- The real scenes -----------------------------------------------------------------------------------
 
 func test_no_table_or_chair_leg_of_map_1_is_in_the_lane() -> void:
+	await _in_tree()
 	var builder: SectionBuilderScript = _built_map()
 	var found: Array[String] = LaneRulesScript.offenders(builder, _lane_depth())
 	check(found.is_empty(), "offenders: " + "\n".join(found))
@@ -150,6 +161,7 @@ func test_no_table_or_chair_leg_of_map_1_is_in_the_lane() -> void:
 
 
 func test_every_table_has_two_legs_and_every_chair_step_one_all_behind() -> void:
+	await _in_tree()
 	var builder: SectionBuilderScript = _built_map()
 	var tables: int = 0
 	var seats: int = 0
@@ -168,6 +180,7 @@ func test_every_table_has_two_legs_and_every_chair_step_one_all_behind() -> void
 
 
 func test_the_legs_do_not_change_what_is_solid() -> void:
+	await _in_tree()
 	var builder: SectionBuilderScript = _built_map()
 	for node_name: Variant in builder.platform_nodes:
 		var body: StaticBody3D = builder.platform_nodes[node_name] as StaticBody3D
@@ -179,6 +192,7 @@ func test_the_legs_do_not_change_what_is_solid() -> void:
 
 
 func test_the_prologue_set_has_nothing_in_the_lane_that_is_not_solid() -> void:
+	await _in_tree()
 	var set_node: PrologueSetScript = _built_set()
 	var limit: float = _data().counter_top_y - LaneRulesScript.FRONT_CLEARANCE_M
 	var found: Array[String] = LaneRulesScript.offenders(set_node, _lane_depth(), limit)
