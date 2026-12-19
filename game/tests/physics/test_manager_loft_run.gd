@@ -2,7 +2,7 @@ extends "res://tests/map1_base.gd"
 ## Task 3c-iii-a2-1 (the manager's office loft) in the real room, with real input: the skimmer's flick onto the shelf, up the
 ## filing cabinet onto the loft, up the binders onto the desk, the pre-boss 찜기 used from its lid (and death after it puts him back on the lid),
 ## a fall to the floor past the fryer climbing back up to rim 3 by the boxes, the one-way drop off the loft's right end into the empty arena,
-## and the staging's rocking standing still while a menu pauses the game. The map is opened on the kitchen_k4_start state (the way
+## and (a2-7) the desk shaking every 2, 3 or 4 s while he is in the loft, with slippery splats around him. The map is opened on the kitchen_k4_start state (the way
 ## --start-at sets it up); a teleport only puts him at the start of a test. Cleanup: the room, the music and every sound, the held
 ## buttons, the temporary save.
 
@@ -283,32 +283,104 @@ func test_the_hole_behind_the_rats_nest_drops_him_into_the_empty_arena_unhurt_an
 	print("      [a2-3] the hole: %.1f m down, landed at x=%.2f (the hole is %.2f..%.2f)" % [wall.top - lane.top, player.global_position.x, wall.right, end.left])
 
 
-# --- The staging -----------------------------------------------------------------------------------
+# --- The shake and the splatter ---------------------------------------------------------------------
 
-func test_the_rocking_runs_on_the_loft_and_stands_still_while_a_menu_pauses_the_game() -> void:
+func test_standing_in_the_loft_a_shake_drops_splats_around_him_and_a_splat_makes_him_slide() -> void:
 	await open_k4()
 	fryer().right_hand.set_enabled(false)
 	fryer().right_hand.release_all()
 	await put_on("k4_loft", 6.0)
 	var l: LoftScript = loft()
 	check(l != null and l.is_inside_tree(), "the loft is built with the section")
-	await frames(60)
-	var before: float = l.clock
+	check(await until(func() -> bool: return l.events > 0, 300), "within 4 s the desk shakes (an event) while he stands in the loft")
+	check(await until(func() -> bool: return not l.splats.is_empty(), 10), "and drops fall: " + describe())
+	var radius: float = l.def.splat_radius_cm * l.m_per_cm
+	var floor_top: float = plat("k4_loft").top
+	for splat: Node in l.splats:
+		check(absf((splat as Node3D).global_position.x - player.global_position.x) <= radius + 0.5, "every drop is within %.1f m of him" % radius)
+		check(absf((splat as Node3D).global_position.y - floor_top) < 0.05, "on the loft floor he stands on")
+	check(await until(func() -> bool: return l.splats.any(func(s: Node) -> bool: return s.landed), 60), "the drops land")
+	check_eq(hearts(), 14, "no damage")
+	# Off the splats he walks at once (measured with the loft off, so no new drops come); on one he cannot get going.
+	l.set_enabled(false)
+	await land_at(plat("k4_loft").left + 30.0, floor_top + 0.4)
+	Input.action_press("move_right")
 	await frames(30)
-	check(l.clock > before, "it rocks while the game runs (clock %.2f -> %.2f)" % [before, l.clock])
-	await tap("pause")
-	await frames(2)
-	check(tree.paused, "the pause menu is open")
-	var frozen: Vector2 = l.rock_offset()
-	var clock: float = l.clock
-	var legs: float = l.piece_node("man_shin_1").rotation.z
-	await frames(300)
-	check_eq(l.clock, clock, "300 frames of the menu: the clock did not move")
-	check_eq(l.rock_offset(), frozen, "the sofa did not move")
-	check_eq(l.piece_node("man_shin_1").rotation.z, legs, "and the legs did not swing")
-	await tap("ui_cancel")
-	await until(func() -> bool: return not tree.paused, 60)
-	await frames(30)
-	check(l.clock > clock, "unpaused, it carries on")
-	# Nothing of the rocking touches him: no damage, no push.
+	Input.action_release("move_right")
+	var free_run: float = player.global_position.x - (plat("k4_loft").left + 30.0)
+	check(free_run > 1.0, "on the bare floor he walks off at once (%.2f m in half a second)" % free_run)
+	# A splat right under him, a real one made by the loft.
+	var surface: Dictionary = l.surface_of(player.global_position.x, feet_y())
+	var made: Array = l.burst(surface, player.global_position.x)
+	check(not made.is_empty(), "a burst around him")
+	var under: Node3D = made[0] as Node3D
+	l.set_enabled(true)
+	await land_at(under.centre_x, floor_top + 0.4)
+	check(await until(func() -> bool: return under.landed, 60), "it landed")
+	var start_x: float = player.global_position.x
+	Input.action_press("move_right")
+	await frames(20)
+	Input.action_release("move_right")
+	var slide: float = absf(player.global_position.x - start_x)
+	check(slide < free_run * 0.5, "on the splat he hardly gets going (%.2f m, on bare floor %.2f m in 30 frames)" % [slide, free_run])
 	check_eq(hearts(), 14, "and it never hurt")
+
+
+func test_standing_on_the_desk_through_a_shake_keeps_him_on_it_and_the_steamer_stays() -> void:
+	await open_k4()
+	fryer().right_hand.set_enabled(false)
+	fryer().right_hand.release_all()
+	var desk: LayoutGeometryScript.Placed = plat("k4_desk")
+	await put_on("k4_desk", 0.5)
+	check(on_top_of("k4_desk"), "on the desk: " + describe())
+	var l: LoftScript = loft()
+	var s: Node3D = steamer()
+	var steamer_at: Vector3 = s.global_position
+	var events: int = l.events
+	var shook: bool = false
+	var held: bool = true
+	for i: int in 500:
+		await tree.physics_frame
+		if l.shake_t >= 0.0:
+			shook = true
+		if not on_top_of("k4_desk"):
+			held = false
+	check(shook and l.events >= events + 2, "it shook %d times in about 8 s" % (l.events - events))
+	check(held, "he never left the desk's top through the shakes: " + describe())
+	check_eq(s.global_position, steamer_at, "the 찜기 did not move")
+	check(l.splats.size() > 0, "drops fell")
+	for splat: Node in l.splats:
+		check(absf((splat as Node3D).global_position.y - desk.top) < 0.05, "on the desk's top")
+	check_eq(hearts(), 14, "no damage")
+
+
+func test_a_death_clears_the_splats_and_a_new_life_starts_its_own_timeline() -> void:
+	await open_k4()
+	fryer().right_hand.set_enabled(false)
+	fryer().right_hand.release_all()
+	await put_on("k4_loft", 6.0)
+	var l: LoftScript = loft()
+	check(await until(func() -> bool: return l.splats.size() >= 3, 600), "splats lie around him")
+	check(tree.get_nodes_in_group("loft_splats").size() >= 3, "they are in the room")
+	gs.call("take_damage", 14)
+	check(await until(func() -> bool: return state() == "dead", 30), "he died")
+	check(await until(func() -> bool: return state() != "dead" and hearts() == 14, 300), "and came back")
+	await frames(10)
+	var fresh: LoftScript = loft()
+	check(fresh != null and fresh != l, "a new loft stands for the new life")
+	check(not is_instance_valid(l) or l.is_queued_for_deletion(), "the old one is gone")
+	check_eq(tree.get_nodes_in_group("loft_splats").size(), 0, "no splat of the old life is left")
+	check(fresh != null and fresh.splats.is_empty() and fresh.events == 0, "and the new one starts clean")
+
+
+func test_outside_the_loft_no_shake_and_no_splat_while_the_game_runs() -> void:
+	await open_k4()
+	fryer().right_hand.set_enabled(false)
+	fryer().right_hand.release_all()
+	var l: LoftScript = loft()
+	var loft_p: LayoutGeometryScript.Placed = plat("k4_loft")
+	check(player.global_position.x < loft_p.left - 1.0, "he starts before the loft: " + describe())
+	await frames(600)
+	check_eq(l.events, 0, "10 s outside: no event")
+	check(l.splats.is_empty() and tree.get_nodes_in_group("loft_splats").is_empty(), "no splat")
+	check_eq(l.shake_offset_m(), 0.0, "the desk is still")

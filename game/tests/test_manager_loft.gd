@@ -1,10 +1,10 @@
 extends "res://tests/base_test.gd"
 ## Task 3c-iii-a2-1 (the manager's office loft: the shelf route is required, the pre-boss 찜기 on the manager's desk on a 부르스타, the
-## manager and an employee behind a folding screen, the one-way drop toward the arena), fast checks on fresh instances (no autoload): the
+## folding screen and an empty sofa (a2-7 took the two figures away), the one-way drop toward the arena), fast checks on fresh instances (no autoload): the
 ## route is required (and the graph fails without the flick), the floor past the fryer can climb back to rim 3, every rise is within a safe
 ## jump, the 찜기 on the desk passes the checks, the temporary step is flagged and the only way up to the desk, the drop is one way, the staging
-## (whole bodies behind the screen, only legs and feet showing, nothing in the lane, no collider, no text), the rocking is data-driven and
-## stands still when switched off. Real input / real physics: physics/test_manager_loft_run.gd.
+## (no figure behind the screen, nothing in the lane, no collider, no text). The desk shake and the splatter: tests/test_loft_splatter.gd.
+## Real input / real physics: physics/test_manager_loft_run.gd.
 
 const MapFlowScript := preload("res://maps/layout/map_flow.gd")
 const MapLayoutScript := preload("res://maps/layout/map_layout.gd")
@@ -356,71 +356,50 @@ func test_the_drop_off_the_loft_is_one_way_into_about_15_m_of_empty_floor_and_th
 
 # --- Idea 3: the staging ------------------------------------------------------------------------------------
 
-func test_the_staging_data_passes_and_catches_a_foot_from_nowhere_a_body_in_the_open_and_a_piece_in_the_lane() -> void:
+func test_the_staging_data_passes_and_catches_a_piece_in_the_lane_and_a_figure_that_came_back() -> void:
 	var def: LoftDefScript = _def()
 	check(def.staging_problems().is_empty(), "the data passes: " + str(def.staging_problems()))
-	# A foot with no body: the manager's torso removed.
-	var headless: LoftDefScript = def.duplicate(true) as LoftDefScript
-	var kept: Array[PieceDefScript] = []
-	for piece: PieceDefScript in headless.pieces:
-		if not (piece.owner == "manager" and piece.tag == "torso"):
-			kept.append(piece)
-	headless.pieces = kept
-	check("manager: no torso" in " ".join(headless.staging_problems()), "legs without a body are caught")
-	# A head outside the screen.
-	var open: LoftDefScript = def.duplicate(true) as LoftDefScript
-	for piece: PieceDefScript in open.pieces:
-		if piece.id == "emp_head":
-			piece.pos_cm.x = 400.0
-	check("not hidden by the screen" in " ".join(open.staging_problems()), "a body part in the open is caught")
 	# A piece in the lane.
 	var lane: LoftDefScript = def.duplicate(true) as LoftDefScript
-	for piece: PieceDefScript in lane.pieces:
-		if piece.id == "shoe_m1":
-			piece.pos_cm.z = 2.0
+	lane.pieces[0].pos_cm.z = 2.0
+	lane.pieces[0].size_cm.z = 10.0
 	check("character lane" in " ".join(lane.staging_problems()), "a piece in the lane is caught")
-	# No rocking.
+	# A head back behind the screen.
+	var figure: LoftDefScript = def.duplicate(true) as LoftDefScript
+	figure.pieces[0].tag = "head"
+	check("nobody sits behind the screen" in " ".join(figure.staging_problems()), "a figure's piece is caught")
+	# No desk piece to shake.
 	var still: LoftDefScript = def.duplicate(true) as LoftDefScript
-	still.rock_amp_cm = 0.0
-	check("rocking" in " ".join(still.staging_problems()), "no amplitude is caught")
+	for piece: PieceDefScript in still.pieces:
+		piece.shakes = false
+	check("no desk piece shakes" in " ".join(still.staging_problems()), "a desk that cannot shake is caught")
 
 
-func test_two_adults_whole_bodies_behind_the_screen_and_only_their_legs_and_feet_stick_out() -> void:
+func test_no_figure_leg_shoe_clothes_or_rocking_is_left_and_the_sofa_screen_and_clutter_stay() -> void:
 	var def: LoftDefScript = _def()
-	var screen: Rect2 = def.screen_box_cm()
-	var right_end: float = screen.position.x + screen.size.x
-	check(def.pieces_tagged("screen").size() >= 4, "a folding screen of several panels")
-	var report: String = ""
-	for who: String in ["manager", "employee"]:
-		for tag: String in ["head", "torso", "arm"]:
-			check(not def.pieces_tagged(tag, who).is_empty(), "%s has a %s behind the screen" % [who, tag])
-		var count: int = 0
-		for piece: PieceDefScript in def.pieces:
-			if piece.owner != who or piece.tag in ["shoe", "clothes"]:
-				continue
-			count += 1
-			var visible: bool = piece.x_range().y > right_end
-			if piece.tag in ["head", "torso", "arm"]:
-				check(not visible, "%s: '%s' is hidden" % [who, piece.id])
-			if visible:
-				check(piece.tag in ["thigh", "shin", "foot"], "%s: only legs and feet show (%s)" % [who, piece.id])
-		var shown: int = 0
-		for piece: PieceDefScript in def.pieces_tagged("foot", who):
-			if piece.x_range().y > right_end:
-				shown += 1
-		check_eq(shown, 2, "%s: both feet stick out" % who)
-		report += " %s: %d body pieces," % [who, count]
-	# The legs: the manager's in slacks and socks, the employee's in kitchen-uniform trousers.
-	check(def.pieces_tagged("shin", "manager")[0].color != def.pieces_tagged("shin", "employee")[0].color, "the two pairs of trousers differ")
-	check(def.pieces_tagged("foot", "manager")[0].color.v > 0.4 and def.pieces_tagged("foot", "employee")[0].color.v > 0.8, "grey socks, white socks")
-	check(def.pieces_tagged("shoe").size() == 4 and def.pieces_tagged("clothes").size() >= 4, "shoes kicked off, clothes dropped on the floor")
-	for piece: PieceDefScript in def.pieces_tagged("shoe") + def.pieces_tagged("clothes"):
-		check(piece.y_range().y < 15.0 and piece.y_range().x > -0.01, "'%s' lies on the floor" % piece.id)
-	print("      [a2-1] staging:%s %d pieces in all; screen %.0f..%.0f cm, %.0f cm tall; legs show past x=%.0f cm" % [
-		report, def.pieces.size(), screen.position.x, right_end, screen.position.y, right_end])
+	for tag: String in ["head", "torso", "arm", "thigh", "shin", "foot", "shoe", "clothes"]:
+		check_eq(def.pieces_tagged(tag).size(), 0, "no '%s' piece" % tag)
+	for piece: PieceDefScript in def.pieces:
+		for word: String in ["emp_", "man_", "shoe", "cl_"]:
+			check(not piece.id.begins_with(word), "'%s' is not a figure's piece" % piece.id)
+	check(def.pieces_tagged("screen").size() >= 4, "the folding screen is still there")
+	check(def.pieces_tagged("sofa").size() >= 4, "the sofa is still there")
+	check(def.pieces_tagged("clutter").size() >= 40, "the office clutter is still there")
+	check(def.pieces_tagged("furniture").size() >= 20, "the furniture is still there")
+	var names: Array[String] = []
+	for prop: Dictionary in def.get_property_list():
+		names.append(str(prop["name"]))
+	for gone: String in ["rock_period_s", "rock_amp_cm", "rock_bob_cm", "leg_lag_s"]:
+		check(not names.has(gone), "'%s' is gone from the data" % gone)
+	for prop: Dictionary in PieceDefScript.new().get_property_list():
+		check(not str(prop["name"]) in ["rocks", "swing_deg", "pivot_cm", "owner"], "no '%s' on a piece" % prop["name"])
+	var loft: LoftScript = _loft()
+	for piece: PieceDefScript in def.pieces:
+		check(loft.piece_node(piece.id) != null, "'%s' is built" % piece.id)
+	check_eq(loft.piece_node("sofa_seat").get_parent(), loft, "the sofa does not rock: it stands on the loft")
 
 
-func test_nothing_of_the_loft_is_solid_text_or_in_the_lane_and_the_legs_are_not_standable() -> void:
+func test_nothing_of_the_loft_is_solid_text_or_in_the_lane() -> void:
 	await tree.process_frame
 	var loft: LoftScript = _loft()
 	tree.root.add_child(loft)
@@ -438,7 +417,7 @@ func test_nothing_of_the_loft_is_solid_text_or_in_the_lane_and_the_legs_are_not_
 			bodies += 1
 		if node is Label3D or node is AudioStreamPlayer or node is AudioStreamPlayer3D:
 			labels += 1
-	check_eq(bodies, 0, "no collider anywhere: nothing traps him and no foot is standable")
+	check_eq(bodies, 0, "no collider anywhere: nothing traps him")
 	check_eq(labels, 0, "no text and no sound")
 	check(loft.get_node_or_null("SteamGlow") != null, "the steam glow is there")
 	# Everything stands behind the lane.
@@ -480,80 +459,3 @@ func test_the_loft_is_a_section_piece_built_with_the_section_that_can_be_switche
 	check(absf(loft.global_position.x - p.left) < 0.001 and absf(loft.global_position.y - p.top) < 0.001, "its origin is the loft floor's left end")
 	check(loft.is_in_group("hazards"), "it is a hazard-group piece like the curtain and the fryer")
 	check(builder.process_mode == Node.PROCESS_MODE_PAUSABLE, "the builder pauses with the game")
-
-
-# --- The rocking ----------------------------------------------------------------------------------------
-
-func test_the_rocking_is_slow_rhythmic_and_follows_the_data() -> void:
-	var def: LoftDefScript = _def()
-	var loft: LoftScript = _loft()
-	check(absf(loft.rock_offset().x) < 0.0001, "it starts at rest")
-	var xs: Array[float] = []
-	for i: int in 400:
-		loft.step(1.0 / 60.0)
-		xs.append(loft.rock_offset().x)
-	var lo: float = xs.min()
-	var hi: float = xs.max()
-	var amp_m: float = def.rock_amp_cm * _m()
-	check(absf(hi - amp_m) < 0.02 * amp_m and absf(lo + amp_m) < 0.02 * amp_m, "it slides +/- %.2f cm (%.3f m): %.3f..%.3f" % [def.rock_amp_cm, amp_m, lo, hi])
-	# The period: the time between two upward zero crossings.
-	var crossings: Array[int] = []
-	for i: int in range(1, xs.size()):
-		if xs[i - 1] < 0.0 and xs[i] >= 0.0:
-			crossings.append(i)
-	check(crossings.size() >= 2, "it swings back and forth")
-	if crossings.size() >= 2:
-		var period: float = float(crossings[1] - crossings[0]) / 60.0
-		check(absf(period - def.rock_period_s) < 0.05, "the period is the data's %.2f s (measured %.2f s)" % [def.rock_period_s, period])
-	check(def.rock_period_s >= 2.0, "slow: a swing takes %.1f s" % def.rock_period_s)
-	# The legs swing about their hips, a little behind.
-	var shin: Node3D = loft.piece_node("man_shin_1")
-	check(shin != null and shin.name.begins_with("Pivot_"), "a leg hangs on its hip's pivot")
-	var angles: Array[float] = []
-	for i: int in 200:
-		loft.step(1.0 / 60.0)
-		angles.append(shin.rotation.z)
-	check(angles.max() > 0.0 and angles.min() < 0.0 and angles.max() < deg_to_rad(5.0), "the legs swing a few degrees (max %.1f deg)" % rad_to_deg(angles.max()))
-	# A different amplitude and period in the data: different motion.
-	var other: LoftDefScript = def.duplicate(true) as LoftDefScript
-	other.rock_amp_cm = 6.0
-	other.rock_period_s = 5.0
-	var loft2: LoftScript = _loft(other)
-	loft2.apply_at(1.25)
-	check(absf(loft2.rock_offset().x - 6.0 * _m()) < 0.001, "a quarter of a 5 s period at 6 cm: %.3f m" % loft2.rock_offset().x)
-	loft2.apply_at(0.0)
-	check(absf(loft2.rock_offset().x) < 0.001, "and at rest at the start of the period")
-
-
-func test_the_rocking_stands_still_when_switched_off_or_the_game_is_paused() -> void:
-	var loft: LoftScript = _loft()
-	for i: int in 100:
-		loft.step(1.0 / 60.0)
-	var before: Vector2 = loft.rock_offset()
-	var clock: float = loft.clock
-	check(before.x != 0.0, "it was moving")
-	loft.set_enabled(false)
-	for i: int in 300:
-		loft.step(1.0 / 60.0)
-	check_eq(loft.rock_offset(), before, "switched off: nothing moves")
-	check_eq(loft.clock, clock, "and its clock stands still")
-	loft.set_enabled(true)
-	for i: int in 30:
-		loft.step(1.0 / 60.0)
-	check(loft.rock_offset() != before, "on again: it carries on from where it stopped")
-	# In a tree, a paused game does not call its physics step.
-	await tree.process_frame
-	var in_tree: LoftScript = _loft()
-	tree.root.add_child(in_tree)
-	in_tree.process_mode = Node.PROCESS_MODE_PAUSABLE
-	await tree.physics_frame
-	await tree.physics_frame
-	tree.paused = true
-	var held: float = in_tree.clock
-	for i: int in 20:
-		await tree.physics_frame
-	tree.paused = false
-	check_eq(in_tree.clock, held, "paused: the clock does not run")
-	await tree.physics_frame
-	await tree.physics_frame
-	check(in_tree.clock > held, "unpaused: it runs again")
