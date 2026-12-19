@@ -127,6 +127,11 @@ func wiggle(times: int) -> void:
 		await frames(2)
 
 
+## Beside the cup, `dir` -1 on its left, +1 on its right: the spot W works from.
+func beside_x(c: CupScript, dir: float) -> float:
+	return c.global_position.x + dir * (c.rim_width() * 0.5 + c.def.body_half_width_m + 0.1)
+
+
 func hold_rat(x: float, y: float) -> RatScript:
 	var r: RatScript = rat()
 	r.set_enabled(false)
@@ -167,9 +172,9 @@ func test_the_rat_is_stuck_on_the_shelf_board_for_five_seconds() -> void:
 	var board: GlueScript = board_on("k4_loft_shelf")
 	check(board != null, "a board on the low shelf")
 	await stand_on_loft(plat("k4_loft").left + 2.0)
-	var r: RatScript = rat()
-	r.position = Vector3(board.global_position.x, plat("k4_loft_shelf").top, 0.0)
+	var r: RatScript = hold_rat(board.global_position.x, plat("k4_loft_shelf").top) # (it would hop down off the shelf to go home: it is set down on the board still)
 	check(await until(func() -> bool: return r.is_glued(), 30), "it landed on the board and is held")
+	r.set_enabled(true)
 	var at: Vector3 = r.position
 	await frames(60 * 4)
 	check(r.is_glued() and r.position.distance_to(at) < 0.1, "four seconds on, still there")
@@ -181,16 +186,17 @@ func test_under_the_cup_he_waits_out_a_chase() -> void:
 	await open_k4()
 	var c: CupScript = cup()
 	check(c != null, "the cup is on the loft floor")
-	var r: RatScript = hold_rat(c.global_position.x + 8.0, loft_top())
-	await stand_on_loft(c.global_position.x - 0.3)
+	var r: RatScript = hold_rat(c.global_position.x - 8.0, loft_top()) # (on the open floor under the desk: the boxes are on the cup's other side)
+	await stand_on_loft(beside_x(c, -1.0))
+	var entry_x: float = player.global_position.x
 	r.set_enabled(true)
 	check(await until(func() -> bool: return r.mode == RatScript.Mode.CHASE, 60), "it chases him")
 	r.set_enabled(false)
-	r.position.x = c.global_position.x + 9.0
+	r.position.x = c.global_position.x - 9.0
 	r.set_enabled(true)
 	await tap("look_up")
 	await frames(2)
-	check(c.is_hiding() and player.get("held_by") == c, "W ducks under it")
+	check(c.is_hiding() and player.get("held_by") == c, "W beside it ducks him under it")
 	check_eq(r.mode, RatScript.Mode.SNIFF, "it sniffs about")
 	check(await until(func() -> bool: return r.mode == RatScript.Mode.HOME, 60 * 7), "and gives up: mode %d" % r.mode)
 	check_eq(hearts(), 14, "untouched")
@@ -198,15 +204,16 @@ func test_under_the_cup_he_waits_out_a_chase() -> void:
 	await tap("look_up")
 	await frames(10)
 	check(not c.is_hiding() and player.get("held_by") == null and player.get("grounded"), "W again: out")
+	check(player.global_position.x < c.global_position.x - c.rim_width() * 0.5 and absf(player.global_position.x - entry_x) < 0.5, "beside the cup on the side he went in from (x %.2f, in at %.2f)" % [player.global_position.x, entry_x])
 
 
 func test_a_close_rat_flips_the_cup() -> void:
 	await open_k4()
 	var c: CupScript = cup()
-	var r: RatScript = hold_rat(c.global_position.x + 30.0, loft_top())
-	await stand_on_loft(c.global_position.x)
-	r.position.x = c.global_position.x + r.half_length() + 1.5
-	r.facing = -1.0
+	var r: RatScript = hold_rat(c.global_position.x - 30.0, loft_top())
+	await stand_on_loft(beside_x(c, -1.0))
+	r.position.x = c.global_position.x - 3.8 # (1.9 m from the cup's rim, left of him, on the open floor)
+	r.facing = 1.0
 	r.set_enabled(true)
 	Input.action_press("look_up")
 	await frames(3)

@@ -287,7 +287,7 @@ func test_the_home_is_before_the_hole_inside_the_guard_radius_and_the_nest_is_on
 	check(absf(rat.leash_right - rat.home.x) < 0.001, "home is the end of its leash: it never goes nearer the hole")
 	check(rat.is_home() and rat.guard_active(), "at home the guard is up")
 	check(absf(rat.home.x - rat.hole_center()) <= rat.guard_radius(), "home is within the guard radius (%.2f m) of the hole (%.2f m from it)" % [rat.guard_radius(), absf(rat.home.x - rat.hole_center())])
-	check(rat.leash_left >= wall.right - 0.01 and rat.leash_left < _plat("k4_loft_box_2").left, "its leash still reaches left over the boxes to the desk's pocket wall (%.2f)" % rat.leash_left)
+	check(absf(rat.leash_left - (loft.left + rat.half_length())) < 0.01 and rat.leash_left < wall.left, "its leash reaches left over the boxes and up to the binder steps, to the loft's end less half its body (%.2f; the first binder step is at %.2f)" % [rat.leash_left, wall.left])
 	check(rat.facing < 0.0 and rat.guard_facing() < 0.0, "it faces the loft, away from the hole")
 	var jump: float = JumpReachScript.new(_tuning(), load(MapFlowScript.WHEEL_DEF_PATH), _m()).jump_height
 	check((_plat("k4_loft_box_1").top - _plat("k4_loft").top) < jump and (_plat("k4_loft_box_2").top - _plat("k4_loft_box_1").top) < jump, "every box is within a jump of the one below (he can climb them too)")
@@ -342,14 +342,22 @@ func test_a_solid_thing_between_blocks_its_sight() -> void:
 	check(not RatScript.segment_hits_box(Vector2(0, 0), Vector2(3, 0), 4.0, 5.0, -1.0, 1.0), "and short of it")
 
 
-func test_the_binder_steps_and_the_desk_hide_him_from_the_pocket() -> void:
+func test_the_stack_hides_its_lower_steps_but_what_he_stands_on_never_hides_him() -> void:
 	var rat: RatScript = _rat()
+	rat.mode = RatScript.Mode.CHASE
+	var pocket: float = _plat("k4_binder_7").right + 3.0
+	rat.position.x = pocket
 	var binder: LayoutGeometryScript.Placed = _plat("k4_binder_2")
-	var on_steps: Vector3 = Vector3(binder.left + 0.5, binder.top + 0.32, 0.0)
-	rat.position.x = rat.leash_left + 3.0
-	check(not rat.sees(_him(on_steps)), "he is on the binder steps, the rat is in the pocket under the desk: the stack is between them")
+	check(not rat.sees(_him(Vector3(binder.left + 0.5, binder.top + 0.32, 0.0))), "he is on a low binder step, the rat is in the pocket under the desk: the taller steps are between them")
+	var top: LayoutGeometryScript.Placed = _plat("k4_binder_7")
+	check(rat.sees(_him(Vector3(top.left + 0.5, top.top + 0.32, 0.0))), "he is on the top step: the step he stands on is not a wall between him and it")
 	var desk: LayoutGeometryScript.Placed = _plat("k4_desk")
-	check(not rat.sees(_him(Vector3(desk.left + 5.0, desk.top + 0.32, 0.0))), "he is on the desk (the slab is over it): not seen")
+	check(rat.sees(_him(Vector3(desk.left + 5.0, desk.top + 0.32, 0.0))), "he is on the desk (within its window): the slab he stands on is not a wall; the fire is what keeps it off")
+	# What he does not stand on still is a wall: a box between the rat and him on the floor behind it.
+	var box1: LayoutGeometryScript.Placed = _plat("k4_loft_box_1")
+	var behind: Him = _him(Vector3(box1.left - 2.0, _plat("k4_loft").top + 0.32, 0.0))
+	rat.position.x = _plat("k4_loft_box_2").right + 4.0
+	check(not rat.sees(behind), "he is on the floor behind the loft boxes: they are a wall (a box he does not stand on)")
 
 
 func test_spotting_him_starts_the_chase() -> void:

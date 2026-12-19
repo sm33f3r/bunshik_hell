@@ -2572,7 +2572,7 @@ along_m = 75.8
 group = "loft_rat"
 
 ; Task 3c-iii-a2-6: two GLUE BOARDS (15 x 20 cm) on the ledges (the low shelf's top at 330 cm along the loft, the first loft box's top at 256 cm), an
-; overturned PAPER CUP on the loft floor at 293 cm (between the boxes and the stapler), and the CRAWL PASSAGE under the floorboards (from the top cabinet
+; overturned PAPER CUP on the loft floor (a2-8: at 208 cm, on the open floor between the desk's end and the snap trap; it was at 293 cm, between the boxes and the stapler, where a solid cup would stand in the way of the stapler's push and the flick before it), and the CRAWL PASSAGE under the floorboards (from the top cabinet
 ; step to a lip at the hole's far edge). ProgressGraph.passage_problems checks the passage; the boards and the cup are never part of the way on.
 
 [sub_resource type="Resource" id="sp_k4_glue_shelf"]
@@ -2593,7 +2593,7 @@ group = "loft_glue_box"
 script = ExtResource("s_spawn")
 platform_id = "k4_loft"
 scene = ExtResource("sc_cup")
-along_m = 51.13
+along_m = 36.25
 group = "loft_cup"
 
 [sub_resource type="Resource" id="sp_k4_crawl"]

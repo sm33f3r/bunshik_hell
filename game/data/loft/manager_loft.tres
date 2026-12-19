@@ -8,7 +8,7 @@
 ; the character lane's back edge (z); the loft floor is 172 cm over the kitchen floor, the desk top 74 cm over the loft floor 🔍.
 ; 🟡 every number: the glow, and the staging: a 6 panel folding screen (162 x 170 cm) at x 214..376 and a sofa behind it (150 cm), furniture
 ; only. (Since a2-7 nobody sits on the sofa: the two figures, their legs, shoes, clothes and the rocking are gone.) Everything stands behind
-; the lane (z >= 0). No text anywhere. The desk's pieces (`shakes`) jiggle on every shake event (a2-7); the splatter's numbers are at the end.
+; the lane (z >= 0). No text anywhere. The desk's pieces (`shakes`) jiggle on every shake event (a2-7); the places the shake runs over are at the end.
 
 [sub_resource type="Resource" id="p_wall_back"]
 script = ExtResource("2_piece")
@@ -1158,24 +1158,7 @@ shake_intervals_s = Array[float]([2.0, 3.0, 4.0])
 shake_duration_s = 0.45
 shake_amp_cm = 0.9
 shake_hz = 13.0
-splat_surface_ids = Array[String](["k4_loft", "k4_loft_box_1", "k4_loft_box_2", "k4_binder_1", "k4_binder_2", "k4_binder_3", "k4_binder_4", "k4_binder_5", "k4_binder_6", "k4_binder_7", "k4_desk"])
-splat_feet_window_m = 9.0
-splat_surface_tolerance_m = 0.35
-splat_drops_min = 5
-splat_drops_max = 8
-splat_radius_cm = 12.0
-splat_width_cm_min = 2.2
-splat_width_cm_max = 4.0
-splat_thickness_cm = 0.12
-splat_edge_margin_cm = 1.0
-splat_keepout_margin_cm = 1.0
-splat_drop_height_cm = 10.0
-splat_fall_s = 0.3
-splat_life_s = 8.0
-splat_cap = 24
-splat_evict_fade_s = 0.6
-splat_color = Color(0.97, 0.94, 0.84, 0.7)
-splat_slippery = true
-splat_slip_linger_s = 0.25
-splat_slip_reach_cm = 1.0
+shake_surface_ids = Array[String](["k4_loft", "k4_loft_box_1", "k4_loft_box_2", "k4_binder_1", "k4_binder_2", "k4_binder_3", "k4_binder_4", "k4_binder_5", "k4_binder_6", "k4_binder_7", "k4_desk"])
+shake_feet_window_m = 9.0
+shake_surface_tolerance_m = 0.35
 pieces = Array[ExtResource("2_piece")]([SubResource("p_wall_back"), SubResource("p_cab_body"), SubResource("p_cab_line_8"), SubResource("p_cab_line_18"), SubResource("p_cab_line_28"), SubResource("p_cab_line_38"), SubResource("p_cab_grip_13"), SubResource("p_cab_grip_23"), SubResource("p_cab_grip_33"), SubResource("p_inv_a_0"), SubResource("p_inv_a_1"), SubResource("p_inv_a_2"), SubResource("p_inv_a_3"), SubResource("p_inv_a_4"), SubResource("p_inv_a_5"), SubResource("p_inv_a_6"), SubResource("p_inv_a_7"), SubResource("p_inv_b_0"), SubResource("p_inv_b_1"), SubResource("p_inv_b_2"), SubResource("p_inv_b_3"), SubResource("p_inv_b_4"), SubResource("p_inv_b_5"), SubResource("p_inv_b_6"), SubResource("p_inv_b_7"), SubResource("p_inv_b_8"), SubResource("p_inv_b_9"), SubResource("p_inv_b_10"), SubResource("p_inv_b_11"), SubResource("p_inv_c_0"), SubResource("p_inv_c_1"), SubResource("p_inv_c_2"), SubResource("p_inv_c_3"), SubResource("p_inv_c_4"), SubResource("p_inv_c_5"), SubResource("p_inv_c_6"), SubResource("p_inv_c_7"), SubResource("p_inv_c_8"), SubResource("p_inv_c_9"), SubResource("p_inv_desk_0"), SubResource("p_inv_desk_1"), SubResource("p_inv_desk_2"), SubResource("p_inv_desk_3"), SubResource("p_inv_desk_4"), SubResource("p_inv_desk_5"), SubResource("p_inv_desk_6"), SubResource("p_inv_desk_7"), SubResource("p_inv_desk_8"), SubResource("p_inv_desk_9"), SubResource("p_inv_desk2_0"), SubResource("p_inv_desk2_1"), SubResource("p_inv_desk2_2"), SubResource("p_inv_desk2_3"), SubResource("p_inv_desk2_4"), SubResource("p_inv_desk2_5"), SubResource("p_inv_desk2_6"), SubResource("p_inv_floor_0"), SubResource("p_inv_floor_1"), SubResource("p_inv_floor_2"), SubResource("p_inv_floor_3"), SubResource("p_inv_floor_4"), SubResource("p_inv_floor_5"), SubResource("p_shelf_post_l"), SubResource("p_shelf_post_r"), SubResource("p_shelf_board_35"), SubResource("p_binder_35_0"), SubResource("p_binder_35_1"), SubResource("p_binder_35_2"), SubResource("p_binder_35_3"), SubResource("p_binder_35_4"), SubResource("p_binder_35_5"), SubResource("p_binder_35_6"), SubResource("p_binder_35_7"), SubResource("p_binder_35_8"), SubResource("p_shelf_board_85"), SubResource("p_binder_85_0"), SubResource("p_binder_85_1"), SubResource("p_binder_85_2"), SubResource("p_binder_85_3"), SubResource("p_binder_85_4"), SubResource("p_binder_85_5"), SubResource("p_binder_85_6"), SubResource("p_binder_85_7"), SubResource("p_binder_85_8"), SubResource("p_shelf_board_135"), SubResource("p_binder_135_0"), SubResource("p_binder_135_1"), SubResource("p_binder_135_2"), SubResource("p_binder_135_3"), SubResource("p_binder_135_4"), SubResource("p_binder_135_5"), SubResource("p_binder_135_6"), SubResource("p_binder_135_7"), SubResource("p_binder_135_8"), SubResource("p_cal_paper"), SubResource("p_cal_head"), SubResource("p_cal_v_1"), SubResource("p_cal_v_2"), SubResource("p_cal_v_3"), SubResource("p_cal_v_4"), SubResource("p_cal_v_5"), SubResource("p_cal_h_1"), SubResource("p_cal_h_2"), SubResource("p_cal_h_3"), SubResource("p_cal_h_4"), SubResource("p_cal_pin"), SubResource("p_credenza"), SubResource("p_fax_body"), SubResource("p_fax_tray"), SubResource("p_fax_handset"), SubResource("p_fax_keys"), SubResource("p_bank_a"), SubResource("p_bank_b"), SubResource("p_bank_c"), SubResource("p_bin"), SubResource("p_desk_pedestal"), SubResource("p_desk_drawer_18"), SubResource("p_desk_drawer_38"), SubResource("p_desk_drawer_58"), SubResource("p_desk_leg"), SubResource("p_desk_modesty"), SubResource("p_lamp_base"), SubResource("p_lamp_arm"), SubResource("p_lamp_shade"), SubResource("p_pen_cup"), SubResource("p_screen_0"), SubResource("p_screen_1"), SubResource("p_screen_2"), SubResource("p_screen_3"), SubResource("p_screen_4"), SubResource("p_screen_5"), SubResource("p_sofa_seat"), SubResource("p_sofa_back"), SubResource("p_sofa_arm_l"), SubResource("p_sofa_arm_r"), SubResource("p_sofa_cushion_l"), SubResource("p_sofa_cushion_r")])

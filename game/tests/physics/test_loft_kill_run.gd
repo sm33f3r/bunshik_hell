@@ -260,7 +260,20 @@ func test_stepping_on_the_trap_hurts_two_hearts_pins_him_and_a_wiggle_frees_him(
 	var t: TrapScript = trap()
 	await stand_on_loft(t.left_x() - 1.5)
 	Input.action_press("move_right")
-	check(await until(func() -> bool: return not t.armed, 120), "he walked onto it and it snapped: " + describe())
+	var since: int = -100
+	var snapped: bool = false
+	for i: int in 240: # (the paper cup stands between the desk and the trap: he hops over it, as a player would)
+		await tree.physics_frame
+		if not t.armed:
+			snapped = true
+			break
+		if i - since == 14:
+			Input.action_release("jump")
+		if player.get("grounded") and absf(player.velocity.x) < 1.0 and i - since > 30:
+			Input.action_press("jump")
+			since = i
+	Input.action_release("jump")
+	check(snapped, "he walked onto it and it snapped: " + describe())
 	Input.action_release("move_right")
 	check(t.victim == player and r.alive, "on him, not on the rat")
 	check_eq(hearts(), 10, "2 hearts: 14 -> 10 half-hearts")

@@ -826,10 +826,9 @@ func test_the_graph_catches_a_stapler_over_the_slab_or_off_the_rats_ground() -> 
 	for fixture: Resource in over.section("kitchen_k4").fixtures:
 		fixture.along_m = 60.0 # 344 cm: over the slab
 	check("fall through" in " ".join(_problems(over)), "a stapler over the slab: caught")
-	var away: MapLayoutScript = _layout().duplicate(true) as MapLayoutScript
-	for fixture: Resource in away.section("kitchen_k4").fixtures:
-		fixture.along_m = 8.0 # 46 cm: left of the rat's leash, where it never goes
-	check("not over a place the rat runs to" in " ".join(_problems(away)), "a stapler where the rat never goes: caught")
+	# (a2-8: the rat's leash now reaches the loft's left end, so nothing the layout can place over the loft floor is left of where it runs.)
+	var rat_def: Resource = load("res://data/enemies/loft_rat.tres")
+	check(float(rat_def.get("leash_left_cm")) * _m() <= 0.5 * float(rat_def.get("body_length_cm")) * _m() + 0.001, "the rat runs to the loft's left end")
 	var bad_size: MapLayoutScript = _layout().duplicate(true) as MapLayoutScript
 	for fixture: Resource in bad_size.section("kitchen_k4").fixtures:
 		fixture.width_cm = 20.0

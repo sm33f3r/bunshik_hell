@@ -15,7 +15,7 @@ const TEMP_DIR := "user://test_loft_pause"
 const TEMP_SAVE := "user://test_loft_pause/slot.json"
 const ACTIONS: Array[String] = ["move_left", "move_right", "jump", "pause", "inventory", "ui_cancel", "look_up"]
 const MENUS: Array[String] = ["pause", "inventory"]
-const GROUPS: Array[String] = ["loft_rats", "hiding_cups", "glue_traps", "crawl_passages", "snap_traps", "loft_crumbs", "rat_nests", "manager_loft", "loft_splats"]
+const GROUPS: Array[String] = ["loft_rats", "hiding_cups", "glue_traps", "crawl_passages", "snap_traps", "loft_crumbs", "rat_nests", "manager_loft"]
 const SNAPPED_TYPES: Array[int] = [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]
 const MENU_FRAMES: int = 20
 const HELD_FRAMES: int = 600
@@ -150,8 +150,7 @@ func check_frozen(action: String, why: String, press_w: bool = false) -> void:
 func test_the_rat_the_glue_and_every_other_loft_piece_freeze_while_he_is_stuck_and_chased() -> void:
 	await open_k4()
 	for group: String in GROUPS:
-		if group != "loft_splats": # (made by the first shake, not there at the start)
-			check(not tree.get_nodes_in_group(group).is_empty(), "the loft has its '%s'" % group)
+		check(not tree.get_nodes_in_group(group).is_empty(), "the loft has its '%s'" % group)
 	check(tree.get_nodes_in_group("glue_traps").size() >= 2, "both glue boards")
 	var box: LayoutGeometryScript.Placed = plat("k4_loft_box_1")
 	var board: GlueScript = null
@@ -178,7 +177,7 @@ func test_under_the_cup_and_in_the_crawl_w_does_nothing_in_a_menu() -> void:
 	var r: RatScript = rat()
 	r.set_enabled(false)
 	var cup: CupScript = tree.get_first_node_in_group("hiding_cups") as CupScript
-	await settle(cup.global_position.x, plat("k4_loft").top)
+	await settle(cup.global_position.x - cup.rim_width() * 0.5 - cup.def.body_half_width_m - 0.1, plat("k4_loft").top) # (beside it: the cup is solid)
 	await tap("look_up")
 	await frames(4)
 	check(cup.is_hiding(), "under the cup: " + describe())
@@ -199,21 +198,21 @@ func test_under_the_cup_and_in_the_crawl_w_does_nothing_in_a_menu() -> void:
 		await frames(MENU_FRAMES)
 
 
-func test_the_desk_shake_the_falling_drops_and_the_splats_freeze_in_a_menu_and_carry_on_after() -> void:
+func test_the_desk_shake_freezes_in_a_menu_and_carry_on_after() -> void:
 	await open_k4()
 	rat().set_enabled(false)
 	var loft: Node = tree.get_first_node_in_group("manager_loft")
 	check(loft != null, "the loft stands")
 	await settle(plat("k4_loft").left + 30.0, plat("k4_loft").top)
-	check(await until(func() -> bool: return int(loft.get("events")) > 0 and not (loft.get("splats") as Array).is_empty(), 400), "the desk shook and drops fell: " + describe())
+	check(await until(func() -> bool: return int(loft.get("events")) > 0, 400), "the desk shook: " + describe())
 	for action: String in MENUS:
 		# Wait for a shake under way with drops still falling, so the menu catches everything in motion.
 		check(await until(func() -> bool: return float(loft.get("shake_t")) >= 0.0, 400), "a shake is running before '%s'" % action)
 		var running: Dictionary = snapshot()
 		await frames(2)
 		check(not changes(running, snapshot()).is_empty(), "'%s': before the menu the loft is moving" % action)
-		# The snapshot holds the loft's clock, its event count, the desk's place and every splat's age, fade and place.
-		await check_frozen(action, "shaking and spattering")
+		# The snapshot holds the loft's clock, its event count and the desk's place.
+		await check_frozen(action, "shaking")
 		await frames(MENU_FRAMES)
 	var before: float = float(loft.get("clock"))
 	await frames(30)

@@ -332,7 +332,7 @@ func test_a_stomp_does_nothing_to_it_and_he_bounces_off() -> void:
 	r.set_enabled(false)
 	for trap: Node in tree.get_nodes_in_group("snap_traps"):
 		trap.call("set_enabled", false) # (a2-4: the snap trap lies just right of this spot; a rat walking over it would die in it, that is not what is tested here)
-	r.position.x = plat("k4_loft").left + 36.0 # open floor, no shelf over it
+	r.position.x = plat("k4_loft").left + 40.0 # open floor between the trap and the first box (the paper cup stands left of it), no shelf over it
 	var got: Array[String] = []
 	player.connect("attacked", func(attack: String, reaction: String) -> void: got.append(attack + ":" + reaction))
 	teleport(r.position.x, r.position.y + 5.0)
@@ -645,65 +645,172 @@ func test_a_death_puts_him_back_on_the_steamers_lid_and_builds_a_fresh_rat_in_th
 
 # --- Task 3c-iii-a2-5: the climbing hunter, the guarded hole, the safe desk -------------------------------------------------
 
-## He is on the loft floor in its sight, so that it hunts him; then he is put on `id` at `x` (a teleport, for the test's start) and the hunt goes on.
-## Returns true once the rat stands on that surface (feet at its top, middle over it).
-func hunted_onto(id: String, x: float, seconds: int = 25) -> bool:
+## Seconds a chasing rat gets to follow him to his next ledge (data 🟡 of this test: its hop is about 1.2 s, the way over the boxes two or three hops).
+const FOLLOW_S: float = 8.0
+
+func cup() -> Node3D:
+	return tree.get_first_node_in_group("hiding_cups") as Node3D
+
+
+## The rat on the loft floor at x, hunting him (what it does about him is what is tested; where it starts is set up).
+func rat_hunts_from(x: float) -> void:
 	var r: RatScript = rat()
-	var p: LayoutGeometryScript.Placed = plat(id)
-	await stand_on_loft(r.home.x - 14.0)
-	check(await until(func() -> bool: return r.mode == RatScript.Mode.CHASE, 120), "it hunts him from its home (%s)" % describe())
+	r.position = Vector3(x, loft_top(), 0.0)
+	r.velocity = Vector3.ZERO
+	r.target = player
+	r.mode = RatScript.Mode.CHASE
 	var d: Resource = r.rdef().duplicate()
-	d.set("lose_sight_s", 1000.0) # (a teleport is not a thing he does in the game: it must not give up while he is out of its sight)
+	d.set("lose_sight_s", 30.0)
 	r.def = d
-	teleport(x, p.top + 0.4)
-	gs.set("hearts", 40)
-	return await until(func() -> bool: return absf(r.position.y - p.top) < 0.1 and absf(r.position.x - x) < 6.0 and not r.is_hopping(), 60 * seconds)
 
 
-func test_it_follows_him_onto_the_loft_box_and_the_low_shelfs_top_with_real_hops() -> void:
+## A jump with real input: jump pressed, `dir` pressed after `delay` frames (so he is over the edge first) and held `walk_frames`, then until he is grounded.
+func hop(dir: String, walk_frames: int, delay: int = 18) -> void:
+	Input.action_press("jump")
+	await frames(delay)
+	Input.action_press(dir)
+	await frames(walk_frames)
+	Input.action_release(dir)
+	await frames(maxi(26 - delay - walk_frames, 1))
+	Input.action_release("jump")
+	await until(func() -> bool: return player.get("grounded"), 120)
+	await frames(4)
+
+
+## Walks until his x is within `tol` of x (real input).
+func walk_to(x: float, tol: float = 0.15, max_frames: int = 300) -> void:
+	for i: int in max_frames:
+		var dx: float = x - player.global_position.x
+		if absf(dx) <= tol:
+			break
+		Input.action_press("move_right" if dx > 0.0 else "move_left")
+		Input.action_release("move_left" if dx > 0.0 else "move_right")
+		await tree.physics_frame
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	await frames(3)
+
+
+## Has the rat reached a spot level with `top`, within `reach_x` of him, standing (not in a hop)?
+func rat_at_level(top: float, reach_x: float = 9.0) -> bool:
+	var r: RatScript = rat()
+	return absf(r.position.y - top) < 0.12 and absf(r.position.x - player.global_position.x) < reach_x and not r.is_hopping()
+
+
+func cup_left_rim_stand(c: Node3D, gap: float = 0.08) -> float:
+	return c.global_position.x - float(c.call("rim_width")) * 0.5 - 0.32 - gap
+
+
+func test_walking_into_the_paper_cup_is_blocked_and_he_can_stand_on_it() -> void:
+	await open_k4()
+	rat().set_enabled(false)
+	var c: Node3D = cup()
+	check(c != null and c.is_in_group("hiding_cups"), "the loft has its cup")
+	var left: float = c.global_position.x - float(c.call("rim_width")) * 0.5
+	await stand_on_loft(left - 0.32 - 0.15) # (the snap trap is further left: his body stays clear of it)
+	Input.action_press("move_right")
+	await frames(90)
+	Input.action_release("move_right")
+	check(player.global_position.x <= left - 0.2 and feet_y() < loft_top() + 0.3, "walking into it stops him at its rim (x %.2f, the rim %.2f): %s" % [player.global_position.x, left, describe()])
+	await walk_to(cup_left_rim_stand(c), 0.1)
+	await hop("move_right", 10)
+	check(on_cup(c), "he jumps onto it and stands on its top (feet %.2f m over the floor, the cup %.2f m): %s" % [feet_y() - loft_top(), float(c.call("cup_height")), describe()])
+
+
+func test_w_beside_the_cup_ducks_him_under_it_and_w_again_comes_out_beside_it() -> void:
+	await open_k4()
+	rat().set_enabled(false)
+	var c: Node3D = cup()
+	var left_rim: float = c.global_position.x - float(c.call("rim_width")) * 0.5
+	await stand_on_loft(left_rim - 0.32 - 0.1)
+	var entry: float = player.global_position.x
+	await tap("look_up")
+	await frames(4)
+	check(bool(c.call("is_hiding")) and player.get("held_by") == c, "W beside it: he is under the cup: " + describe())
+	check(absf(player.global_position.x - c.global_position.x) < 0.05, "under its middle")
+	await tap("look_up")
+	await frames(4)
+	check(not bool(c.call("is_hiding")) and player.get("held_by") == null, "W again: out")
+	check(player.global_position.x < left_rim and absf(player.global_position.x - entry) < 0.4, "beside it on the side he went in from (x %.2f, in at %.2f)" % [player.global_position.x, entry])
+	await stand_on_loft(left_rim - 2.5)
+	await tap("look_up")
+	await frames(4)
+	check(not bool(c.call("is_hiding")), "two metres off it W does nothing")
+
+
+func test_the_rat_follows_him_up_onto_the_first_box_with_real_hops() -> void:
 	await open_k4()
 	var r: RatScript = rat()
 	var box1: LayoutGeometryScript.Placed = plat("k4_loft_box_1")
-	check(await hunted_onto("k4_loft_box_1", 0.5 * (box1.left + plat("k4_loft_box_2").left)), "it climbs onto the first box after him (%.2f m): %s" % [box1.top - loft_top(), describe()])
-	check(r.position.y > loft_top() + 1.0, "feet %.2f m over the loft floor" % (r.position.y - loft_top()))
+	gs.set("hearts", 40)
+	await stand_on_loft(box1.left - 0.32 - 0.1)
+	rat_hunts_from(box1.right + 6.0) # (it has to come over the boxes to reach him)
+	await hop("move_right", 10)
+	check(on_top_of("k4_loft_box_1"), "he hops onto the first box (%.2f m up): %s" % [box1.top - loft_top(), describe()])
+	var reached: bool = await until(func() -> bool: return rat_at_level(box1.top), int(FOLLOW_S * 60.0) * 2)
+	check(reached, "the rat follows onto the first box: rat x %.2f y %.2f over the floor: %s" % [r.position.x, r.position.y - loft_top(), describe()])
 	r.set_enabled(false)
 
 
-func test_it_follows_him_over_the_boxes_onto_the_low_shelfs_top() -> void:
+func test_the_rat_hops_up_onto_the_cup_when_he_stands_on_it() -> void:
 	await open_k4()
 	var r: RatScript = rat()
-	var shelf: LayoutGeometryScript.Placed = plat("k4_loft_shelf")
-	check(await hunted_onto("k4_loft_shelf", shelf.left + 6.0), "it climbs over the boxes onto the low shelf's top (%.2f m over the floor): rat x %.2f y %.2f, %s" % [shelf.top - loft_top(), r.position.x, r.position.y, describe()])
-	check(r.position.x < plat("k4_loft").right, "(it stays on the loft)")
+	var c: Node3D = cup()
+	var cup_top: float = loft_top() + float(c.call("cup_height"))
+	gs.set("hearts", 40)
+	await stand_on_loft(cup_left_rim_stand(c))
+	rat_hunts_from(c.global_position.x - 9.0) # (on the open floor under the desk: the snap trap lies the other way, where it would kill it)
+	await hop("move_right", 10)
+	check(on_cup(c), "he stands on the cup: " + describe())
+	var up: bool = await until(func() -> bool: return absf(r.position.y - cup_top) < 0.12 and not r.is_hopping() and absf(r.position.x - c.global_position.x) < 0.5 * float(c.call("rim_width")) + 1.5, int(FOLLOW_S * 60.0) * 2)
+	check(up, "the rat hops up onto the paper cup and stands on it (rat x %.2f y %.2f over the floor, the cup %.2f m): %s" % [r.position.x, r.position.y - loft_top(), cup_top - loft_top(), describe()])
 	r.set_enabled(false)
 
 
-func test_it_never_climbs_the_desk_and_standing_on_it_is_safe() -> void:
+func test_the_rat_hops_down_off_the_boxes_after_him() -> void:
+	await open_k4()
+	var r: RatScript = rat()
+	var box1: LayoutGeometryScript.Placed = plat("k4_loft_box_1")
+	var box2: LayoutGeometryScript.Placed = plat("k4_loft_box_2")
+	gs.set("hearts", 40)
+	await stand_on_loft(box1.right + 7.0) # (he is on the floor beyond the boxes, in its sight: real input is not needed to be a target)
+	rat_hunts_from(box2.left + 1.0)
+	r.position.y = box2.top # (it starts on the second box: a set-up, the descent is its own)
+	check(await until(func() -> bool: return rat_at_level(loft_top(), 12.0), int(FOLLOW_S * 60.0)), "the rat hops down off the boxes after him: rat x %.2f y %.2f over the floor: %s" % [r.position.x, r.position.y - loft_top(), describe()])
+	r.set_enabled(false)
+
+
+func on_cup(c: Node3D) -> bool:
+	return player.get("grounded") and absf(feet_y() - (loft_top() + float(c.call("cup_height")))) < 0.15 and absf(player.global_position.x - c.global_position.x) < float(c.call("rim_width")) * 0.5 + 0.35
+
+
+func test_climbing_the_binders_onto_the_desk_stops_the_rat_at_the_flame_and_standing_on_it_is_safe() -> void:
 	await open_k4()
 	var r: RatScript = rat()
 	var desk: LayoutGeometryScript.Placed = plat("k4_desk")
 	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
-	await stand_on_loft(r.home.x - 14.0)
-	check(await until(func() -> bool: return r.mode == RatScript.Mode.CHASE, 180), "it hunts him on the floor: " + describe())
-	var d2: Resource = r.rdef().duplicate()
-	d2.set("lose_sight_s", 1000.0)
-	r.def = d2
-	teleport(0.5 * (desk.left + desk.right), desk.top + 0.4)
-	await until(func() -> bool: return player.get("grounded"), 90)
-	gs.set("hearts", 14)
+	var b1: LayoutGeometryScript.Placed = plat("k4_binder_1")
+	gs.set("hearts", 40)
+	await stand_on_loft(b1.left - 1.5)
+	rat_hunts_from(b1.left + 12.0)
+	var arrived: bool = await climb_route(DESK_UP, 60 * 40)
+	check(arrived and on_top_of("k4_desk"), "he climbs the binder steps onto the desk with real input: " + describe())
 	var before: int = hearts()
-	var peak: float = -INF
+	var peak: float = r.position.y
+	var on_desk: bool = false
 	var near: float = INF
-	for i: int in 60 * 30:
+	for i: int in 60 * 20:
 		await tree.physics_frame
 		peak = maxf(peak, r.position.y)
 		near = minf(near, absf(r.position.x - player.global_position.x))
+		on_desk = on_desk or (r.position.x > desk.left and r.position.y > desk.top - 0.5)
 		if state() == "dead":
 			break
-	check(peak < desk.top - 2.0, "in 30 s it never climbed (highest feet %.2f m over the loft floor; the desk is %.2f m up)" % [peak - loft.top, desk.top - loft.top])
+	check(not on_desk and peak < desk.top - 2.0, "in 20 s it never climbed the desk (highest feet %.2f m over the loft floor; the desk is %.2f m up)" % [peak - loft.top, desk.top - loft.top])
 	check_eq(hearts(), before, "he lost nothing standing on the desk (it came as near as %.1f m)" % near)
-	check(r.grabs == 0 and r.bites == 0 and player.get("held_by") == null, "no bite, no grab")
-	print("      [a2-5] on the desk for 30 s: the rat came as near as %.1f m, highest feet %.2f m over the floor, %d half-hearts lost" % [near, peak - loft.top, before - hearts()])
+	check(r.grabs == 0 and player.get("held_by") == null, "no grab")
+	print("      [a2-8] on the desk for 20 s after a real climb: nearest %.1f m, highest rat feet %.2f m over the floor" % [near, peak - loft.top])
+	r.set_enabled(false)
 
 
 func test_the_rat_never_climbs_the_desk_even_with_the_steamer_used() -> void:

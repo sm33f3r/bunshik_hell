@@ -39,20 +39,26 @@ extends "res://enemies/enemy_def.gd"
 @export var tail_color: Color = Color(0.74, 0.58, 0.56, 1.0)
 
 @export_group("Sight")
-## It sees him within this many metres along the lane, from this far under to this far over its feet, with nothing solid between (line of sight) 🟡.
+## It NOTICES him within this many metres along the lane (from its home it sees the last stretch of the loft only), from this far under to this far over
+## its feet (the window reaches the desk: a2-8, he climbs, and it must see him up on the binder steps and on the boxes), with nothing solid between (line of
+## sight; what HE stands on never hides him from it: the ledge he climbed is not a wall) 🟡.
 @export var sight_range_m: float = 16.0
-@export var sight_down_m: float = 3.0
-@export var sight_up_m: float = 6.0
-## How long it keeps chasing after it has lost sight of him, then it goes home 🟡.
-@export var lose_sight_s: float = 3.0
+@export var sight_down_m: float = 14.0
+@export var sight_up_m: float = 14.0
+## Once it hunts him (chasing, biting, recovering) it keeps him in sight this far (metres): across the whole loft, so that it follows him wherever he goes 🟡.
+@export var chase_range_m: float = 90.0
+## How long it keeps chasing after it has lost sight of him (he is out of the window, hidden, or a taller wall is between), then it goes home. Long enough
+## for a few hops (each is a crouch, an arc and a rest) 🟡.
+@export var lose_sight_s: float = 6.0
 
 @export_group("Home (the nest on the hole, a2-5)")
 ## The platform's end wall, past the hole (an id of the layout): the hole is between the loft floor's last board and its left face.
 @export var end_wall_platform_id: String = "k4_loft_end"
 ## It never goes nearer than this to the loft floor's right end (the hole): its nose stops this far short of the edge. That spot is its home (metres) 🟡.
 @export var edge_margin_m: float = 0.8
-## The farthest left it ever goes (chasing him): the wall of the desk's pocket (the binders' right face), real cm from the loft floor's left end.
-@export var leash_left_cm: float = 84.0
+## The farthest left its middle ever goes (chasing him), real cm from the loft floor's left end: half its body (11 cm), so that it never steps off the end
+## and can still hop onto the first binder step (a2-8: it follows him up the binder steps, it only stops at the desk's flame).
+@export var leash_left_cm: float = 11.0
 ## It is home when its middle is within the guard radius of the hole's middle, and the hole is guarded while it is home and not blind (real cm) 🟡.
 @export var guard_radius_cm: float = 40.0
 ## A guard grab: when he comes into the guarded zone the jaws open this long (seconds, the usual 0.5 s is far too slow for a guard), then the lunge is a grab.
@@ -86,6 +92,9 @@ extends "res://enemies/enemy_def.gd"
 @export var hop_gravity_mps2: float = 60.0
 @export var hop_clear_cm: float = 3.0
 @export var hop_air_speed_max_mps: float = 30.0
+## The picture of a jump: in the crouch the body squashes to this share of its height, in the air it tilts its nose along the arc up to this many degrees 🟡.
+@export var hop_squash: float = 0.55
+@export var hop_pitch_deg: float = 28.0
 
 @export_group("Chase")
 ## Faster than his walk (5.5 m/s), slower than his roll (12 m/s) 🟡.
@@ -165,6 +174,8 @@ extends "res://enemies/enemy_def.gd"
 @export var bait_speed_mps: float = 6.0
 @export var bait_give_up_s: float = 25.0
 @export var bait_retry_s: float = 10.0
+## A rat on its way to a bait is only pulled off it by him when he is within this many metres above or below it (the old, short window; the long hunting window is for when it has no smell to follow).
+@export var bait_notice_height_m: float = 6.0
 
 @export_group("Death (a2-4)")
 ## What it leaves (blood, teeth, splats; hazards/rat_gore_def.gd) and the body that stays: a low standable prop, never in the way. The trap leaves it
@@ -216,6 +227,10 @@ func problems(walk_mps: float, roll_mps: float) -> Array[String]:
 		out.append("the body is a low prop (a few cm: he can always hop it, even under the shelf)")
 	if nest_wiggle_required <= drag_wiggle_required:
 		out.append("the wiggle out of the nest (%d) must be harder than in the drag (%d)" % [nest_wiggle_required, drag_wiggle_required])
+	if hop_squash <= 0.1 or hop_squash >= 1.0 or hop_pitch_deg < 0.0 or hop_pitch_deg > 60.0:
+		out.append("the crouch squashes the body (%.2f of its height) and the arc tilts it (%.0f degrees)" % [hop_squash, hop_pitch_deg])
+	if sight_range_m <= 0.0 or chase_range_m < sight_range_m or sight_up_m <= 0.0 or sight_down_m <= 0.0 or lose_sight_s <= 0.0:
+		out.append("its sight needs a range, a window, a hunting range at least as long and a time to lose him")
 	if jump_height_cm < 60.0 or jump_height_cm > 120.0 or jump_gap_cm < 80.0 or jump_gap_cm > 160.0 or hop_gravity_mps2 <= 0.0 or hop_air_speed_max_mps <= 0.0 or hop_clear_cm <= 0.0 or hop_crouch_s <= 0.0:
 		out.append("a rat jumps about 90 cm up and 120 cm across (%.0f, %.0f), with a real arc and a crouch before it" % [jump_height_cm, jump_gap_cm])
 	if home_speed_mps <= walk_mps or guard_radius_cm <= 0.0 or guard_telegraph_s <= 0.0 or guard_telegraph_s >= bite_telegraph_s or guard_grace_s < 0.0 or edge_margin_m <= 0.0:

@@ -8,7 +8,10 @@ extends "res://enemies/enemy_base.gd"
 ##              grabs at once (a short telegraph, then a grab lunge). It never climbs what the fire keeps it off (fear zones, below).
 ##   JUMP       (a2-5) it climbs and jumps like a real rat (def: about 90 cm up, 120 cm across, times the world scale) through the 라면's hop route
 ##              (enemies/hop_route.gd), on a real arc (crouch, gravity, landing), onto the loft boxes, the shelf's top and back down, wherever it hunts.
-##   CHASE      he is within its sight (range, height and line of sight): it comes for him, faster than his walk, slower than his roll.
+##   CHASE      he is within its sight (range, height and line of sight): it comes for him, faster than his walk, slower than his roll. (a2-8) Once it hunts him
+##              it keeps him in sight across the whole loft (chase_range_m), and the ledge he stands on (a box, the cup, a binder, the shelf) never hides him
+##              from it: it hops up after him, and down again, over everything it can reach (the desk's flame excepted), and goes home only when it has
+##              really lost him (lose_sight_s).
 ##   TELEGRAPH  the jaw opens wide (0.5 s); LUNGE a short dash with the mouth open: a BITE (1 heart) or, every 2nd lunge (the first of a
 ##              life by the seed), a GRAB: he is in its jaws and
 ##   DRAG       it carries him back to the nest; he may wiggle free (the 집게's wiggle) within a window, else
@@ -68,6 +71,8 @@ const TAKEOFF_SLACK_M: float = 0.25
 ## It has reached a waypoint within this (metres).
 const ARRIVE_M: float = 0.2
 const EPS: float = 0.05
+## A ledge whose top is this close (metres) to his feet, under him, is what he stands on.
+const STAND_TOLERANCE_M: float = 0.2
 const CHEW_FLEX_DEG: float = 26.0
 const CHEW_PERIOD_S: float = 0.5
 
@@ -98,6 +103,8 @@ var leash_right: float = INF
 var home: Vector3 = Vector3.ZERO
 ## What it fears: nodes with flame_lit() and fear_zone() (the 부르스타's 찜기 on the desk). Tests may add stand-ins.
 var fear_sources: Array[Node] = []
+## The paper cups (solid places to hop onto and walls for its sight) on top of the group "hiding_cups". Tests may add stand-ins.
+var known_cups: Array[Node3D] = []
 
 var life: int = 1
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -162,6 +169,8 @@ var _lost_t: float = 0.0
 var _guard_grace: float = 0.0
 var _tele_total: float = 0.0
 var _fear_key: String = ""
+var _sniff_near: float = -1.0
+var _sniff_far: bool = true
 ## The route's next step by (where it stands, where it goes, half a metre of x): the search is the dear part, and it is the same for as long as the route is.
 var _step_cache: Dictionary = {}
 var _allowed: Array[HopRouteScript.Surface] = []
@@ -394,7 +403,7 @@ func configure(p_loft_left: float, p_loft_right: float, p_loft_top: float, p_nes
 	var half: float = half_length()
 	hole_left = loft_right
 	hole_right = p_hole_right if not is_nan(p_hole_right) else loft_right + 14.0 * m
-	leash_left = loft_left + d.leash_left_cm * m - 0.5
+	leash_left = loft_left + d.leash_left_cm * m
 	leash_right = loft_right - d.edge_margin_m - half
 	rng.seed = seed_for(run_seed, p_life)
 	grab_offset = rng.randi_range(0, maxi(d.grab_every, 1) - 1)
@@ -599,12 +608,15 @@ func _ai(delta: float) -> void:
 ## The ground it walks: the loft's props the fire does not keep it off, the floors cut where it cannot pass.
 func _route() -> Array[HopRouteScript.Surface]:
 	var size: Vector2 = body_size()
-	var key: String = str(fear_rects())
+	var cups: Array[HopRouteScript.Surface] = cup_surfaces()
+	var key: String = str(fear_rects()) + str(_cup_key(cups))
 	if not is_equal_approx(size.y, _cut_height) or key != _fear_key:
 		_cut_height = size.y
 		_fear_key = key
 		_allowed = []
-		for s: HopRouteScript.Surface in surfaces:
+		var all: Array[HopRouteScript.Surface] = surfaces.duplicate()
+		all.append_array(cups)
+		for s: HopRouteScript.Surface in all:
 			if fears(s.left, s.right, s.top):
 				continue
 			# the loft floor is the floor it walks (cut round the boxes it must hop over), whatever the layout calls it
@@ -613,6 +625,30 @@ func _route() -> Array[HopRouteScript.Surface]:
 		_step_cache.clear()
 		_target_surface = -1
 	return _cut
+
+
+## The standing paper cups as surfaces (a solid thing it hops onto and a wall for its sight); a flipped cup is none.
+func cup_surfaces() -> Array[HopRouteScript.Surface]:
+	var out: Array[HopRouteScript.Surface] = []
+	var nodes: Array[Node3D] = known_cups.duplicate()
+	if is_inside_tree():
+		for node: Node in get_tree().get_nodes_in_group("hiding_cups"):
+			if node is Node3D and not nodes.has(node):
+				nodes.append(node as Node3D)
+	for node: Node3D in nodes:
+		if not is_instance_valid(node) or not node.has_method("route_surface"):
+			continue
+		var info: Dictionary = node.call("route_surface")
+		if not info.is_empty():
+			out.append(HopRouteScript.Surface.new(float(info["left"]), float(info["right"]), float(info["top"]), float(info["thickness"]), false))
+	return out
+
+
+func _cup_key(cups: Array[HopRouteScript.Surface]) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for c: HopRouteScript.Surface in cups:
+		parts.append("%.3f:%.3f:%.3f" % [c.left, c.right, c.top])
+	return ",".join(parts)
 
 
 ## At home it sits and guards the hole; away from it (it was lured, it hunted, it sniffed) it runs home.
@@ -653,7 +689,7 @@ func _step_chase(delta: float, him: Node3D) -> void:
 			return
 	if _guard_check(him):
 		return
-	if _cooldown <= 0.0 and sees(him) and in_bite_range(him):
+	if _cooldown <= 0.0 and sees(him) and in_bite_range(him) and jaws_reach(him):
 		_start_telegraph(him)
 		return
 	var tp: Vector3 = _ppos(him)
@@ -742,7 +778,7 @@ func _start_bait(trap: Node3D) -> void:
 ## It goes for the trap: its jaws over the pad. It chases him instead when it sees him; it gives up when the bait is gone or too long has passed.
 func _step_bait(delta: float, him: Node3D) -> void:
 	_mouth_toward(rdef().mouth_rest_deg, delta, 120.0)
-	if him != null and sees(him):
+	if him != null and sees(him) and absf(_ppos(him).y - _pos().y) <= rdef().bait_notice_height_m:
 		mode = Mode.CHASE
 		_lost_t = 0.0
 		return
@@ -778,17 +814,23 @@ func sees(him: Node3D) -> bool:
 		return false
 	var at: Vector3 = _pos()
 	var tp: Vector3 = _ppos(him)
-	if absf(tp.x - at.x) > rdef().sight_range_m:
+	# Noticing him takes the short sight range; once it hunts him it keeps him in sight across the whole loft.
+	if absf(tp.x - at.x) > (rdef().chase_range_m if is_chasing() else rdef().sight_range_m):
 		return false
 	var feet: float = tp.y - _half_height(him)
 	if feet < at.y - rdef().sight_down_m or feet > at.y + rdef().sight_up_m:
 		return false
-	return line_clear(eye_point(), Vector2(tp.x, tp.y))
+	return line_clear(eye_point(), Vector2(tp.x, tp.y), feet)
 
 
-## No surface of the loft (a binder, the desk's slab, a box) between the two points.
-func line_clear(a: Vector2, b: Vector2) -> bool:
-	for s: HopRouteScript.Surface in surfaces:
+## No surface of the loft (a binder, the desk's slab, a box, a standing cup) between the two points. `feet`: the height of the feet of whoever is at b (NAN =
+## nobody): the ledge they stand on is not a wall between them and the eye (a rat looking up at him on a box would otherwise look through the box's side).
+func line_clear(a: Vector2, b: Vector2, feet: float = NAN) -> bool:
+	var all: Array[HopRouteScript.Surface] = surfaces.duplicate()
+	all.append_array(cup_surfaces())
+	for s: HopRouteScript.Surface in all:
+		if not is_nan(feet) and absf(s.top - feet) <= STAND_TOLERANCE_M and b.x >= s.left - 0.1 and b.x <= s.right + 0.1:
+			continue
 		if segment_hits_box(a, b, s.left + 0.02, s.right - 0.02, s.top - s.thickness + 0.02, s.top - 0.02):
 			return false
 	return true
@@ -820,6 +862,14 @@ static func segment_hits_box(a: Vector2, b: Vector2, left: float, right: float, 
 ## The nose's x.
 func nose_x() -> float:
 	return _pos().x + facing * half_length()
+
+
+## Nothing solid between its jaws and him: not the box he stands on, not the cup (a wall: it must hop up first, it never winds up bites at the face of a ledge).
+func jaws_reach(him: Node3D) -> bool:
+	var tp: Vector3 = _ppos(him)
+	if tp.y - _half_height(him) > _pos().y + rdef().mouth_height_cm * _scale_m() + 0.2:
+		return false # standing on something taller than its head: it must hop up first
+	return line_clear(eye_point(), Vector2(tp.x, tp.y))
 
 
 ## He is close enough in front of its nose to bite, and not out of reach above or below.
@@ -1165,13 +1215,16 @@ func is_chasing() -> bool:
 
 
 ## He ducked into the cup out of its view: it sniffs about it for `seconds`, then goes home.
-func sniff_around(x: float, seconds: float, radius: float, speed: float) -> void:
+## `near` (metres, -1 = none): the cup is solid, so it sniffs on its own side, its nose coming this near and going back to `radius`, again and again; without it, it goes round.
+func sniff_around(x: float, seconds: float, radius: float, speed: float, near: float = -1.0) -> void:
 	mode = Mode.SNIFF
 	_sniff_x = x
 	_sniff_left = seconds
 	_sniff_radius = radius
 	_sniff_speed = speed
-	_sniff_side = 1.0 if _pos().x < x else -1.0
+	_sniff_near = near
+	_sniff_far = true
+	_sniff_side = (-1.0 if _pos().x < x else 1.0) if near >= 0.0 else (1.0 if _pos().x < x else -1.0)
 	velocity.x = 0.0
 
 
@@ -1199,10 +1252,14 @@ func _step_sniff(delta: float, him: Node3D) -> void:
 	if _sniff_left <= 0.0:
 		mode = Mode.HOME
 		return
-	var aim: float = clampf(_sniff_x + _sniff_side * (_sniff_radius + half_length()), leash_left, leash_right)
+	var reach: float = _sniff_radius if _sniff_near < 0.0 or _sniff_far else _sniff_near
+	var aim: float = clampf(_sniff_x + _sniff_side * (reach + half_length()), leash_left, leash_right)
 	var dx: float = aim - _pos().x
 	if absf(dx) <= ARRIVE_M:
-		_sniff_side = -_sniff_side
+		if _sniff_near < 0.0:
+			_sniff_side = -_sniff_side
+		else:
+			_sniff_far = not _sniff_far
 		return
 	velocity.x = signf(dx) * _sniff_speed
 	facing = signf(dx)
@@ -1528,6 +1585,7 @@ func _try_hop(to: Vector3) -> bool:
 
 func _step_crouch(delta: float) -> void:
 	_hop_t -= delta
+	_pose_hop()
 	if _hop_t > 0.0:
 		return
 	var plan: Dictionary = hop_plan(_pos(), _hop_to)
@@ -1555,10 +1613,34 @@ func _step_air(delta: float) -> void:
 	if _hop_t >= _hop_time:
 		_hop = Hop.NONE
 		_hop_cd = rdef().hop_rest_s
+	_pose_hop()
 
 
 func is_hopping() -> bool:
 	return _hop != Hop.NONE
+
+
+## How squashed it is in the crouch (1 = not at all, the def's hop_squash at the end of the crouch) and how far its nose is tilted in the air (radians, up is
+## positive): the picture of a jump, a crouch to telegraph it and a visible arc (a picture only).
+func hop_squash_now() -> float:
+	if _hop != Hop.CROUCH or rdef() == null:
+		return 1.0
+	return lerpf(1.0, rdef().hop_squash, clampf(1.0 - _hop_t / maxf(rdef().hop_crouch_s, 0.01), 0.0, 1.0))
+
+
+func hop_pitch_now() -> float:
+	if _hop != Hop.AIR or rdef() == null:
+		return 0.0
+	var vy: float = _hop_vy - rdef().hop_gravity_mps2 * _hop_t
+	var speed: float = sqrt(vy * vy + _hop_vx * _hop_vx)
+	return deg_to_rad(rdef().hop_pitch_deg) * (vy / speed if speed > 0.0001 else 0.0)
+
+
+func _pose_hop() -> void:
+	if _flip == null or corpse != null or not alive:
+		return
+	_flip.scale.y = hop_squash_now()
+	_flip.rotation.z = hop_pitch_now() * (1.0 if facing >= 0.0 else -1.0)
 
 
 # --- Looks ------------------------------------------------------------------------------------------------------------
@@ -1585,6 +1667,7 @@ func _pose_mouth() -> void:
 	if _lower != null:
 		_lower.rotation.z = -deg_to_rad(mouth_deg * 0.5)
 	_apply_facing()
+	_pose_hop()
 
 
 ## The collision box and the picture, built from the def (nose at +x; mirrored by facing).

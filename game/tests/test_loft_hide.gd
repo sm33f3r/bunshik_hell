@@ -8,6 +8,7 @@ const RatDefScript := preload("res://enemies/loft_rat_def.gd")
 const GlueScript := preload("res://hazards/glue_trap.gd")
 const CupScript := preload("res://hazards/hiding_cup.gd")
 const CrawlScript := preload("res://hazards/crawl_passage.gd")
+const LayersScript := preload("res://systems/layers.gd")
 const StuckScript := preload("res://systems/stuck_status.gd")
 const StickDefScript := preload("res://hazards/stick_def.gd")
 const HopRouteScript := preload("res://enemies/hop_route.gd")
@@ -175,6 +176,11 @@ func _cup() -> CupScript:
 	return cup
 
 
+## Him standing on the loft floor right beside the cup: `dir` -1 left of it, +1 right of it; `gap` m between his body and its rim.
+func _beside(cup: CupScript, dir: float, gap: float = 0.1) -> Him:
+	return _him(cup.position.x + dir * (cup.rim_width() * 0.5 + cup.def.body_half_width_m + gap), _plat("k4_loft").top)
+
+
 func _crawl() -> CrawlScript:
 	var crawl: CrawlScript = (load("res://hazards/crawl_passage.tscn") as PackedScene).instantiate() as CrawlScript
 	_nodes.append(crawl)
@@ -256,7 +262,8 @@ func test_a_board_holds_the_rat_for_five_seconds_then_it_tears_free_leaving_fur(
 
 func test_under_the_cup_he_is_unseen_and_a_chasing_rat_sniffs_and_goes_home() -> void:
 	var cup: CupScript = _cup()
-	var him: Him = _him(cup.position.x + 0.3, _plat("k4_loft").top)
+	var him: Him = _beside(cup, -1.0)
+	var entry_x: float = him.position.x
 	var rat: RatScript = _rat(cup.position.x + 8.0) # (on the open floor under the shelf's end: the loft boxes are on the other side)
 	rat.target = him
 	rat.mode = RatScript.Mode.CHASE
@@ -264,7 +271,7 @@ func test_under_the_cup_he_is_unseen_and_a_chasing_rat_sniffs_and_goes_home() ->
 	cup.watch_rats = [rat] as Array[Node3D]
 	check(rat.sees(him), "it sees him")
 	cup.press()
-	check(cup.is_hiding() and him.held_by == cup and absf(him.position.x - cup.position.x) < 0.001, "W: under the cup")
+	check(cup.is_hiding() and him.held_by == cup and absf(him.position.x - cup.position.x) < 0.001, "W beside it: under the cup")
 	check(not rat.sees(him) and not him.hurt(2, 0.0) and not him.grab(rat), "not seen, not hurt, not grabbed")
 	check_eq(rat.mode, RatScript.Mode.SNIFF, "it sniffs about the cup")
 	var near: float = INF
@@ -277,11 +284,12 @@ func test_under_the_cup_he_is_unseen_and_a_chasing_rat_sniffs_and_goes_home() ->
 	check_eq(rat.mode, RatScript.Mode.HOME, "then it gives up and goes home")
 	cup.press()
 	check(not cup.is_hiding() and him.held_by == null, "W again: out")
+	check(him.position.x < cup.position.x - cup.rim_width() * 0.5 and absf(him.position.x - entry_x) < 0.3, "beside the cup, on the side he went in (x %.2f, in at %.2f, the cup at %.2f)" % [him.position.x, entry_x, cup.position.x])
 
 
 func test_a_rat_within_two_metres_saw_him_and_flips_the_cup_after_a_telegraph() -> void:
 	var cup: CupScript = _cup()
-	var him: Him = _him(cup.position.x, _plat("k4_loft").top)
+	var him: Him = _beside(cup, -1.0)
 	var rat: RatScript = _rat()
 	rat.position.x = cup.position.x + rat.half_length() + 1.8
 	rat.target = him
@@ -298,11 +306,85 @@ func test_a_rat_within_two_metres_saw_him_and_flips_the_cup_after_a_telegraph() 
 	var far: CupScript = _cup()
 	var other: RatScript = _rat()
 	other.position.x = far.position.x + other.half_length() + 2.3
-	far.target = him
+	var him2: Him = _beside(far, -1.0)
+	far.target = him2
 	far.watch_rats = [other] as Array[Node3D]
-	him.position.x = far.position.x
 	far.press()
 	check(far.is_hiding() and other.mode == RatScript.Mode.HOME, "2.3 m off it did not see")
+
+
+# --- The cup is solid ------------------------------------------------------------------------------------------------------
+
+func test_the_cup_is_a_solid_body_he_and_the_rat_collide_with_and_can_stand_on() -> void:
+	var cup: CupScript = _cup()
+	cup._build() # (what _ready does when it enters a tree)
+	check(cup is StaticBody3D and cup.collision_layer == LayersScript.WORLD and cup.collision_mask == 0, "a static body on the world layer")
+	var shape: CollisionShape3D = null
+	for child: Node in cup.get_children():
+		if child is CollisionShape3D:
+			shape = child as CollisionShape3D
+	check(shape != null and shape.shape is ConvexPolygonShape3D and not shape.disabled, "with a convex collider that is on")
+	var aabb: AABB = AABB()
+	var hull: PackedVector3Array = (shape.shape as ConvexPolygonShape3D).points
+	for point: Vector3 in hull:
+		aabb = aabb.expand(point)
+	check(absf(aabb.size.y - cup.cup_height()) < 0.01 and absf(aabb.size.x - cup.rim_width()) < 0.05, "the collider is the cup's size (%.2f m high, %.2f m across; the cup %.2f x %.2f)" % [aabb.size.y, aabb.size.x, cup.cup_height(), cup.rim_width()])
+	var surface: Dictionary = cup.route_surface()
+	check(absf(float(surface["top"]) - (cup.position.y + cup.cup_height())) < 0.001, "its top is a surface to stand on (%.2f m over the floor)" % cup.cup_height())
+	check(float(surface["right"]) - float(surface["left"]) > 1.0, "wider than his feet")
+	check(cup.cup_height() <= _reach().max_rise("jump"), "he can jump onto it (%.2f m, the jump reaches %.2f m)" % [cup.cup_height(), _reach().max_rise("jump")])
+	var rat: RatScript = _rat()
+	check(cup.cup_height() < rat.jump_height(), "and so can the rat (its jump is %.2f m)" % rat.jump_height())
+	print("      [a2-8] the cup is %.0f cm high (%.2f m), %.0f cm across the rim (%.2f m)" % [cup.def.height_cm, cup.cup_height(), cup.def.rim_width_cm, cup.rim_width()])
+
+
+func test_w_works_only_right_beside_the_cup_on_the_floor() -> void:
+	var cup: CupScript = _cup()
+	var floor_top: float = _plat("k4_loft").top
+	check(cup.can_hide(_beside(cup, -1.0)) and cup.can_hide(_beside(cup, 1.0)), "beside it on either side: W ducks him in")
+	check(not cup.can_hide(_beside(cup, -1.0, cup.def.reach_m + 0.3)), "a step away: W does nothing")
+	check(not cup.can_hide(_him(cup.position.x, floor_top + cup.cup_height())), "standing on the cup: W does nothing")
+	var airborne: Him = _beside(cup, 1.0)
+	airborne.grounded = false
+	check(not cup.can_hide(airborne), "in the air: nothing")
+	var held: Him = _beside(cup, 1.0)
+	held.held_by = cup
+	check(not cup.can_hide(held), "held: nothing")
+
+
+func test_w_again_comes_out_beside_it_on_the_side_he_went_in_from_and_the_flip_makes_it_non_solid() -> void:
+	for dir: float in [-1.0, 1.0]:
+		var cup: CupScript = _cup()
+		var him: Him = _beside(cup, dir)
+		cup.target = him
+		cup.press()
+		check(cup.is_hiding() and cup.side == dir, "in from the %s" % ("left" if dir < 0.0 else "right"))
+		cup.press()
+		check(not cup.is_hiding() and him.held_by == null, "W again: out")
+		check(signf(him.position.x - cup.position.x) == dir and absf(him.position.x - cup.position.x) > cup.rim_width() * 0.5 + cup.def.body_half_width_m, "on the side he went in from, clear of the rim (%.2f m from its middle)" % absf(him.position.x - cup.position.x))
+	var flipped: CupScript = _cup()
+	var rat: RatScript = _rat()
+	rat.position.x = flipped.position.x + rat.half_length() + 1.0
+	var inside: Him = _beside(flipped, -1.0)
+	flipped.target = inside
+	flipped.watch_rats = [rat] as Array[Node3D]
+	flipped.press()
+	_tick(rat, 40)
+	check(flipped.flipped and not flipped.is_solid() and flipped.route_surface().is_empty(), "the rat flipped it: it is no longer a solid or a place to stand on")
+
+
+func test_the_hidden_rules_stand_while_he_is_under_it() -> void:
+	var cup: CupScript = _cup()
+	var him: Him = _beside(cup, 1.0)
+	var rat: RatScript = _rat(cup.position.x + 8.0)
+	rat.target = him
+	rat.mode = RatScript.Mode.CHASE
+	cup.target = him
+	cup.watch_rats = [rat] as Array[Node3D]
+	cup.press()
+	check(not rat.sees(him), "unseen")
+	check(not him.grab(rat) and not him.hurt(2, 0.0), "cannot be grabbed or hurt")
+	check(is_equal_approx(cup.def.saw_range_m, 2.0), "and the flip range is the data's 2 m (%.2f)" % cup.def.saw_range_m)
 
 
 # --- The crawl passage and the look behind ------------------------------------------------------------------------

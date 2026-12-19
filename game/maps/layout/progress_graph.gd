@@ -1180,6 +1180,7 @@ static func passage_problems(def: Resource, loft: LayoutGeometryScript.Placed, d
 			if String(marker.id) == "k4_slot_rat_nest":
 				nest_x = LayoutGeometryScript.item_x(placed, marker, layout)
 	out.append_array(_rat_home_problems(def, loft, desk, shelf, wall, layout, placed, reach, rat_def, rat_entry, nest_x, label))
+	out.append_array(_cup_problems(loft, desk, shelf, wall, layout, placed, reach, label))
 	# The body that stays is a low prop: he can always hop it (even under the shelf) and it never covers the hole.
 	var corpse_cm: float = maxf(float(rat_def.corpse_trap_height_cm), float(rat_def.corpse_crush_height_cm))
 	if corpse_cm * m > feet_most - 0.2:
@@ -1209,6 +1210,48 @@ static func passage_problems(def: Resource, loft: LayoutGeometryScript.Placed, d
 		out.append("%s: no way past the rat works (blind it with sauce and slip by, the snap trap, the heavy object, the crawl passage); not built: %s" % [label, ", ".join(absent) if not absent.is_empty() else "none"])
 		if absent.has("blind"):
 			out.append("%s: no 간장 dish (a sauce pool, spawn group '%s')" % [label, def.dish_spawn_group])
+	return out
+
+
+## He can jump from the paper cup's top toward the shelf and the end wall with this much of a miss to spare (metres, 🟡): even a perfect jump falls short.
+const CUP_REACH_MARGIN_M: float = 0.3
+
+
+## The paper cup (task 3c-iii-a2-8: a solid thing on the loft floor between the boxes and the passage; empty = fine or none built): it stands on the loft floor,
+## after the desk and before the shelf, he can jump onto it and over it (a rise within a safe jump), and standing on it he cannot reach the shelf's top or the end
+## wall: that would be a way over the rat and into the hole.
+static func _cup_problems(loft: LayoutGeometryScript.Placed, desk: LayoutGeometryScript.Placed, shelf: LayoutGeometryScript.Placed, wall: LayoutGeometryScript.Placed,
+		layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript, label: String) -> Array[String]:
+	var out: Array[String] = []
+	label = "%s (cup)" % label
+	var m: float = reach.m_per_cm
+	for section: MapSectionScript in layout.sections:
+		for entry: SpawnEntryScript in section.spawns:
+			if entry.scene == null or not entry.scene.resource_path.ends_with("hiding_cup.tscn"):
+				continue
+			var cdef: Resource = def_of(entry)
+			if cdef == null or not cdef.has_method("problems"):
+				out.append("%s: the cup has no def" % label)
+				continue
+			for line: String in cdef.problems():
+				out.append("%s: %s" % [label, line])
+			if entry.platform_id != loft.def.id:
+				out.append("%s: the cup must stand on the loft floor '%s'" % [label, loft.def.id])
+				continue
+			var x: float = LayoutGeometryScript.item_x(placed, entry, layout)
+			var half: float = float(cdef.get("rim_width_cm")) * m * 0.5
+			var height: float = float(cdef.get("height_cm")) * m
+			if x - half < desk.right + 0.5 or x + half > shelf.left - 0.5:
+				out.append("%s: the cup (%.2f..%.2f m) must stand between the desk's end (%.2f m) and the shelf (%.2f m), with room round it" % [label, x - half, x + half, desk.right, shelf.left])
+			if height > reach.max_rise("jump"):
+				out.append("%s: the cup is %.2f m tall, over a safe jump (%.2f m): it would be a wall on the way to the passage" % [label, height, reach.max_rise("jump")])
+			var top: float = loft.top + height
+			for target: LayoutGeometryScript.Placed in [shelf, wall]:
+				var rise: float = target.top - top
+				var gap: float = maxf(0.0, target.left - (x + half))
+				if rise < reach.jump_height and reach.distance_for_rise(maxf(rise, 0.0)) + CUP_REACH_MARGIN_M >= gap:
+					out.append("%s: from the cup's top he could jump onto '%s' (a gap of %.2f m, a jump of %.2f m at a rise of %.2f m): a way over the rat" % [
+						label, target.def.id, gap, reach.distance_for_rise(maxf(rise, 0.0)), rise])
 	return out
 
 
