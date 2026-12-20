@@ -25,6 +25,8 @@ static func start_ids(layout: MapLayoutScript) -> Array[String]:
 	var out: Array[String] = []
 	for section: MapSectionScript in layout.sections:
 		for checkpoint: Resource in section.checkpoints:
+			if checkpoint.session_only:
+				continue # a session respawn is reached by walking, it is no start
 			out.append(checkpoint.id)
 		for placement: Resource in section.jjigi:
 			out.append(placement.id)
@@ -96,7 +98,7 @@ static func apply(state: GameStateScript, flow: Node, id: String) -> void:
 	for other_section: MapSectionScript in layout.sections:
 		for other: Resource in other_section.checkpoints:
 			var on: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, other.platform_id)
-			if other.id != id and on != null and on.index < host.index:
+			if other.id != id and on != null and on.index < host.index and not bool(other.get("session_only")): # (a session-only point is never "reached" or saved)
 				state.reached_checkpoints.append(other.id)
 	if checkpoint != null:
 		state.set_checkpoint_snapshot(id, LayoutGeometryScript.checkpoint_position(placed, checkpoint))

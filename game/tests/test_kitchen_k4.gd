@@ -134,10 +134,11 @@ func test_k4_follows_k3_with_the_end_wall_and_adds_the_fryers_the_loft_and_the_a
 	var ids: Array[String] = []
 	for section: Resource in layout.sections:
 		ids.append(section.id)
-	check_eq(ids.slice(-2), ["kitchen_k3", "kitchen_k4"] as Array[String], "K4 comes after K3")
+	check_eq(ids.slice(-3), ["kitchen_k3", "kitchen_k4", "kitchen_arena"] as Array[String], "K4 comes after K3 and the arena (3c-iii-b1) after K4")
 	check_eq(String(layout.section("kitchen_k3").end_wall_after), "", "K3's temporary end wall is gone")
-	check_eq(String(layout.section("kitchen_k4").end_wall_after), "k4_floor", "K4 has it, after its floor")
-	check_eq(layout.section("kitchen_k4").end_wall_text, "[dev] 3c-ii-c2", "the same dev sign text as before (no new text)")
+	check_eq(String(layout.section("kitchen_k4").end_wall_after), "", "K4 has none any more: the arena (3c-iii-b1) holds the wall, after K4's floor")
+	check_eq(String(layout.section("kitchen_arena").end_wall_after), "k4_floor", "the arena has it, after K4's floor")
+	check_eq(layout.section("kitchen_arena").end_wall_text, "", "a plain wall now: the kitchen's real back wall (3c-iii-b1), no dev sign")
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
 	var k3: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k3_floor")
 	var k4: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "k4_floor")
@@ -145,8 +146,8 @@ func test_k4_follows_k3_with_the_end_wall_and_adds_the_fryers_the_loft_and_the_a
 	var added: float = k4.right - k3.right
 	# K4 itself was 294 cm of floor (49.9 m); 3c-iii-a added 177 cm on the right; 3c-iii-a2-1 made the floor 880 cm (the manager's loft of 450 cm, then
 	# 86 cm = 15 m of open arena), so the curtain and fryers part is the first 294 cm.
-	check(absf(added - (880.0 - 8.0) * _m()) < 0.01, "K4 is 880 cm of floor (8 cm overlapping K3's): %.1f m" % added)
-	var fryers_part: float = added - (880.0 - 294.0) * _m()
+	check(absf(added - (1052.0 - 8.0) * _m()) < 0.01, "K4 is 1052 cm of floor (8 cm overlapping K3's; 3c-iii-b1 added the 45 m arena): %.1f m" % added)
+	var fryers_part: float = added - (1052.0 - 294.0) * _m()
 	check(fryers_part >= 45.0 and fryers_part <= 55.0, "the curtain and fryers still add 45-55 m: %.1f m" % fryers_part)
 	check(absf(k4.left - (k3.right - 8.0 * _m())) < 0.01, "its floor carries on from K3's (8 cm overlap)")
 	check_eq(k4.top, k3.top, "at the same height")
@@ -197,7 +198,7 @@ func test_the_k4_section_passes_the_lane_rules() -> void:
 	await tree.process_frame
 	var offenders: Array[String] = LaneRulesScript.offenders(builder, _lane_depth())
 	check(offenders.is_empty(), "lane rules:\n        " + "\n        ".join(offenders))
-	check(builder.end_walls.get("kitchen_k4") != null, "the temporary end wall stands after K4")
+	check(builder.end_walls.get("kitchen_arena") != null and builder.end_walls.get("kitchen_k4") == null, "the kitchen's back wall stands after the arena floor (K4's floor), as the arena section's")
 	check(builder.end_walls.get("kitchen_k3") == null, "and not after K3")
 	var fryer: FryerScript = null
 	var curtain: CurtainScript = null

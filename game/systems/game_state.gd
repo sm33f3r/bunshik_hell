@@ -53,9 +53,10 @@ const RESPAWN_JJIGI: String = "jjigi"
 
 ## Story flags. FLAG_DEFAULTS is the ONE place that says what a flag is before anything has set it.
 ## "ramen1_defeated": the first 라면 is dead (EnemyDef.sets_flag_on_death sets it).
-const FLAG_DEFAULTS: Dictionary[String, bool] = {"ramen1_defeated": false}
+## "burner_blocked": the 고추장 tin landed on the arena's burner (set by the arena's own piece; cleared on every new life).
+const FLAG_DEFAULTS: Dictionary[String, bool] = {"ramen1_defeated": false, "burner_blocked": false}
 ## The flags the game's code can set (see ProgressGraph.door_problems).
-const FLAGS_SET_BY_GAME: Array[String] = ["ramen1_defeated"]
+const FLAGS_SET_BY_GAME: Array[String] = ["ramen1_defeated", "burner_blocked"]
 ## DEBUG BUILDS ONLY: godot --path game -- --flag-off=ramen1_defeated reads that flag as not set (so
 ## its door is locked), whatever it is. Never saved.
 const FLAG_OFF_PREFIX: String = "--flag-off="
@@ -98,6 +99,11 @@ var used_jjigi: Array[String] = []
 ## Ids of every data checkpoint reached, so one is never "reached" again and an earlier one never
 ## replaces a later respawn point. Saved.
 var reached_checkpoints: Array[String] = []
+## A respawn point of THIS SESSION only (the arena's, task 3c-iii-b1): it wins over the checkpoint / 찜기 while set, is never written to
+## the save, and is gone after reset(), a load, or any new checkpoint or 찜기 (those are the real respawn points). Empty id = none.
+var session_respawn_id: String = ""
+var session_respawn_position: Vector3 = Vector3.ZERO
+var session_respawn_snapshot: Dictionary = {}
 ## True after a --start-at to a debug-only checkpoint (CheckpointDef.debug_only): never written to disk, never persisted.
 var debug_only_start: bool = false
 ## Id of the map he is in ("map01", "test_room"; see MapCatalog). Saved.
@@ -164,6 +170,7 @@ func reset() -> void:
 	respawn_type = RESPAWN_CHECKPOINT
 	used_jjigi = []
 	debug_only_start = false
+	clear_session_respawn()
 	reached_checkpoints = []
 	current_map = ""
 	tutorial_done = false
@@ -520,7 +527,31 @@ func use_jjigi(id: String, at: Vector3, repeatable: bool = false) -> bool:
 	return true
 
 
+## The session-only respawn point (no heal, no save): a death brings him back here with the sauce and 나트륨 he has now.
+func set_session_respawn(id: String, at: Vector3) -> void:
+	session_respawn_id = id
+	session_respawn_position = at
+	session_respawn_snapshot = {"sauce": sauce, "sodium": sodium}
+	checkpoint_changed.emit(id)
+
+
+func clear_session_respawn() -> void:
+	session_respawn_id = ""
+	session_respawn_position = Vector3.ZERO
+	session_respawn_snapshot = {}
+
+
+func has_session_respawn() -> bool:
+	return session_respawn_id != ""
+
+
+## Where a death puts him: the session point when there is one, else the saved respawn point.
+func respawn_position() -> Vector3:
+	return session_respawn_position if has_session_respawn() else checkpoint_position
+
+
 func _set_respawn(id: String, at: Vector3, type: String) -> void:
+	clear_session_respawn()
 	checkpoint_id = id
 	checkpoint_position = at
 	respawn_type = type
@@ -533,16 +564,17 @@ func respawn() -> Vector3:
 	if hearts != MAX_HEARTS:
 		hearts = MAX_HEARTS
 		hearts_changed.emit(hearts, MAX_HEARTS)
-	if not checkpoint_snapshot.is_empty():
-		var kept_sauce: int = clampi(_to_int(checkpoint_snapshot.get("sauce"), sauce), 0, MAX_SAUCE)
-		var kept_sodium: int = clampi(_to_int(checkpoint_snapshot.get("sodium"), sodium), 0, MAX_SODIUM)
+	var snapshot: Dictionary = session_respawn_snapshot if has_session_respawn() else checkpoint_snapshot
+	if not snapshot.is_empty():
+		var kept_sauce: int = clampi(_to_int(snapshot.get("sauce"), sauce), 0, MAX_SAUCE)
+		var kept_sodium: int = clampi(_to_int(snapshot.get("sodium"), sodium), 0, MAX_SODIUM)
 		if kept_sauce != sauce:
 			sauce = kept_sauce
 			sauce_changed.emit(sauce, MAX_SAUCE)
 		if kept_sodium != sodium:
 			sodium = kept_sodium
 			sodium_changed.emit(sodium, MAX_SODIUM)
-	return checkpoint_position
+	return respawn_position()
 
 
 func add_sauce(n: int) -> void:
@@ -687,6 +719,7 @@ func to_dict() -> Dictionary:
 
 ## Tolerant: unknown keys and unknown skill ids are ignored, wrong types fall back to defaults.
 func from_dict(data: Dictionary) -> void:
+	clear_session_respawn() # a loaded game starts at its saved respawn point, never at a session one
 	hearts = clampi(_to_int(data.get("hearts"), START_HEARTS), 0, MAX_HEARTS)
 	sauce = clampi(_to_int(data.get("sauce"), START_SAUCE), 0, MAX_SAUCE)
 	sodium = clampi(_to_int(data.get("sodium"), START_SODIUM), 0, MAX_SODIUM)

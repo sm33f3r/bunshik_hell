@@ -57,6 +57,9 @@
 [ext_resource type="PackedScene" path="res://hazards/hiding_cup.tscn" id="sc_cup"]
 [ext_resource type="PackedScene" path="res://hazards/crawl_passage.tscn" id="sc_crawl"]
 [ext_resource type="Resource" path="res://data/env_specials/heavy_stapler.tres" id="h_stapler"]
+[ext_resource type="Resource" path="res://data/env_specials/gochujang_tin.tres" id="h_tin"]
+[ext_resource type="Resource" path="res://data/env_specials/cast_iron_lid.tres" id="h_lid"]
+[ext_resource type="PackedScene" path="res://hazards/kitchen_arena.tscn" id="sc_arena"]
 
 [sub_resource type="Resource" id="plat_prologue_exit_table"]
 script = ExtResource("s_plat")
@@ -2059,7 +2062,7 @@ id = "k4_floor"
 kind = "floor"
 host = "k3_floor"
 after_gap_cm = -8.0
-length_cm = 880.0
+length_cm = 1052.0
 thickness_cm = 30
 chain = false
 main_path = false
@@ -2634,12 +2637,292 @@ checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_k4_debug"), SubResourc
 jjigi = Array[ExtResource("s_jj")]([SubResource("jj_preboss")])
 back_walls = Array[ExtResource("s_wall")]([SubResource("wall_k4")])
 markers = Array[ExtResource("s_mark")]([SubResource("mark_k4_ddeok_shelf"), SubResource("mark_k4_rat_nest"), SubResource("mark_k4_desk_cable")])
-end_wall_text = "[dev] 3c-ii-c2"
+
+; ---------------------------------------------------------------------------------------------------
+; Task 3c-iii-b1: THE 치즈라볶이 ARENA in gray box (section "kitchen_arena"; hazards/kitchen_arena.gd and data/arena/kitchen_arena.tres list the parts with their real-world
+; sizes). The arena is the end of K4's floor: from the loft's right end (794 cm along the floor) to the kitchen's back wall at 1052 cm, 258 cm = 45.0 m 🟡 of floor, reached only by
+; the loft rat's hole (the one-way 30 m drop). Real sizes 🔍 (real cm x 17.45 / 100 game m per cm): a low stockpot range 40 cm tall (6.98 m), a wide shallow pan 60 cm across with
+; a wall 8 cm high (10.5 m, 1.4 m), the burner ring 3 cm high; the tin 15 x 17 cm and the lid 30 cm across are fixtures below. Everything else is a gray-box stand-in 🟡.
+; None of these platforms counts for the fall catch (catch_exempt): they are no table of the way through.
+;
+; From the floor: three TEMPORARY steps (10 cm = 1.75 m each, within a safe jump 1.87 m; flagged temporary_step) lead to the range top (868 to 898 cm; the range 898 to 1040 cm, 142 cm).
+; The pan stands on the range's left (range cm 4 to 64: a rim 8 cm wide 🟡 so it can be landed on, the floor 44 cm, a rim: 1 cm base, wall 8 cm over the range top). The burner is
+; its own part (arena_burner, 30 cm wide, range cm 100 to 130) beside the pan, under the spice shelf (a table slab 34 cm over the range top, range cm 96 to 138): three steps
+; (8.5 cm = 1.5 m each, 10 cm wide, ledges one after another from range cm 66 to 96) lead from the range top between pan and burner up to that shelf. The tin stands on the shelf over the burner's
+; middle; pushed off it falls on arena_burner. The range cabinet (a tall block, 150 cm = 26.2 m) stands against the back wall at the far end: its tall side shuts the arena in with the loft's
+; block on the left and the back wall.
+; ---------------------------------------------------------------------------------------------------
+
+[sub_resource type="Resource" id="plat_arena_step_1"]
+script = ExtResource("s_plat")
+id = "arena_step_1"
+kind = "ledge"
+host = "k4_floor"
+anchor = "at"
+along_cm = 880.0
+length_cm = 10.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 10.0
+chain = false
+main_path = false
+color = Color(0.620, 0.480, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+[sub_resource type="Resource" id="plat_arena_step_2"]
+script = ExtResource("s_plat")
+id = "arena_step_2"
+kind = "ledge"
+host = "arena_step_1"
+anchor = "after"
+along_cm = 0.0
+length_cm = 10.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 10.0
+chain = false
+main_path = false
+color = Color(0.600, 0.460, 0.290, 1)
+catch_exempt = true
+temporary_step = true
+[sub_resource type="Resource" id="plat_arena_step_3"]
+script = ExtResource("s_plat")
+id = "arena_step_3"
+kind = "ledge"
+host = "arena_step_2"
+anchor = "after"
+along_cm = 0.0
+length_cm = 10.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 10.0
+chain = false
+main_path = false
+color = Color(0.580, 0.440, 0.280, 1)
+catch_exempt = true
+temporary_step = true
+[sub_resource type="Resource" id="plat_arena_range"]
+script = ExtResource("s_plat")
+id = "arena_range"
+kind = "ledge"
+host = "arena_step_3"
+anchor = "after"
+along_cm = 0.0
+length_cm = 130.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 10.0
+chain = false
+main_path = false
+color = Color(0.360, 0.370, 0.390, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_pan_rim_l"]
+script = ExtResource("s_plat")
+id = "arena_pan_rim_l"
+kind = "prop"
+host = "arena_range"
+anchor = "at"
+along_cm = 4.0
+length_cm = 8.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 8.0
+chain = false
+main_path = false
+color = Color(0.250, 0.250, 0.270, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_pan_floor"]
+script = ExtResource("s_plat")
+id = "arena_pan_floor"
+kind = "prop"
+host = "arena_range"
+anchor = "at"
+along_cm = 12.0
+length_cm = 44.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 1.0
+chain = false
+main_path = false
+color = Color(0.200, 0.200, 0.220, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_pan_rim_r"]
+script = ExtResource("s_plat")
+id = "arena_pan_rim_r"
+kind = "prop"
+host = "arena_range"
+anchor = "at"
+along_cm = 56.0
+length_cm = 8.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 8.0
+chain = false
+main_path = false
+color = Color(0.250, 0.250, 0.270, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_burner"]
+script = ExtResource("s_plat")
+id = "arena_burner"
+kind = "prop"
+host = "arena_range"
+anchor = "at"
+along_cm = 90.0
+length_cm = 30.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 3.0
+chain = false
+main_path = false
+color = Color(0.550, 0.200, 0.150, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_spice_step_1"]
+script = ExtResource("s_plat")
+id = "arena_spice_step_1"
+kind = "ledge"
+host = "arena_range"
+anchor = "at"
+along_cm = 66.0
+length_cm = 6.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 8.5
+chain = false
+main_path = false
+color = Color(0.520, 0.440, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+[sub_resource type="Resource" id="plat_arena_spice_step_2"]
+script = ExtResource("s_plat")
+id = "arena_spice_step_2"
+kind = "ledge"
+host = "arena_spice_step_1"
+anchor = "after"
+along_cm = 0.0
+length_cm = 6.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 8.5
+chain = false
+main_path = false
+color = Color(0.500, 0.420, 0.290, 1)
+catch_exempt = true
+temporary_step = true
+[sub_resource type="Resource" id="plat_arena_spice_step_3"]
+script = ExtResource("s_plat")
+id = "arena_spice_step_3"
+kind = "ledge"
+host = "arena_spice_step_2"
+anchor = "after"
+along_cm = 0.0
+length_cm = 6.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 8.5
+chain = false
+main_path = false
+color = Color(0.480, 0.400, 0.280, 1)
+catch_exempt = true
+temporary_step = true
+[sub_resource type="Resource" id="plat_arena_spice_shelf"]
+script = ExtResource("s_plat")
+id = "arena_spice_shelf"
+kind = "table"
+host = "arena_range"
+anchor = "at"
+along_cm = 84.0
+length_cm = 42.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 34.0
+chain = false
+main_path = false
+color = Color(0.400, 0.300, 0.220, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_range_cabinet"]
+script = ExtResource("s_plat")
+id = "arena_range_cabinet"
+kind = "ledge"
+host = "k4_floor"
+anchor = "at"
+along_cm = 1040.0
+length_cm = 12.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 150.0
+chain = false
+main_path = false
+color = Color(0.330, 0.340, 0.360, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="cp_arena_respawn"]
+script = ExtResource("s_cp")
+id = "arena_respawn"
+platform_id = "k4_floor"
+along_m = 145.222
+lift_m = 0.5
+session_only = true
+reach_from_m = 138.5
+
+[sub_resource type="Resource" id="cp_arena_debug"]
+script = ExtResource("s_cp")
+id = "kitchen_arena_start"
+platform_id = "k4_floor"
+along_m = 144.175
+lift_m = 0.5
+debug_only = true
+
+[sub_resource type="Resource" id="sp_arena"]
+script = ExtResource("s_spawn")
+platform_id = "k4_floor"
+scene = ExtResource("sc_arena")
+along_m = 145.0
+group = "arena"
+
+; The 고추장 tin (15 x 17 cm 🔍) on the spice shelf over the burner's middle (shelf cm 21: range cm 105); pushed off it falls on arena_burner (drop_platform_id). The cast-iron lid
+; (30 cm across 🔍) stands on the floor at 856 cm, beside the steps and the range's pan: pushed, it lands where it stands and pins what is under it. Neither costs 나트륨.
+
+[sub_resource type="Resource" id="fx_arena_tin"]
+script = ExtResource("s_heavy")
+id = "arena_tin"
+kind = "heavy_object"
+platform_id = "arena_spice_shelf"
+along_m = 3.665
+width_cm = 15.0
+height_cm = 17.0
+def = ExtResource("h_tin")
+drop_platform_id = "arena_burner"
+mount_cm = 0.0
+
+[sub_resource type="Resource" id="fx_arena_lid"]
+script = ExtResource("s_heavy")
+id = "arena_lid"
+kind = "heavy_object"
+platform_id = "k4_floor"
+along_m = 149.404
+width_cm = 30.0
+height_cm = 6.0
+def = ExtResource("h_lid")
+mount_cm = 0.0
+
+[sub_resource type="Resource" id="sec_kitchen_arena"]
+script = ExtResource("s_section")
+id = "kitchen_arena"
+platforms = Array[ExtResource("s_plat")]([SubResource("plat_arena_step_1"), SubResource("plat_arena_step_2"), SubResource("plat_arena_step_3"), SubResource("plat_arena_range"), SubResource("plat_arena_pan_rim_l"), SubResource("plat_arena_pan_floor"), SubResource("plat_arena_pan_rim_r"), SubResource("plat_arena_burner"), SubResource("plat_arena_spice_step_1"), SubResource("plat_arena_spice_step_2"), SubResource("plat_arena_spice_step_3"), SubResource("plat_arena_spice_shelf"), SubResource("plat_arena_range_cabinet")])
+spawns = Array[ExtResource("s_spawn")]([SubResource("sp_arena")])
+fixtures = Array[ExtResource("s_fix")]([SubResource("fx_arena_tin"), SubResource("fx_arena_lid")])
+checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_arena_respawn"), SubResource("cp_arena_debug")])
 end_wall_after = "k4_floor"
 
 [resource]
 script = ExtResource("s_layout")
-sections = Array[ExtResource("s_section")]([SubResource("sec_prologue"), SubResource("sec_tutorial"), SubResource("sec_dining"), SubResource("sec_dining_room"), SubResource("sec_kitchen_front"), SubResource("sec_kitchen"), SubResource("sec_kitchen_k2"), SubResource("sec_kitchen_k3"), SubResource("sec_kitchen_k4")])
+sections = Array[ExtResource("s_section")]([SubResource("sec_prologue"), SubResource("sec_tutorial"), SubResource("sec_dining"), SubResource("sec_dining_room"), SubResource("sec_kitchen_front"), SubResource("sec_kitchen"), SubResource("sec_kitchen_k2"), SubResource("sec_kitchen_k3"), SubResource("sec_kitchen_k4"), SubResource("sec_kitchen_arena")])
 flags_provided_later = PackedStringArray()
 door_lock_enforced = false
 ramen_follows_through_door = true

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EnvSpecialDef" format=3]
+
+[ext_resource type="Script" path="res://systems/env_special_def.gd" id="1_def"]
+
+; Task 3c-iii-b1: the cast-iron lid on the arena floor beside the pan (placeholder label in English). A real lid is about 30 cm across 🔍; its height (a flat disc with a knob)
+; is 6 cm 🟡. It is an ordinary heavy object: pushed, it pins what is under it for pin_time_s like the others, then lies there solid. It is NOT a burner blocker (no drop
+; platform: it falls on the floor). No 나트륨 cost 🟡.
+
+[resource]
+script = ExtResource("1_def")
+id = "cast_iron_lid"
+display_name = "Cast-iron lid"
+kind = "heavy_object"
+natrium_cost = 0
+pin_time_s = 3.0
+pin_points = 0
+width_cm = 30.0
+height_cm = 6.0
+shape = "lid"
+use_range_m = 3.0
+fall_gravity = 20.0
+tint = Color(0.16, 0.16, 0.18, 1)

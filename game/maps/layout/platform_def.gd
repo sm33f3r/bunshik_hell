@@ -93,3 +93,6 @@ extends Resource
 ## A solid block that shuts the floor lane under it for good (a tall cabinet). The stretch of floor beyond it is reached by a
 ## one-way drop only, so it needs no way back up: a floor lane is checked up to the first such block.
 @export var closes_floor: bool = false
+## A part of a room that stands on a floor lane and is no table of the way through (the boss arena's steps, range and walls, 3c-iii-b1): the fall catch
+## (LayoutGeometry.lowest_top) ignores it, so a low part never lifts the line below which a fall puts him back at his respawn point.
+@export var catch_exempt: bool = false

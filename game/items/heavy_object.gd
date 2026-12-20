@@ -45,7 +45,7 @@ func setup_drop(p_def: EnvSpecialDefScript, m_per_cm: float, p_stand_y: float, p
 	stand_y = p_stand_y
 	floor_y = p_floor_y
 	_shelf_depth = shelf_depth
-	var round_shape: bool = def.shape in ["ttukbaegi", "pot", "bowl"]
+	var round_shape: bool = def.shape in ["ttukbaegi", "pot", "bowl", "tin", "lid"]
 	size_m = Vector3(def.width_cm, def.height_cm, def.width_cm * (1.0 if round_shape else 0.25)) * m_per_cm
 	_home = transform
 	_build_visual()
@@ -260,6 +260,12 @@ func _build_visual() -> void:
 			_box("Handles", Vector3(w, h * 0.1, w * 0.15), Vector3(0.0, h * 0.65, 0.0))
 		"bowl":
 			_cylinder("Body", w * 0.5, w * 0.25, h, Vector3(0.0, h * 0.5, 0.0))
+		"tin": # the arena's 고추장 tin: a plain can with a rim
+			_cylinder("Body", w * 0.48, w * 0.48, h * 0.9, Vector3(0.0, h * 0.45, 0.0))
+			_cylinder("Rim", w * 0.5, w * 0.5, h * 0.1, Vector3(0.0, h * 0.95, 0.0))
+		"lid": # the arena's cast-iron lid: a flat disc with a knob
+			_cylinder("Disc", w * 0.5, w * 0.5, h * 0.55, Vector3(0.0, h * 0.275, 0.0))
+			_cylinder("Knob", w * 0.07, w * 0.07, h * 0.45, Vector3(0.0, h * 0.775, 0.0))
 		"ladle":
 			_cylinder("Cup", w * 0.16, w * 0.1, h, Vector3(-w * 0.34, h * 0.5, 0.0))
 			_box("Handle", Vector3(w * 0.7, h * 0.3, w * 0.07), Vector3(w * 0.15, h * 0.6, 0.0))

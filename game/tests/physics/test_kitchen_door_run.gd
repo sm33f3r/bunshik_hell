@@ -90,7 +90,8 @@ func test_the_kitchen_is_walled_at_both_ends() -> void:
 	check(wall != null, "the kitchen has an end wall")
 	if wall == null:
 		return
-	var wall_x: float = wall.global_position.x - SectionBuilderScript.WALL_THICKNESS_M * 0.5
+	var thickness: float = SectionBuilderScript.WALL_THICKNESS_M if wall.get_node_or_null("Sign") != null else SectionBuilderScript.PLAIN_END_WALL_THICKNESS_M # (the arena's back wall is plain, 3c-iii-b1)
+	var wall_x: float = wall.global_position.x - thickness * 0.5
 	var start_x: float = wall_x - 1.6
 	var floor_top: float = lane.top
 	teleport(start_x, floor_top + 0.5)

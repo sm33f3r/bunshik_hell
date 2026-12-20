@@ -13,3 +13,7 @@ extends Resource
 @export var requires_flag: String = ""
 ## A debug start only (--start-at=<id>, debug builds): standing here reaches nothing and it is never a respawn point on its own.
 @export var debug_only: bool = false
+## A respawn point of this SESSION only (the arena's, 3c-iii-b1): reached by standing on `platform_id` at or past `reach_from_m` (metres from its left edge),
+## it is never written to the save, heals nothing and is no 찜기 (see GameState.set_session_respawn). It is no --start-at id.
+@export var session_only: bool = false
+@export var reach_from_m: float = 0.0

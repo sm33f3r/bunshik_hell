@@ -277,7 +277,7 @@ func test_the_binder_stack_up_to_the_desk_is_flagged_temporary_and_is_the_only_w
 	var reach: JumpReachScript = _reach()
 	var flagged: Array[String] = []
 	for p: LayoutGeometryScript.Placed in placed:
-		if p.def.temporary_step:
+		if p.def.temporary_step and p.section_id == "kitchen_k4": # (the arena has temporary steps of its own)
 			flagged.append(p.def.id)
 	check_eq(flagged, ["k4_binder_1", "k4_binder_2", "k4_binder_3", "k4_binder_4", "k4_binder_5", "k4_binder_6", "k4_binder_7"] as Array[String], "the stack of binders carries temporary_step")
 	var loft: LayoutGeometryScript.Placed = _plat(placed, "k4_loft")
@@ -324,11 +324,13 @@ func test_the_drop_off_the_loft_is_one_way_into_about_15_m_of_empty_floor_and_th
 	var lane: LayoutGeometryScript.Placed = _plat(placed, "k4_floor")
 	var loft: LayoutGeometryScript.Placed = _plat(placed, "k4_loft")
 	var arena: LayoutGeometryScript.Placed = ProgressGraphScript.lane_part(lane, loft.right, lane.right)
-	check(ProgressGraphScript.hop_reach(arena, placed, reach).is_empty(), "from the arena floor no hop leads anywhere: the drop is one way")
+	var arena_ids: Array[String] = ProgressGraphScript.arena_ids(_layout())
+	for reached: LayoutGeometryScript.Placed in ProgressGraphScript.hop_reach(arena, placed, reach):
+		check(arena_ids.has(reached.def.id), "from the arena floor no hop leads out of the arena (the drop is one way): '%s'" % reached.def.id)
 	var open: float = lane.right - loft.right
-	check(open >= 14.5 and open <= 15.5, "about 15 m of open floor beyond the loft (%.2f m)" % open)
+	check(open >= 44.0 and open <= 46.0, "about 45 m of open floor beyond the loft (the arena, 3c-iii-b1: %.2f m)" % open)
 	for p: LayoutGeometryScript.Placed in placed:
-		if p.def.kind != "floor" and p.def.kind != "existing" and p.def.id != "k4_loft_end": # the end wall stands over the arena (a2-3), past the hole
+		if p.def.kind != "floor" and p.def.kind != "existing" and p.def.id != "k4_loft_end" and not arena_ids.has(p.def.id): # the end wall stands over the arena (a2-3), past the hole; the arena has parts of its own (3c-iii-b1)
 			check(p.right <= loft.right + LayoutGeometryScript.EPS, "'%s' is not in or over the arena" % p.def.id)
 	check(loft.top - lane.top > reach.jump_height * 5.0, "the drop is %.1f m: no climbing back" % (loft.top - lane.top))
 	# A platform put in the arena is caught.

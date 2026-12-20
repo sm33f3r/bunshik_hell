@@ -444,10 +444,10 @@ func test_the_pre_boss_steamer_is_on_the_desk_and_the_end_wall_is_15_m_beyond_th
 	check(left > desk.left + 1.0 and right < desk.right - 1.0, "its whole body stands on the desk, with room to land at both ends")
 	check(desk.right < loft.right and desk.left > loft.left, "the desk is over the loft")
 	var open: float = floor_k4.right - loft.right
-	check(open >= 14.5 and open <= 15.5, "about 15 m of open floor beyond the loft's right end (the empty arena): %.2f m" % open)
+	check(open >= 44.0 and open <= 46.0, "about 45 m of open floor beyond the loft's right end (the arena, 3c-iii-b1): %.2f m" % open)
 	var builder: SectionBuilderScript = _builder()
-	var wall: Node3D = builder.end_walls.get("kitchen_k4")
-	check(wall != null and wall.global_position.x - SectionBuilderScript.WALL_THICKNESS_M * 0.5 > loft.right + 14.0, "the end wall is past the loft's drop")
+	var wall: Node3D = builder.end_walls.get("kitchen_arena")
+	check(wall != null and wall.global_position.x - SectionBuilderScript.PLAIN_END_WALL_THICKNESS_M * 0.5 > loft.right + 44.0, "the back wall is at the arena's far end")
 	var start: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "kitchen_room_floor")
 	var kitchen: float = floor_k4.right - start.left
 	print("      [찜기] kitchen now %.1f m, %.0f%% of the dining room (%.2f m); the 찜기 on the desk, body %.1f..%.1f m, %.2f m of open arena beyond the loft" % [

@@ -292,7 +292,7 @@ static func trigger_rect(placed: Array[Placed], trigger: PromptTriggerScript) ->
 static func lowest_top(placed: Array[Placed]) -> float:
 	var low: float = INF
 	for p: Placed in placed:
-		if not p.is_lane():
+		if not p.is_lane() and not p.def.catch_exempt:
 			low = minf(low, p.top)
 	return low
 

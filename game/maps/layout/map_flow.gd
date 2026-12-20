@@ -84,6 +84,8 @@ var _follow_to: String = ""
 
 var _zones: Array[Dictionary] = []
 var _checkpoints: Array[CheckpointDefScript] = []
+## The session-only respawn points (the arena's): reached by standing past their trigger, never saved (CheckpointDef.session_only).
+var _session_points: Array[CheckpointDefScript] = []
 var _guard: int = 0
 var _fade_t: float = 0.0
 ## The fade in progress is the tutorial's own end (he reached the dining room), not the skip.
@@ -134,12 +136,16 @@ func index_layout(anchor: Dictionary) -> void:
 	fall_y = LayoutGeometryScript.lowest_top(placed) - layout.fall_depth_m
 	_zones.clear()
 	_checkpoints.clear()
+	_session_points.clear()
 	for section: MapSectionScript in layout.sections:
 		for trigger: PromptTriggerScript in section.triggers:
 			_zones.append({"def": trigger, "rect": LayoutGeometryScript.trigger_rect(placed, trigger), "section": section.id})
 		for checkpoint: CheckpointDefScript in section.checkpoints:
 			if checkpoint.debug_only:
 				continue # a start for the debug option only
+			if checkpoint.session_only:
+				_session_points.append(checkpoint)
+				continue
 			_checkpoints.append(checkpoint)
 
 
@@ -556,6 +562,7 @@ func _physics_process(delta: float) -> void:
 		if phase != Phase.IDLE:
 			return
 	_step_checkpoints()
+	_step_session_points()
 	_step_hints()
 	_step_respawns(delta)
 
@@ -652,6 +659,23 @@ func _step_checkpoints() -> void:
 		var x: float = player.global_position.x
 		if x >= platform.left and x <= platform.right and absf(feet_y - platform.top) <= STAND_TOLERANCE_M:
 			reach_checkpoint(_checkpoints[i])
+			return
+
+
+## The arena's respawn: on the floor past its trigger the session respawn moves there (no heal, no save, only this session).
+func _step_session_points() -> void:
+	if _session_points.is_empty() or not player.grounded:
+		return
+	var feet_y: float = player.global_position.y - player.body_half_height
+	for point: CheckpointDefScript in _session_points:
+		if game_state.session_respawn_id == point.id:
+			continue
+		var platform: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, point.platform_id)
+		if platform == null:
+			continue
+		var x: float = player.global_position.x
+		if x >= platform.left + point.reach_from_m and x <= platform.right and absf(feet_y - platform.top) <= STAND_TOLERANCE_M:
+			game_state.set_session_respawn(point.id, LayoutGeometryScript.checkpoint_position(placed, point))
 			return
 
 
