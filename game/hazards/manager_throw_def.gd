@@ -99,10 +99,14 @@ const PHASE_POSES: Dictionary = {
 @export var subtitle_bottom_px: float = 120.0
 
 @export_group("The boss arena")
-## The section's floor and where on it he lands (metres from its left end), and how high above the floor he is when the picture cuts to it (he falls the last stretch).
+## The section's floor, the platform he lands on (the counter, 3c-iii-b2b-1) and where on it (metres from its left end), and how high above it he is when the picture cuts to it
+## (he falls the last stretch). He lands at least `landing_pan_clearance_m` from the pan's near wall 🟡 (a safe distance).
 @export var arena_floor_id: String = "boss_floor"
-@export var landing_along_m: float = 12.0
+@export var landing_platform_id: String = "arena_counter"
+@export var landing_along_m: float = 2.5
 @export var landing_drop_m: float = 4.0
+@export var landing_pan_id: String = "arena_pan_wall_l"
+@export var landing_pan_clearance_m: float = 8.0
 
 @export_group("Kitchen clutter on the way")
 @export var clutter: Array[ClutterDefScript] = []

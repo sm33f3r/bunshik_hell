@@ -3,40 +3,238 @@
 [ext_resource type="Script" path="res://hazards/arena_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://hazards/arena_part_def.gd" id="2_part"]
 
-; Tasks 3c-iii-b1 and b2a: the kitchen's boss arena in gray box (hazards/kitchen_arena.gd, hazards/arena_def.gd). It is a section of its own, "kitchen_boss_arena" (the platforms are in
-; map01_layout.tres), reached only by the manager's throw (data/arena/manager_throw.tres): an empty floor of about 45 m 🟡 shut in on both sides by real objects too high to climb or jump:
-; a tall cabinet 60 cm wide and 180 cm tall 🔍 on the left and a refrigerator 70 cm wide and 170 cm tall 🔍 on the right (real centimetres times 17.45 game m per real m; a jump is
-; 3.9 m, 22 cm of the real world), and the kitchen's back wall behind the refrigerator (the section's end wall). height_cm is the part's top over the arena floor.
-; The b1 stove (range, pan, burner, steps, spice shelf) is gone. The tin, the lid and the flag burner_blocked are kept for the fight (b2b): the arena holds neither now.
+; Tasks 3c-iii-b1, b2a and b2b-1: the kitchen's boss arena in gray box (hazards/kitchen_arena.gd, hazards/arena_def.gd). It is a section of its own, "kitchen_boss_arena" (the platforms
+; are in map01_layout.tres), reached only by the manager's throw (data/arena/manager_throw.tres). A floor of about 47 m 🟡 is shut in on both sides by real objects too high to climb
+; or jump: a tall cabinet 60 cm wide and 180 cm tall 🔍 on the left and a refrigerator 70 cm wide and 170 cm tall 🔍 on the right (real centimetres times 17.45 game m per real m; a jump
+; is 2.2 m, 12.6 real cm), and the kitchen's back wall behind the refrigerator (the section's end wall). height_cm is the part's top over `above_id` (the floor when empty).
+; THE FIGHT LEVEL (b2b-1): a stainless counter and a gas range side by side, both 85 cm 🔍 tall (14.8 m), together 220 cm 🟡 long (38.4 m), against the refrigerator; after 11 cm 🟡 of bare floor at its left end come seven temporary steps (38 cm 🟡 of floor) up to the counter (10.625 cm = 1.85 m each, within a safe jump of 1.87 m). On the range: a 60 cm 🟡 burner grate 1.5 cm 🟡 high
+; under the pan (60 cm 🔍 wide, a wall 8 cm 🔍 high over its base 1.0 cm 🟡 thick, walls 8 cm wide 🟡), a flat 22 cm 🟡 of range top, four temporary steps (10 cm wide, 7 cm high 🟡, solid
+; blocks) up beside a spice shelf (34 cm wide, its top 35 cm 🔍 over the range top, a slab 4 cm thick, shut under) over the spare burner (28 cm 🟡 grate). A part's `real` is true only
+; when both its width and its height are a real object's; a counter's and a range's length, a step and the grates are gray-box stand-ins 🟡 (the real heights are the fields below).
 
 [sub_resource type="Resource" id="part_boss_cabinet_left"]
 script = ExtResource("2_part")
 id = "boss_cabinet_left"
-width_cm = 60.0
-height_cm = 180.0
+width_cm = 60
+height_cm = 180
 above_id = ""
 real = true
 
 [sub_resource type="Resource" id="part_boss_cabinet_right"]
 script = ExtResource("2_part")
 id = "boss_cabinet_right"
-width_cm = 70.0
-height_cm = 170.0
+width_cm = 70
+height_cm = 170
 above_id = ""
 real = true
+
+[sub_resource type="Resource" id="part_arena_floor_step_1"]
+script = ExtResource("2_part")
+id = "arena_floor_step_1"
+width_cm = 5.428571
+height_cm = 10.625
+above_id = ""
+real = false
+
+[sub_resource type="Resource" id="part_arena_floor_step_2"]
+script = ExtResource("2_part")
+id = "arena_floor_step_2"
+width_cm = 5.428571
+height_cm = 10.625
+above_id = "arena_floor_step_1"
+real = false
+
+[sub_resource type="Resource" id="part_arena_floor_step_3"]
+script = ExtResource("2_part")
+id = "arena_floor_step_3"
+width_cm = 5.428571
+height_cm = 10.625
+above_id = "arena_floor_step_2"
+real = false
+
+[sub_resource type="Resource" id="part_arena_floor_step_4"]
+script = ExtResource("2_part")
+id = "arena_floor_step_4"
+width_cm = 5.428571
+height_cm = 10.625
+above_id = "arena_floor_step_3"
+real = false
+
+[sub_resource type="Resource" id="part_arena_floor_step_5"]
+script = ExtResource("2_part")
+id = "arena_floor_step_5"
+width_cm = 5.428571
+height_cm = 10.625
+above_id = "arena_floor_step_4"
+real = false
+
+[sub_resource type="Resource" id="part_arena_floor_step_6"]
+script = ExtResource("2_part")
+id = "arena_floor_step_6"
+width_cm = 5.428571
+height_cm = 10.625
+above_id = "arena_floor_step_5"
+real = false
+
+[sub_resource type="Resource" id="part_arena_floor_step_7"]
+script = ExtResource("2_part")
+id = "arena_floor_step_7"
+width_cm = 5.428571
+height_cm = 10.625
+above_id = "arena_floor_step_6"
+real = false
+
+[sub_resource type="Resource" id="part_arena_counter"]
+script = ExtResource("2_part")
+id = "arena_counter"
+width_cm = 50
+height_cm = 85
+above_id = ""
+real = false
+
+[sub_resource type="Resource" id="part_arena_stove"]
+script = ExtResource("2_part")
+id = "arena_stove"
+width_cm = 170
+height_cm = 85
+above_id = ""
+real = false
+
+[sub_resource type="Resource" id="part_arena_burner_pan"]
+script = ExtResource("2_part")
+id = "arena_burner_pan"
+width_cm = 60
+height_cm = 1.5
+above_id = "arena_stove"
+real = false
+
+[sub_resource type="Resource" id="part_arena_burner_spare"]
+script = ExtResource("2_part")
+id = "arena_burner_spare"
+width_cm = 28
+height_cm = 1.5
+above_id = "arena_stove"
+real = false
+
+[sub_resource type="Resource" id="part_arena_pan_wall_l"]
+script = ExtResource("2_part")
+id = "arena_pan_wall_l"
+width_cm = 8
+height_cm = 9.0
+above_id = "arena_burner_pan"
+real = false
+
+[sub_resource type="Resource" id="part_arena_pan_base"]
+script = ExtResource("2_part")
+id = "arena_pan_base"
+width_cm = 44
+height_cm = 1.0
+above_id = "arena_burner_pan"
+real = false
+
+[sub_resource type="Resource" id="part_arena_pan_wall_r"]
+script = ExtResource("2_part")
+id = "arena_pan_wall_r"
+width_cm = 8
+height_cm = 9.0
+above_id = "arena_burner_pan"
+real = false
+
+[sub_resource type="Resource" id="part_arena_shelf_step_1"]
+script = ExtResource("2_part")
+id = "arena_shelf_step_1"
+width_cm = 10
+height_cm = 7.0
+above_id = "arena_stove"
+real = false
+
+[sub_resource type="Resource" id="part_arena_shelf_step_2"]
+script = ExtResource("2_part")
+id = "arena_shelf_step_2"
+width_cm = 10
+height_cm = 7.0
+above_id = "arena_shelf_step_1"
+real = false
+
+[sub_resource type="Resource" id="part_arena_shelf_step_3"]
+script = ExtResource("2_part")
+id = "arena_shelf_step_3"
+width_cm = 10
+height_cm = 7.0
+above_id = "arena_shelf_step_2"
+real = false
+
+[sub_resource type="Resource" id="part_arena_shelf_step_4"]
+script = ExtResource("2_part")
+id = "arena_shelf_step_4"
+width_cm = 10
+height_cm = 7.0
+above_id = "arena_shelf_step_3"
+real = false
+
+[sub_resource type="Resource" id="part_arena_shelf"]
+script = ExtResource("2_part")
+id = "arena_shelf"
+width_cm = 34
+height_cm = 35
+above_id = "arena_stove"
+real = false
 
 [resource]
 script = ExtResource("1_def")
 floor_platform_id = "boss_floor"
-length_m = 45.0
+length_m = 46.9
 min_length_m = 43.0
 max_length_m = 47.0
 catch_floor_platform_id = "k4_floor"
 loft_platform_id = "k4_loft"
 wall_platform_ids = Array[String](["boss_cabinet_left", "boss_cabinet_right"])
-parts = Array[ExtResource("2_part")]([SubResource("part_boss_cabinet_left"), SubResource("part_boss_cabinet_right")])
+parts = Array[ExtResource("2_part")]([SubResource("part_boss_cabinet_left"), SubResource("part_boss_cabinet_right"), SubResource("part_arena_floor_step_1"), SubResource("part_arena_floor_step_2"), SubResource("part_arena_floor_step_3"), SubResource("part_arena_floor_step_4"), SubResource("part_arena_floor_step_5"), SubResource("part_arena_floor_step_6"), SubResource("part_arena_floor_step_7"), SubResource("part_arena_counter"), SubResource("part_arena_stove"), SubResource("part_arena_burner_pan"), SubResource("part_arena_burner_spare"), SubResource("part_arena_pan_wall_l"), SubResource("part_arena_pan_base"), SubResource("part_arena_pan_wall_r"), SubResource("part_arena_shelf_step_1"), SubResource("part_arena_shelf_step_2"), SubResource("part_arena_shelf_step_3"), SubResource("part_arena_shelf_step_4"), SubResource("part_arena_shelf")])
+counter_platform_id = "arena_counter"
+stove_platform_id = "arena_stove"
+floor_step_ids = Array[String](["arena_floor_step_1", "arena_floor_step_2", "arena_floor_step_3", "arena_floor_step_4", "arena_floor_step_5", "arena_floor_step_6", "arena_floor_step_7"])
+burner_pan_id = "arena_burner_pan"
+burner_spare_id = "arena_burner_spare"
+pan_wall_left_id = "arena_pan_wall_l"
+pan_base_id = "arena_pan_base"
+pan_wall_right_id = "arena_pan_wall_r"
+shelf_platform_id = "arena_shelf"
+shelf_step_ids = Array[String](["arena_shelf_step_1", "arena_shelf_step_2", "arena_shelf_step_3", "arena_shelf_step_4"])
+counter_height_cm = 85.0
+pan_width_cm = 60.0
+pan_wall_cm = 8.0
+run_length_cm = 220.0
+run_tolerance_cm = 6.0
+shelf_height_cm = 35.0
+shelf_tolerance_cm = 3.0
+pan_room_m = 3.0
+slot_prefix = "env_attack_slot_"
+slot_min = 4
+slot_max = 6
 tin_fixture_id = "arena_tin"
 lid_fixture_id = "arena_lid"
 blocked_flag = "burner_blocked"
 respawn_id = "arena_respawn"
 debug_start_id = "kitchen_arena_start"
+range_top_color = Color(0.30, 0.62, 0.66, 1)
+flame_color = Color(1.0, 0.55, 0.10, 1)
+sauce_color = Color(0.80, 0.10, 0.08, 1)
+steam_color = Color(1.0, 1.0, 1.0, 0.35)
+range_top_plate_cm = 0.8
+flame_spacing_m = 1.1
+flame_height_m = 0.5
+flame_width_m = 0.34
+flame_flicker_hz = 5.0
+flame_flicker_amount = 0.3
+glow_energy = 1.8
+glow_range_m = 10.0
+sauce_depth_cm = 2.0
+bubble_count = 4
+bubble_radius_m = 0.22
+bubble_grow_s = 0.9
+bubble_pop_s = 0.15
+bubble_period_s = 5.0
+steam_count = 5
+steam_rise_m = 4.5
+steam_period_s = 3.5
+steam_puff_m = 0.5

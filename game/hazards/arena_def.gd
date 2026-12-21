@@ -1,9 +1,11 @@
 extends Resource
-## The kitchen's boss arena in gray box (tasks 3c-iii-b1 and b2a), as data: an empty floor of its own section ("kitchen_boss_arena"), shut in by real objects (a tall
-## cabinet on each side) and the kitchen's back wall, reached only by the manager's throw (ManagerThrowDef): there is no walking route in or out. The real size of every
-## part is 🔍 real centimetres times the world scale (game m = real m x 17.45); every other number is 🟡 until a playtest.
-## Data: data/arena/kitchen_arena.tres. The platforms themselves are in map01_layout.tres. The tin, the lid and the flag burner_blocked are kept for the fight (3c-iii-b2b):
-## nothing of the arena holds a tin or a lid yet.
+## The kitchen's boss arena in gray box (tasks 3c-iii-b1, b2a and b2b-1), as data: a floor of its own section ("kitchen_boss_arena"), shut in by real objects (a tall
+## cabinet on each side) and the kitchen's back wall, reached only by the manager's throw (ManagerThrowDef): there is no walking route in or out. On the floor stand the
+## fight set: a stainless counter and a gas range side by side at a real height of 85 cm 🔍 (about 14.8 m), seven temporary steps up to the counter, a pan on the range's
+## first burner, a spare burner under a spice shelf, a lid and a tin. The real size of every part is 🔍 real centimetres times the world scale (game m = real m x 17.45);
+## every other number is 🟡 until a playtest.
+## Data: data/arena/kitchen_arena.tres. The platforms themselves are in map01_layout.tres. The fight itself (the boss, its attacks) is 3d: the slots it will use are
+## empty markers named `env_attack_slot_*` in the layout.
 
 const PartDefScript := preload("res://hazards/arena_part_def.gd")
 
@@ -31,16 +33,80 @@ const SIZE_TOLERANCE: float = 0.01
 @export_group("Parts")
 @export var parts: Array[PartDefScript] = []
 
-@export_group("Kept for the fight (b2b)")
-## The fixture ids of a tin and a lid, and the flag the tin sets (the flag and the data files stay; the arena holds neither now).
+@export_group("The fight level")
+## The counter (where he lands) and the gas range (the stove) beside it, the temporary steps from the floor up to the counter, the two burners (raised grates), the pan on the
+## first one (its two walls and its base), the spice shelf over the spare burner (the room under it is shut: the steps are solid and the slit above the last one is lower than a body)
+## and the temporary steps up to the shelf's top.
+@export var counter_platform_id: String = "arena_counter"
+@export var stove_platform_id: String = "arena_stove"
+@export var floor_step_ids: Array[String] = []
+@export var burner_pan_id: String = "arena_burner_pan"
+@export var burner_spare_id: String = "arena_burner_spare"
+@export var pan_wall_left_id: String = "arena_pan_wall_l"
+@export var pan_base_id: String = "arena_pan_base"
+@export var pan_wall_right_id: String = "arena_pan_wall_r"
+@export var shelf_platform_id: String = "arena_shelf"
+@export var shelf_step_ids: Array[String] = []
+## The real height of the counter and the range's top over the floor (cm 🔍), and the pan's real width and wall height (cm 🔍).
+@export var counter_height_cm: float = 85.0
+@export var pan_width_cm: float = 60.0
+@export var pan_wall_cm: float = 8.0
+## Together the counter and the range are about this long (cm 🟡, a real kitchen's 220) and may differ by `run_tolerance_cm`.
+@export var run_length_cm: float = 220.0
+@export var run_tolerance_cm: float = 6.0
+## The shelf's top is about this far over the range top (cm 🔍) and may differ by `shelf_tolerance_cm`.
+@export var shelf_height_cm: float = 35.0
+@export var shelf_tolerance_cm: float = 3.0
+## Open, flat running room beside the pan (m 🟡): at least this much of the level (left: the counter and the range up to the pan; right: the range's top from the pan to
+## the first step of the shelf's route) with nothing standing on it, on each side of the pan.
+@export var pan_room_m: float = 3.0
+
+@export_group("Empty slots for the fight's attacks (3d)")
+## Markers of the layout named `<slot_prefix>...`: between `slot_min` and `slot_max` of them, holding nothing.
+@export var slot_prefix: String = "env_attack_slot_"
+@export var slot_min: int = 4
+@export var slot_max: int = 6
+
+@export_group("The tin, the lid and the flag")
+## The fixture ids of a tin and a lid, and the flag the tin sets (the tin pushed off the shelf falls on the spare burner).
 @export var tin_fixture_id: String = "arena_tin"
 @export var lid_fixture_id: String = "arena_lid"
 @export var blocked_flag: String = "burner_blocked"
 
 @export_group("Respawn")
-## The session-only respawn point where he lands (a checkpoint with session_only), and the debug-only start (which skips the catch and throw).
+## The session-only respawn point where he lands (a checkpoint with session_only), and the debug-only start (which skips the catch and throw). Both stand on the counter.
 @export var respawn_id: String = "arena_respawn"
 @export var debug_start_id: String = "kitchen_arena_start"
+
+@export_group("Something cooking (a picture only, nothing here hurts)")
+## Colours of what the piece draws (the platforms' own colours are in the layout): the range's top plate, the flames (also the glow's light) and the sauce. Steam is white.
+@export var range_top_color: Color = Color(0.30, 0.62, 0.66, 1)
+@export var flame_color: Color = Color(1.0, 0.55, 0.10, 1)
+@export var sauce_color: Color = Color(0.80, 0.10, 0.08, 1)
+@export var steam_color: Color = Color(1.0, 1.0, 1.0, 0.35)
+## The range's top plate is this thick (cm 🟡), a layer let into the range's top.
+@export var range_top_plate_cm: float = 0.8
+## The flames: one tongue about every `flame_spacing_m` along a burner's front, this tall (m), flickering this often (Hz) by this fraction of their height; the glow is a light.
+@export var flame_spacing_m: float = 1.1
+@export var flame_height_m: float = 0.5
+@export var flame_width_m: float = 0.34
+@export var flame_flicker_hz: float = 5.0
+@export var flame_flicker_amount: float = 0.3
+@export var glow_energy: float = 1.8
+@export var glow_range_m: float = 10.0
+## The sauce in the pan is this deep (cm 🟡); a bubble swells to `bubble_radius_m` in `bubble_grow_s`, pops in `bubble_pop_s`, and each of `bubble_count` bubbles repeats
+## every `bubble_period_s` (staggered, so one pop in about every period / count seconds: slow).
+@export var sauce_depth_cm: float = 2.0
+@export var bubble_count: int = 4
+@export var bubble_radius_m: float = 0.22
+@export var bubble_grow_s: float = 0.9
+@export var bubble_pop_s: float = 0.15
+@export var bubble_period_s: float = 5.0
+## Steam over the pan: `steam_count` puffs, each rising `steam_rise_m` in `steam_period_s` and fading as it goes.
+@export var steam_count: int = 5
+@export var steam_rise_m: float = 4.5
+@export var steam_period_s: float = 3.5
+@export var steam_puff_m: float = 0.5
 
 
 func part(part_id: String) -> PartDefScript:
@@ -58,5 +124,14 @@ func arena_part_ids() -> Array[String]:
 			out.append(p.id)
 	for id: String in wall_platform_ids:
 		if not out.has(id):
+			out.append(id)
+	return out
+
+
+## The platforms of the fight level a player stands on and must be able to climb back from (every part but the walls).
+func standable_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in arena_part_ids():
+		if not wall_platform_ids.has(id) and id != floor_platform_id:
 			out.append(id)
 	return out

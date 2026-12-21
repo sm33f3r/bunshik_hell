@@ -57,6 +57,8 @@
 [ext_resource type="PackedScene" path="res://hazards/hiding_cup.tscn" id="sc_cup"]
 [ext_resource type="PackedScene" path="res://hazards/crawl_passage.tscn" id="sc_crawl"]
 [ext_resource type="Resource" path="res://data/env_specials/heavy_stapler.tres" id="h_stapler"]
+[ext_resource type="Resource" path="res://data/env_specials/gochujang_tin.tres" id="h_tin"]
+[ext_resource type="Resource" path="res://data/env_specials/cast_iron_lid.tres" id="h_lid"]
 [ext_resource type="PackedScene" path="res://hazards/kitchen_arena.tscn" id="sc_arena"]
 [ext_resource type="PackedScene" path="res://hazards/manager_hand.tscn" id="sc_hand"]
 
@@ -2649,11 +2651,20 @@ end_wall_after = "k4_floor"
 
 ; ---------------------------------------------------------------------------------------------------
 ; Task 3c-iii-b2a: THE CATCHING AREA and THE BOSS ARENA (hazards/manager_hand.gd + data/arena/manager_throw.tres; hazards/kitchen_arena.gd + data/arena/kitchen_arena.tres).
-; The b1 stove (range, pan, burner, steps, spice shelf, tin and lid) is gone. The space under the loft rat's hole is the CATCHING AREA: the drop shaft and K4's floor (880 cm, 15 m past the
-; loft). He cannot reach that floor: the manager's fist catches him 18 m over it (the fall is 30 m) and throws him far over the kitchen clutter; the picture cuts to the boss arena.
-; The BOSS ARENA is a section of its own ("kitchen_boss_arena"): a floor 258 cm (45.0 m 🟡) in a room of its own 1000 cm (174.5 m) past K4's floor, at the same height, shut in by a tall
+; The space under the loft rat's hole is the CATCHING AREA: the drop shaft and K4's floor (880 cm, 15 m past the loft). He cannot reach that floor: the manager's fist catches him
+; 18 m over it (the fall is 30 m) and throws him far over the kitchen clutter; the picture cuts to the boss arena.
+; The BOSS ARENA is a section of its own ("kitchen_boss_arena"): a floor 269 cm (46.9 m 🟡) in a room of its own 1000 cm (174.5 m) past K4's floor, at the same height, shut in by a tall
 ; cabinet (60 x 180 cm 🔍) on the left, a refrigerator (70 x 170 cm 🔍) on the right and the kitchen's back wall behind it; reached by the throw only (no way in or out on foot:
-; sealed_room). Real sizes 🔍 are real cm x 17.45 / 100 game m per cm; the floor's length is a gray-box stand-in 🟡.
+; sealed_room). Real sizes 🔍 are real cm x 17.45 / 100 game m per cm; the floor's length is a gray-box stand-in 🟡 (it grew from 258 cm to leave a bare strip of floor in b2b-1).
+;
+; Task 3c-iii-b2b-1: THE FIGHT SET, a stainless counter and a gas range side by side against the refrigerator, both 85 cm 🔍 (14.8 m) over the floor, 220 cm 🟡 (38.4 m) together; the
+; throw lands him on the counter. Along the floor (cm from its left end): 0..11 bare floor (1.9 m: where he drops to the floor and starts to climb); 11..49 seven temporary steps (5.43 cm wide, 10.625 cm = 1.85 m each 🟡: a safe jump is 1.87 m); 49..99 the
+; counter (50 cm); 99..269 the range (170 cm). On the range (cm from its left end): the pan's burner grate 14..74 (60 cm, 1.5 cm high 🟡) with the pan on it (60 cm 🔍: walls 8 cm wide 🟡
+; and 9.0 cm over the grate, so 8 cm 🔍 over the base, which is 44 cm wide and 1.0 cm thick 🟡); 74..96 flat range top; 96..136 four temporary steps (10 cm wide, 7 cm = 1.2 m high 🟡,
+; solid blocks) up to the spice shelf 136..170 (34 cm wide, 4 cm thick, its top 35 cm 🔍 over the range top, flush with the refrigerator) over the spare burner grate 139..167 (28 cm 🟡). The last
+; step is beside the shelf, never under it, and the slit between its top and the shelf's underside (3 cm = 0.5 m) is too low to walk into: the room under the shelf is shut, so nobody can be
+; caught in it (the tin falls into it). Nothing is a trap: from the floor everything is a hop up, from everything a hop or drop leads back.
+; The gray-box colours are all different: floor, steps, counter, range body, grates, pan, shelf (here); the range's top plate, the flames and the sauce (data/arena/kitchen_arena.tres).
 ; ---------------------------------------------------------------------------------------------------
 
 [sub_resource type="Resource" id="plat_boss_floor"]
@@ -2662,7 +2673,7 @@ id = "boss_floor"
 kind = "floor"
 host = "k4_floor"
 after_gap_cm = 1000.0
-length_cm = 258.0
+length_cm = 269.0
 thickness_cm = 30
 chain = false
 main_path = false
@@ -2691,7 +2702,7 @@ id = "boss_cabinet_right"
 kind = "ledge"
 host = "boss_floor"
 anchor = "at"
-along_cm = 258.0
+along_cm = 269.0
 length_cm = 70.0
 thickness_cm = 4.0
 rise_basis = "cm"
@@ -2701,23 +2712,318 @@ main_path = false
 color = Color(0.700, 0.710, 0.720, 1)
 catch_exempt = true
 
-; The arena's session-only respawn is where he lands (12 m from the left end, ManagerThrowDef.landing_along_m) and is reached from 6 m on; the debug start (debug builds only,
-; --start-at=kitchen_arena_start) is 10 m in and skips the catch and the throw.
+[sub_resource type="Resource" id="plat_arena_floor_step_1"]
+script = ExtResource("s_plat")
+id = "arena_floor_step_1"
+kind = "ledge"
+host = "boss_floor"
+anchor = "at"
+along_cm = 11.0
+length_cm = 5.428571
+thickness_cm = 2.0
+rise_basis = "cm"
+rise_cm = 10.625
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_floor_step_2"]
+script = ExtResource("s_plat")
+id = "arena_floor_step_2"
+kind = "ledge"
+host = "arena_floor_step_1"
+length_cm = 5.428571
+thickness_cm = 2.0
+rise_basis = "cm"
+rise_cm = 10.625
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_floor_step_3"]
+script = ExtResource("s_plat")
+id = "arena_floor_step_3"
+kind = "ledge"
+host = "arena_floor_step_2"
+length_cm = 5.428571
+thickness_cm = 2.0
+rise_basis = "cm"
+rise_cm = 10.625
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_floor_step_4"]
+script = ExtResource("s_plat")
+id = "arena_floor_step_4"
+kind = "ledge"
+host = "arena_floor_step_3"
+length_cm = 5.428571
+thickness_cm = 2.0
+rise_basis = "cm"
+rise_cm = 10.625
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_floor_step_5"]
+script = ExtResource("s_plat")
+id = "arena_floor_step_5"
+kind = "ledge"
+host = "arena_floor_step_4"
+length_cm = 5.428571
+thickness_cm = 2.0
+rise_basis = "cm"
+rise_cm = 10.625
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_floor_step_6"]
+script = ExtResource("s_plat")
+id = "arena_floor_step_6"
+kind = "ledge"
+host = "arena_floor_step_5"
+length_cm = 5.428571
+thickness_cm = 2.0
+rise_basis = "cm"
+rise_cm = 10.625
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_floor_step_7"]
+script = ExtResource("s_plat")
+id = "arena_floor_step_7"
+kind = "ledge"
+host = "arena_floor_step_6"
+length_cm = 5.428571
+thickness_cm = 2.0
+rise_basis = "cm"
+rise_cm = 10.625
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_counter"]
+script = ExtResource("s_plat")
+id = "arena_counter"
+kind = "ledge"
+host = "arena_floor_step_7"
+length_cm = 50.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 10.625
+chain = false
+main_path = false
+color = Color(0.780, 0.820, 0.860, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_stove"]
+script = ExtResource("s_plat")
+id = "arena_stove"
+kind = "ledge"
+host = "boss_floor"
+anchor = "at"
+along_cm = 99.0
+length_cm = 170.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 85.0
+chain = false
+main_path = false
+color = Color(0.180, 0.240, 0.380, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_burner_pan"]
+script = ExtResource("s_plat")
+id = "arena_burner_pan"
+kind = "prop"
+host = "arena_stove"
+anchor = "at"
+along_cm = 14.0
+length_cm = 60.0
+thickness_cm = 1.5
+rise_basis = "cm"
+rise_cm = 1.5
+chain = false
+main_path = false
+color = Color(0.050, 0.050, 0.050, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_pan_wall_l"]
+script = ExtResource("s_plat")
+id = "arena_pan_wall_l"
+kind = "prop"
+host = "arena_burner_pan"
+anchor = "at"
+length_cm = 8.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 9.0
+chain = false
+main_path = false
+color = Color(0.500, 0.300, 0.620, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_pan_base"]
+script = ExtResource("s_plat")
+id = "arena_pan_base"
+kind = "prop"
+host = "arena_burner_pan"
+anchor = "at"
+along_cm = 8.0
+length_cm = 44.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 1.0
+chain = false
+main_path = false
+color = Color(0.400, 0.240, 0.500, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_pan_wall_r"]
+script = ExtResource("s_plat")
+id = "arena_pan_wall_r"
+kind = "prop"
+host = "arena_burner_pan"
+anchor = "at"
+along_cm = 52.0
+length_cm = 8.0
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 9.0
+chain = false
+main_path = false
+color = Color(0.500, 0.300, 0.620, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_shelf_step_1"]
+script = ExtResource("s_plat")
+id = "arena_shelf_step_1"
+kind = "ledge"
+host = "arena_stove"
+anchor = "at"
+along_cm = 96.0
+length_cm = 10.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 7.0
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_shelf_step_2"]
+script = ExtResource("s_plat")
+id = "arena_shelf_step_2"
+kind = "ledge"
+host = "arena_shelf_step_1"
+length_cm = 10.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 7.0
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_shelf_step_3"]
+script = ExtResource("s_plat")
+id = "arena_shelf_step_3"
+kind = "ledge"
+host = "arena_shelf_step_2"
+length_cm = 10.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 7.0
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_shelf_step_4"]
+script = ExtResource("s_plat")
+id = "arena_shelf_step_4"
+kind = "ledge"
+host = "arena_shelf_step_3"
+length_cm = 10.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 7.0
+chain = false
+main_path = false
+color = Color(0.850, 0.720, 0.300, 1)
+catch_exempt = true
+temporary_step = true
+
+[sub_resource type="Resource" id="plat_arena_shelf"]
+script = ExtResource("s_plat")
+id = "arena_shelf"
+kind = "table"
+host = "arena_stove"
+anchor = "at"
+along_cm = 136.0
+length_cm = 34.0
+thickness_cm = 4.0
+rise_basis = "cm"
+rise_cm = 35.0
+chain = false
+main_path = false
+color = Color(0.450, 0.280, 0.150, 1)
+catch_exempt = true
+legs_to_id = "arena_stove"
+
+[sub_resource type="Resource" id="plat_arena_burner_spare"]
+script = ExtResource("s_plat")
+id = "arena_burner_spare"
+kind = "prop"
+host = "arena_stove"
+anchor = "at"
+along_cm = 139.0
+length_cm = 28.0
+thickness_cm = 1.5
+rise_basis = "cm"
+rise_cm = 1.5
+chain = false
+main_path = false
+color = Color(0.050, 0.050, 0.050, 1)
+catch_exempt = true
+
+; The arena's session-only respawn is where he lands (2.5 m from the counter's left end, ManagerThrowDef.landing_along_m) and is reached from the counter's left end on; the debug start
+; (debug builds only, --start-at=kitchen_arena_start) is 4 m in on the counter and skips the catch and the throw.
 
 [sub_resource type="Resource" id="cp_arena_respawn"]
 script = ExtResource("s_cp")
 id = "arena_respawn"
-platform_id = "boss_floor"
-along_m = 12.0
+platform_id = "arena_counter"
+along_m = 2.5
 lift_m = 0.5
 session_only = true
-reach_from_m = 6.0
+reach_from_m = 0.0
 
 [sub_resource type="Resource" id="cp_arena_debug"]
 script = ExtResource("s_cp")
 id = "kitchen_arena_start"
-platform_id = "boss_floor"
-along_m = 10.0
+platform_id = "arena_counter"
+along_m = 4.0
 lift_m = 0.5
 debug_only = true
 
@@ -2728,12 +3034,73 @@ scene = ExtResource("sc_arena")
 along_m = 1.0
 group = "arena"
 
+; The 고추장 tin (15 x 17 cm 🔍) stands in the middle of the spice shelf, over the spare burner's middle; pushed off it falls on arena_burner_spare (drop_platform_id). The cast-iron lid
+; (30 cm across 🔍) lies on the counter 5.8 m from its left end, near the pan; pushed, it lands where it lies and pins what is under it. Neither costs 나트륨.
+
+[sub_resource type="Resource" id="fx_arena_tin"]
+script = ExtResource("s_heavy")
+id = "arena_tin"
+kind = "heavy_object"
+platform_id = "arena_shelf"
+along_m = 2.97
+width_cm = 15.0
+height_cm = 17.0
+def = ExtResource("h_tin")
+drop_platform_id = "arena_burner_spare"
+mount_cm = 0.0
+
+[sub_resource type="Resource" id="fx_arena_lid"]
+script = ExtResource("s_heavy")
+id = "arena_lid"
+kind = "heavy_object"
+platform_id = "arena_counter"
+along_m = 5.8
+width_cm = 30.0
+height_cm = 6.0
+def = ExtResource("h_lid")
+drop_platform_id = "arena_counter"
+mount_cm = 0.0
+
+; Empty slots for 3d's environmental attacks (named spots, nothing is built, like k4_slot_ddeok_shelf): above the counter, above the range, on the shelf, by each wall.
+
+[sub_resource type="Resource" id="mark_arena_counter"]
+script = ExtResource("s_mark")
+id = "env_attack_slot_counter"
+platform_id = "arena_counter"
+along_m = 4.0
+
+[sub_resource type="Resource" id="mark_arena_range"]
+script = ExtResource("s_mark")
+id = "env_attack_slot_range"
+platform_id = "arena_stove"
+along_m = 14.5
+
+[sub_resource type="Resource" id="mark_arena_shelf"]
+script = ExtResource("s_mark")
+id = "env_attack_slot_shelf"
+platform_id = "arena_shelf"
+along_m = 1.2
+
+[sub_resource type="Resource" id="mark_arena_wall_left"]
+script = ExtResource("s_mark")
+id = "env_attack_slot_wall_left"
+platform_id = "arena_floor_step_1"
+along_m = 0.4
+
+[sub_resource type="Resource" id="mark_arena_wall_right"]
+script = ExtResource("s_mark")
+id = "env_attack_slot_wall_right"
+platform_id = "arena_stove"
+along_m = -1.0
+
 [sub_resource type="Resource" id="sec_kitchen_boss_arena"]
 script = ExtResource("s_section")
 id = "kitchen_boss_arena"
-platforms = Array[ExtResource("s_plat")]([SubResource("plat_boss_floor"), SubResource("plat_boss_cabinet_left"), SubResource("plat_boss_cabinet_right")])
+platforms = Array[ExtResource("s_plat")]([SubResource("plat_boss_floor"), SubResource("plat_boss_cabinet_left"), SubResource("plat_boss_cabinet_right"), SubResource("plat_arena_floor_step_1"), SubResource("plat_arena_floor_step_2"), SubResource("plat_arena_floor_step_3"), SubResource("plat_arena_floor_step_4"), SubResource("plat_arena_floor_step_5"), SubResource("plat_arena_floor_step_6"), SubResource("plat_arena_floor_step_7"), SubResource("plat_arena_counter"), SubResource("plat_arena_stove"), SubResource("plat_arena_burner_pan"), SubResource("plat_arena_pan_wall_l"), SubResource("plat_arena_pan_base"), SubResource("plat_arena_pan_wall_r"), SubResource("plat_arena_shelf_step_1"), SubResource("plat_arena_shelf_step_2"), SubResource("plat_arena_shelf_step_3"), SubResource("plat_arena_shelf_step_4"), SubResource("plat_arena_shelf"), SubResource("plat_arena_burner_spare")])
 spawns = Array[ExtResource("s_spawn")]([SubResource("sp_arena")])
+fixtures = Array[ExtResource("s_fix")]([SubResource("fx_arena_tin"), SubResource("fx_arena_lid")])
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_arena_respawn"), SubResource("cp_arena_debug")])
+markers = Array[ExtResource("s_mark")]([SubResource("mark_arena_counter"), SubResource("mark_arena_range"), SubResource("mark_arena_shelf"), SubResource("mark_arena_wall_left"), SubResource("mark_arena_wall_right")])
 end_wall_after = "boss_cabinet_right"
 
 [resource]

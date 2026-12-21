@@ -1,13 +1,16 @@
 extends "res://tests/map1_base.gd"
-## Task 3c-iii-b2a (the manager's catch and throw, and the empty boss arena) in the real room, with real input: from kitchen_preboss_start he walks off the loft's last board
+## Tasks 3c-iii-b2a and b2b-1 (the manager's catch and throw, and the boss arena with its fight set) in the real room, with real input: from kitchen_preboss_start he walks off the loft's last board
 ## into the hole, the manager's fist catches him mid-fall, input is ignored while the hand lifts him, holds him, winds up and throws him, the picture cuts to the boss arena,
-## he lands at the fixed point and his input works. It plays once per session: a death in the boss arena puts him back in the arena, with no second catch (a body put into the
+## he lands on the counter at the fixed point, a safe distance from the pan, and his input works. From kitchen_arena_start (on the counter) he climbs onto the pan's rim and through the
+## pan, up the shelf's steps onto the shelf, pushes the 고추장 tin onto the spare burner (burner_blocked, once; the burner's glow goes out), drops down to the floor, climbs the seven steps
+## back up to the counter and pushes the lid; a death puts him back on the counter with the tin, the lid, the flag and the glow reset. It plays once per session: a death in the boss arena puts him back in the arena, with no second catch (a body put into the
 ## shaft afterwards falls to the floor). A save after the throw still holds the pre-boss 찜기 (a quit and Continue starts there, and the catch plays again); the debug start
 ## in the arena skips the catch. The map is opened on a --start-at state; a teleport only sets a test up (never mid-run). Cleanup: the room, the music and every sound, the
 ## held buttons, the temporary save.
 
 const DebugStartScript := preload("res://systems/debug_start.gd")
 const HandScript := preload("res://hazards/manager_hand.gd")
+const HeavyObjectScript := preload("res://items/heavy_object.gd")
 
 const START_ID := "kitchen_arena_start"
 const PREBOSS_START := "kitchen_preboss_start"
@@ -108,9 +111,92 @@ func walk_into_the_hole() -> bool:
 	return caught
 
 
+## Grounded anywhere in the boss arena (on the floor, a step, the counter, the range).
 func in_the_boss_arena() -> bool:
 	var lane: LayoutGeometryScript.Placed = plat("boss_floor")
-	return player.get("grounded") and player.global_position.x > lane.left and player.global_position.x < lane.right and absf(feet_y() - lane.top) < 0.15
+	return player.get("grounded") and player.global_position.x > lane.left and player.global_position.x < lane.right and feet_y() > lane.top - 0.15 and feet_y() < lane.top + 20.0
+
+
+func heavy(id: String) -> HeavyObjectScript:
+	return flow.builder.fixture_nodes[id] as HeavyObjectScript
+
+
+func cooking() -> Node:
+	return tree.get_first_node_in_group("kitchen_arena").call("cooking")
+
+
+## Real input: holds right and jumps whenever the next platform of `ids` is higher than his feet and a short way ahead, until he stands on the last one.
+func hop_route(ids: Array[String], max_frames: int = 1800, stop_over: float = 0.5) -> bool:
+	Input.action_press("move_right")
+	var target: LayoutGeometryScript.Placed = plat(ids[ids.size() - 1])
+	var arrived: bool = false
+	var since: int = -100
+	var aim: LayoutGeometryScript.Placed = null
+	for i: int in max_frames:
+		await tree.physics_frame
+		if on_top_of(ids[ids.size() - 1]):
+			arrived = true
+			break
+		if i - since == 26:
+			Input.action_release("jump")
+		var grounded: bool = player.get("grounded")
+		var x: float = player.global_position.x
+		if grounded:
+			Input.action_press("move_right")
+		elif aim != null and (x - aim.left) > stop_over:
+			Input.action_release("move_right") # over the step he is hopping onto: stop pushing, so he lands on it
+		if grounded and i - since > 27:
+			var feet: float = feet_y()
+			for id: String in ids:
+				var p: LayoutGeometryScript.Placed = plat(id)
+				if p.top > feet + 0.05 and (p.left - x) < 1.5 and (p.right - x) > 0.3 and p.top - feet < 2.0:
+					Input.action_press("jump")
+					since = i
+					aim = p
+					break
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	await frames(6)
+	return arrived and target != null
+
+
+## Walks right (or left) until x is within `dx` of `to`, then lets go.
+func walk_to(to: float, dx: float = 0.15, max_frames: int = 900) -> bool:
+	var ok: bool = false
+	for i: int in max_frames:
+		var d: float = to - player.global_position.x
+		if absf(d) <= dx:
+			ok = true
+			break
+		Input.action_release("move_left")
+		Input.action_release("move_right")
+		Input.action_press("move_right" if d > 0.0 else "move_left")
+		await tree.physics_frame
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	await frames(8)
+	return ok
+
+
+## From the counter: onto the pan's near rim, down into the pan, out over the far rim, up the shelf's steps onto the shelf. Returns whether he stands on the shelf.
+func climb_to_shelf() -> bool:
+	if not await hop_route(["arena_pan_wall_l"], 1800, 0.1):
+		return false
+	Input.action_press("move_right")
+	var in_pan: bool = await until(func() -> bool: return on_top_of("arena_pan_base"), 240)
+	Input.action_release("move_right")
+	if not in_pan:
+		return false
+	if not await hop_route(["arena_pan_wall_r"], 1800, 0.1):
+		return false
+	return await hop_route(["arena_shelf_step_1", "arena_shelf_step_2", "arena_shelf_step_3", "arena_shelf_step_4", "arena_shelf"], 1800, 0.1)
+
+
+func die_and_come_back() -> void:
+	gs.call("take_damage", 14)
+	check(await until(func() -> bool: return state() == "dead", 30), "he died")
+	check(await until(func() -> bool: return state() != "dead" and hearts() == 14, 240), "and came back")
+	await frames(30)
 
 
 ## Waits (real frames) until the hand is in this phase.
@@ -146,6 +232,7 @@ func test_walking_into_the_hole_he_is_caught_ignores_input_while_lifted_held_and
 	var lane: LayoutGeometryScript.Placed = plat("k4_floor")
 	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
 	var arena: LayoutGeometryScript.Placed = plat("boss_floor")
+	var counter: LayoutGeometryScript.Placed = plat("arena_counter")
 	var def: Resource = hand().get("def")
 	check(not gs.get("manager_throw_played"), "not played yet")
 	check(not gs.call("has_session_respawn"), "no session respawn up in the loft")
@@ -164,13 +251,17 @@ func test_walking_into_the_hole_he_is_caught_ignores_input_while_lifted_held_and
 	check_eq(seen, order, "the phases, in order: catch, lift, hold, wind-up, swing, flight, cut, landing, done")
 	await frames(30)
 	check(in_the_boss_arena(), "he lands in the boss arena: " + describe())
-	check(absf(player.global_position.x - (arena.left + float(def.landing_along_m))) < 0.3, "at the fixed point, %.1f m along (x %.2f)" % [def.landing_along_m, player.global_position.x])
+	check(absf(player.global_position.x - (counter.left + float(def.landing_along_m))) < 0.3, "at the fixed point, %.1f m along the counter (x %.2f)" % [def.landing_along_m, player.global_position.x])
+	check(on_top_of("arena_counter"), "he stands on the counter, %.1f m over the arena floor: %s" % [feet_y() - arena.top, describe()])
+	check(absf((feet_y() - arena.top) - 85.0 * 0.1745) < 0.15, "85 cm x 17.45 over the floor")
+	check(plat("arena_pan_wall_l").left - player.global_position.x >= float(def.landing_pan_clearance_m), "a safe distance from the pan: %.1f m" % (plat("arena_pan_wall_l").left - player.global_position.x))
 	check(player.global_position.x - x_caught > 100.0, "far from the shaft: the throw took him %.0f m" % (player.global_position.x - x_caught))
 	check(player.get("held_by") == null and not player.get("controlled"), "he is let go")
 	check(gs.get("manager_throw_played"), "it has played this session")
 	check_eq(hearts(), 14, "unhurt by the whole thing")
 	check_eq(gs.get("session_respawn_id"), "arena_respawn", "the session respawn moved to the arena")
 	check_eq(gs.get("checkpoint_id"), PREBOSS_START, "while the saved respawn point is untouched by it")
+	check(cooking().pan_lit and cooking().spare_lit, "both burners glow when he arrives")
 	# Input works again.
 	var x0: float = player.global_position.x
 	Input.action_press("move_right")
@@ -329,7 +420,7 @@ func test_a_death_in_the_boss_arena_puts_him_back_there_and_the_catch_never_play
 	check(await until(func() -> bool: return state() == "dead", 30), "he died")
 	check(await until(func() -> bool: return state() != "dead" and hearts() == 14, 240), "and came back")
 	await frames(40)
-	check(in_the_boss_arena(), "back in the boss arena, not in the loft: " + describe())
+	check(in_the_boss_arena() and on_top_of("arena_counter"), "back on the arena's counter, not in the loft: " + describe())
 	check(absf(player.global_position.x - respawn_at.x) < 1.5, "at the arena point (x %.2f, the point %.2f)" % [player.global_position.x, respawn_at.x])
 	check(gs.get("session_respawn_id") == "arena_respawn", "and it is still his respawn point")
 	check(hand() != null and hand().get("phase") == HandScript.Phase.IDLE, "no catch replays")
@@ -391,7 +482,7 @@ func test_a_save_after_the_throw_still_holds_the_steamer_and_a_load_starts_there
 
 func test_the_debug_start_in_the_boss_arena_skips_the_catch_and_the_throw() -> void:
 	await open_at(START_ID)
-	check(on_top_of("boss_floor"), "he starts on the boss floor: " + describe())
+	check(on_top_of("arena_counter"), "he starts on the counter: " + describe())
 	check(gs.get("debug_only_start"), "a debug-only start")
 	check(hand() == null or hand().get("phase") == HandScript.Phase.IDLE, "the hand does nothing (a start in the arena does not even build K4's pieces)")
 	await frames(60)
@@ -410,9 +501,10 @@ func test_no_walking_route_leads_into_or_out_of_the_boss_arena() -> void:
 	var lane: LayoutGeometryScript.Placed = plat("boss_floor")
 	var left: LayoutGeometryScript.Placed = plat("boss_cabinet_left")
 	var right: LayoutGeometryScript.Placed = plat("boss_cabinet_right")
+	# Left: down the steps and jumping against the cabinet. Right: over the pan and against the refrigerator.
 	for side: Array in [["move_left", left.right], ["move_right", right.left]]:
 		Input.action_press(side[0])
-		for i: int in 4:
+		for i: int in 8:
 			Input.action_press("jump")
 			await frames(26)
 			Input.action_release("jump")
@@ -420,4 +512,94 @@ func test_no_walking_route_leads_into_or_out_of_the_boss_arena() -> void:
 		Input.action_release(side[0])
 		await frames(10)
 		check(player.global_position.x > lane.left - 0.5 and player.global_position.x < lane.right + 0.5, "the wall stops him (%s): x %.2f in %.1f..%.1f" % [side[0], player.global_position.x, lane.left, lane.right])
-		check(feet_y() < lane.top + 3.0, "no jump climbs it")
+		check(feet_y() < left.top - 3.0 and feet_y() < right.top - 3.0, "no jump climbs it (feet %.1f m over the floor, the walls %.1f and %.1f m)" % [feet_y() - lane.top, left.top - lane.top, right.top - lane.top])
+
+
+# --- The fight set ----------------------------------------------------------------------------------------------
+
+func test_from_the_counter_he_climbs_the_pan_rim_and_the_shelf_pushes_the_tin_onto_the_spare_burner_drops_to_the_floor_climbs_back_and_pushes_the_lid() -> void:
+	await open_at(START_ID)
+	var floor_lane: LayoutGeometryScript.Placed = plat("boss_floor")
+	check(on_top_of("arena_counter") and gs.get("debug_only_start"), "he starts on the counter (a debug-only start): " + describe())
+	check_eq(gs.get("session_respawn_id"), "arena_respawn", "standing on the counter moved the session respawn")
+	check(cooking().pan_lit and cooking().spare_lit, "both burners glow")
+	check(await hop_route(["arena_pan_wall_l"], 1800, 0.1), "onto the pan's near rim: " + describe())
+	check(absf(feet_y() - plat("arena_pan_wall_l").top) < 0.15, "standing on the rim")
+	Input.action_press("move_right")
+	check(await until(func() -> bool: return on_top_of("arena_pan_base"), 240), "walking on he drops into the pan and stands on its base: " + describe())
+	Input.action_release("move_right")
+	check(await hop_route(["arena_pan_wall_r"], 1800, 0.1), "out onto the far rim: " + describe())
+	check(await hop_route(["arena_shelf_step_1", "arena_shelf_step_2", "arena_shelf_step_3", "arena_shelf_step_4", "arena_shelf"], 1800, 0.1), "up the four steps onto the shelf's top: " + describe())
+	check(absf(feet_y() - plat("arena_shelf").top) < 0.15, "on the shelf, 35 cm over the range top")
+	check_eq(hearts(), 14, "no damage on the way")
+	# The tin: pushed off, it falls on the spare burner, sets burner_blocked once and the burner's glow goes out.
+	var tin: HeavyObjectScript = heavy("arena_tin")
+	var burner: LayoutGeometryScript.Placed = plat("arena_burner_spare")
+	var landings: Array[int] = [0]
+	tin.landed.connect(func(_pinned: Node3D) -> void: landings[0] += 1)
+	check(not gs.call("has_flag", "burner_blocked") and cooking().spare_lit, "no burner_blocked yet, the spare burner glows")
+	check(await walk_to(tin.global_position.x - 1.0, 0.3), "he walks along the shelf to the tin: " + describe())
+	check(tin.in_range_of(player.global_position), "in reach of it")
+	await tap("special")
+	check(await until(func() -> bool: return tin.phase == HeavyObjectScript.Phase.SPENT, 240), "the tin falls")
+	check(absf(tin.global_position.y - burner.top) < 0.05 and tin.global_position.x > burner.left and tin.global_position.x < burner.right, "it lies on arena_burner_spare (y %.2f, the burner's top %.2f)" % [tin.global_position.y, burner.top])
+	check(gs.call("has_flag", "burner_blocked"), "burner_blocked is set")
+	check_eq(landings[0], 1, "once")
+	check(not cooking().spare_lit and cooking().pan_lit, "the spare burner's glow is out, the pan's burns on")
+	await tap("special")
+	await frames(30)
+	check_eq(landings[0], 1, "a second push cannot happen")
+	check(gs.call("has_flag", "burner_blocked") and not cooking().spare_lit, "the flag stays set and the glow stays out")
+	# Down to the floor: left off the shelf, over the pan (rims are a hop), off the counter, down the seven steps.
+	check(await climb_route(["arena_pan_wall_r", "arena_pan_wall_l", "boss_floor"], 3000, true), "he drops down to the arena floor: " + describe())
+	check(on_top_of("boss_floor") and absf(feet_y() - floor_lane.top) < 0.15, "standing on the floor")
+	# ... and climbs back up the temporary steps to the counter.
+	var steps: Array[String] = ["arena_floor_step_1", "arena_floor_step_2", "arena_floor_step_3", "arena_floor_step_4", "arena_floor_step_5", "arena_floor_step_6", "arena_floor_step_7", "arena_counter"]
+	check(await hop_route(steps, 3000), "up the seven steps onto the counter: " + describe())
+	check(on_top_of("arena_counter"), "on the counter again")
+	# The lid.
+	var lid: HeavyObjectScript = heavy("arena_lid")
+	var counter: LayoutGeometryScript.Placed = plat("arena_counter")
+	check(absf(lid.global_position.y - counter.top) < 0.05, "the lid lies on the counter")
+	check(absf(lid.size_m.x - 30.0 * 0.1745) < 0.05, "30 cm across: %.2f m" % lid.size_m.x)
+	check(await walk_to(lid.global_position.x - 2.0, 0.3), "he walks up to it: " + describe())
+	check(lid.in_range_of(player.global_position), "in reach")
+	await tap("special")
+	check(await until(func() -> bool: return lid.phase == HeavyObjectScript.Phase.SPENT, 120), "the lid is pushed")
+	await frames(10)
+	check(absf(lid.global_position.y - counter.top) < 0.05, "it stays on the counter")
+	check(lid.is_solid() or lid.holding != null, "a solid prop (or carrying what it pinned)")
+	check_eq(hearts(), 14, "unhurt from start to end")
+
+
+func test_a_death_in_the_arena_puts_him_on_the_counter_and_resets_the_tin_the_lid_the_flag_and_the_spare_burners_glow() -> void:
+	await open_at(START_ID)
+	var respawn_at: Vector3 = LayoutGeometryScript.checkpoint_position(flow.placed, flow.layout.find_checkpoint("arena_respawn"))
+	check_eq(gs.get("session_respawn_id"), "arena_respawn", "the session respawn is the arena's")
+	var lid: HeavyObjectScript = heavy("arena_lid")
+	var lid_home: float = lid.global_position.x
+	check(await walk_to(lid.global_position.x - 2.0, 0.3), "he walks to the lid: " + describe())
+	await tap("special")
+	check(await until(func() -> bool: return lid.phase == HeavyObjectScript.Phase.SPENT, 120), "the lid is pushed")
+	check(await climb_to_shelf(), "up on the shelf: " + describe())
+	var tin: HeavyObjectScript = heavy("arena_tin")
+	var tin_home: Vector3 = Vector3(tin.global_position.x, plat("arena_shelf").top, 0.0)
+	check(await walk_to(tin.global_position.x - 1.0, 0.3), "to the tin")
+	await tap("special")
+	check(await until(func() -> bool: return tin.phase == HeavyObjectScript.Phase.SPENT, 240), "the tin falls")
+	check(gs.call("has_flag", "burner_blocked") and not cooking().spare_lit, "burner_blocked is set and the spare burner's glow is out")
+	await die_and_come_back()
+	check(absf(player.global_position.x - respawn_at.x) < 1.5, "he is back at the arena point (x %.2f, the point %.2f): %s" % [player.global_position.x, respawn_at.x, describe()])
+	check(on_top_of("arena_counter"), "on the counter, not the arena floor and not the 찜기's desk: " + describe())
+	check(not gs.call("has_flag", "burner_blocked"), "burner_blocked is cleared")
+	check(cooking().spare_lit and cooking().pan_lit, "and the spare burner glows again")
+	var tin_now: HeavyObjectScript = heavy("arena_tin")
+	check(tin_now.phase == HeavyObjectScript.Phase.READY and not tin_now.used and not tin_now.is_solid(), "the tin is ready again")
+	check(absf(tin_now.global_position.x - tin_home.x) < 0.05 and absf(tin_now.global_position.y - tin_home.y) < 0.05, "back on the shelf (%.2f, %.2f)" % [tin_now.global_position.x, tin_now.global_position.y])
+	var lid_now: HeavyObjectScript = heavy("arena_lid")
+	check(lid_now.phase == HeavyObjectScript.Phase.READY and not lid_now.is_solid() and absf(lid_now.global_position.x - lid_home) < 0.05, "the lid is back in place")
+	check(gs.get("session_respawn_id") == "arena_respawn" and not hand_played_again(), "the arena point is still his respawn point and the catch does not play again")
+
+
+func hand_played_again() -> bool:
+	return hand() != null and hand().get("phase") != HandScript.Phase.IDLE

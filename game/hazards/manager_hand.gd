@@ -95,7 +95,9 @@ func bind_section(builder: Node, _section_id: String, _life: int) -> void:
 		return
 	var lane: Object = builder.call("platform", def.floor_platform_id)
 	var loft: Object = builder.call("platform", def.loft_platform_id)
-	var arena: Object = builder.call("platform", def.arena_floor_id)
+	var arena: Object = builder.call("platform", def.landing_platform_id)
+	if arena == null:
+		arena = builder.call("platform", def.arena_floor_id)
 	if lane == null or loft == null:
 		push_warning("manager hand: no platform '%s' or '%s'" % [def.floor_platform_id, def.loft_platform_id])
 		return

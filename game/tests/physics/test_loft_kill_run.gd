@@ -12,6 +12,7 @@ const TrapScript := preload("res://hazards/snap_trap.gd")
 const CrumbScript := preload("res://hazards/loft_crumb.gd")
 const HeavyObjectScript := preload("res://items/heavy_object.gd")
 
+const THROW_DEF_PATH := "res://data/arena/manager_throw.tres"
 const START_ID := "kitchen_k4_start"
 const PREBOSS_ID := "map01_kitchen_preboss"
 const SEED: int = 4242
@@ -349,7 +350,6 @@ func test_a_flick_alone_does_not_kill_it_and_the_old_way_past_still_works() -> v
 func test_he_walks_over_the_body_and_drops_through_the_hole() -> void:
 	await open_k4()
 	var r: RatScript = rat()
-	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
 	check(await crush_the_rat(), "the rat is dead")
 	var from: float = r.position.x
 	await stand_on_loft(cm(290.0))
@@ -359,7 +359,7 @@ func test_he_walks_over_the_body_and_drops_through_the_hole() -> void:
 	var since: int = -100
 	for i: int in 60 * 16:
 		await tree.physics_frame
-		if player.global_position.x > loft.right + 0.5 and player.get("grounded") and feet_y() < loft.top - 5.0:
+		if bool(gs.get("manager_throw_played")):
 			arrived = true
 			break
 		if state() == "dead":
@@ -371,11 +371,14 @@ func test_he_walks_over_the_body_and_drops_through_the_hole() -> void:
 			since = i
 	Input.action_release("jump")
 	Input.action_release("move_right")
-	check(arrived, "over the stapler and the flat body, under the shelf, through the hole into the arena: " + describe())
+	check(arrived, "over the stapler and the flat body, under the shelf, through the hole: the manager's catch and throw played: " + describe())
 	check(hearts() == before and r.bites == 0, "no damage: nothing in the passage bites any more")
 	check(r.corpse != null and absf(r.position.x - from) < 0.01, "the body lay where it died")
-	var lane: LayoutGeometryScript.Placed = plat("k4_floor")
-	check(player.global_position.x > loft.right and absf(feet_y() - lane.top) < 0.2, "he stands on the arena floor (x %.2f)" % player.global_position.x)
+	# The throw lands him on the arena's counter at the landing point from data (not on the K4 floor: the arena is a section of its own, 1000 cm further on).
+	var throw_def: Resource = load(THROW_DEF_PATH)
+	var counter: LayoutGeometryScript.Placed = plat("arena_counter")
+	var land_x: float = counter.left + float(throw_def.get("landing_along_m"))
+	check(absf(player.global_position.x - land_x) < 0.5 and absf(feet_y() - counter.top) < 0.2, "the catch and throw land him on the counter at the landing point (x %.2f, wanted %.2f)" % [player.global_position.x, land_x])
 
 
 func test_the_body_is_standable_he_can_stand_on_it_and_the_passage_stays_open() -> void:

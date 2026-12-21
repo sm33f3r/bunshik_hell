@@ -57,6 +57,8 @@ extends Resource
 ## The legs' size: this wide (x) and this deep (z), real centimetres.
 @export var leg_width_cm: float = 3.4
 @export var leg_depth_cm: float = 3.4
+## A table's legs stand on this platform (its id) instead of on the floor lane under it: a shelf or a step over a range stands on the range (decor only, 3c-iii-b2b-1).
+@export var legs_to_id: String = ""
 
 @export_group("Floor")
 ## The floor lane runs from under `span_from` to under `span_to` (platform ids), `span_margin_cm`

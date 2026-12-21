@@ -11,7 +11,7 @@
 ; floor. Rows of shelf boards with a pot or a crate each, from the floor up to 165 cm (28.8 m): the flight passes over them (16 to 32 m over the floor).
 ; The catch: he is caught 18 m over the catching floor (the fall from the loft is 30 m); the open hand comes in from 30 m to his left in 0.3 s (the fingers snap shut in its last quarter),
 ; lifts him 8 m in 0.9 s, holds him at least 1.5 s, or until his line has finished (the wrist tips +-10 degrees twice), winds up 0.5 s (6 m back, 3 m up) and swings 0.2 s (the fingers open in its last fifth). The throw:
-; 130 m across in 2.0 s, 6 m over its straight line, ending 14 m under the release height. Then the picture cuts to the boss arena: he lands at 12 m from its left end, coming down the last 4 m.
+; 130 m across in 2.0 s, 6 m over its straight line, ending 14 m under the release height. Then the picture cuts to the boss arena (b2b-1): he lands on the counter, 2.5 m from its left end 🟡 and more than 8 m from the pan, coming down the last 4 m.
 ; The line: the voice file starts 1.0 s after the fingers close (the catch pose's finger_start of the enter phase) and its subtitle shows from then until the audio ends (at least 1.5 s); the hold lasts until the audio ends.
 ; Poses (degrees, front view, counter-clockwise positive, 0 = pointing right; the shoulder is the upper arm's direction, elbow/wrist/fingers are bends): reach (open hand, wrist cocked up),
 ; catch (fist closed), lift (elbow bent, fist toward the face), hold (fist close), windup (elbow 115 = bent back past 90, wrist cocked back, shoulder rotated back), swing (shoulder and
@@ -509,7 +509,10 @@ subtitle_min_s = 1.5
 subtitle_font_size = 52
 subtitle_bottom_px = 120.0
 arena_floor_id = "boss_floor"
-landing_along_m = 12.0
+landing_platform_id = "arena_counter"
+landing_along_m = 2.5
 landing_drop_m = 4.0
+landing_pan_id = "arena_pan_wall_l"
+landing_pan_clearance_m = 8.0
 clutter = Array[ExtResource("2_clutter")]([SubResource("c1"), SubResource("c2"), SubResource("c3"), SubResource("c4"), SubResource("c5"), SubResource("c6"), SubResource("c7"), SubResource("c8"), SubResource("c9"), SubResource("c10"), SubResource("c11"), SubResource("c12"), SubResource("c13"), SubResource("c14"), SubResource("c15"), SubResource("c16"), SubResource("c17"), SubResource("c18"), SubResource("c19"), SubResource("c20"), SubResource("c21"), SubResource("c22"), SubResource("c23"), SubResource("c24"), SubResource("c25"), SubResource("c26"), SubResource("c27"), SubResource("c28"), SubResource("c29"), SubResource("c30"), SubResource("c31"), SubResource("c32"), SubResource("c33"), SubResource("c34"), SubResource("c35"), SubResource("c36"), SubResource("c37"), SubResource("c38"), SubResource("c39"), SubResource("c40"), SubResource("c41"), SubResource("c42"), SubResource("c43"), SubResource("c44"), SubResource("c45")])
 clutter_gap_m = 1.0

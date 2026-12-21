@@ -492,6 +492,10 @@ func _add_leg(body: StaticBody3D, p: LayoutGeometryScript.Placed, leg_name: Stri
 
 
 func _floor_top_under(p: LayoutGeometryScript.Placed) -> float:
+	if p.def.legs_to_id != "":
+		var base: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, p.def.legs_to_id)
+		if base != null:
+			return base.top
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.floor_at(placed, p.center_x())
 	return lane.top if lane != null else 0.0
 
