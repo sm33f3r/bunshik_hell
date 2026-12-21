@@ -1,6 +1,6 @@
 extends "res://tests/map1_base.gd"
 ## Task 3c-iii-b2a (the manager's catch and throw, and the empty boss arena) in the real room, with real input: from kitchen_preboss_start he walks off the loft's last board
-## into the hole, the manager's fist catches him mid-fall, input is ignored while the hand lifts him, sniffs him, winds up and throws him, the picture cuts to the boss arena,
+## into the hole, the manager's fist catches him mid-fall, input is ignored while the hand lifts him, holds him, winds up and throws him, the picture cuts to the boss arena,
 ## he lands at the fixed point and his input works. It plays once per session: a death in the boss arena puts him back in the arena, with no second catch (a body put into the
 ## shaft afterwards falls to the floor). A save after the throw still holds the pre-boss 찜기 (a quit and Continue starts there, and the catch plays again); the debug start
 ## in the arena skips the catch. The map is opened on a --start-at state; a teleport only sets a test up (never mid-run). Cleanup: the room, the music and every sound, the
@@ -139,7 +139,7 @@ func play_through_pressing_everything() -> Array[int]:
 
 # --- The catch and the throw ------------------------------------------------------------------------------------
 
-func test_walking_into_the_hole_he_is_caught_ignores_input_while_lifted_sniffed_and_thrown_and_lands_in_the_boss_arena_with_input_back() -> void:
+func test_walking_into_the_hole_he_is_caught_ignores_input_while_lifted_held_and_thrown_and_lands_in_the_boss_arena_with_input_back() -> void:
 	await open_at(PREBOSS_START)
 	quiet_the_loft()
 	check(hand() != null, "the manager's hand is in the room")
@@ -156,12 +156,12 @@ func test_walking_into_the_hole_he_is_caught_ignores_input_while_lifted_sniffed_
 	check(absf(caught_over - (float(def.catch_height_m) - float(player.get("body_half_height")))) < 2.5, "caught %.1f m over the floor, in the fall (the data says %.1f m)" % [caught_over, def.catch_height_m])
 	check(player.global_position.x > loft.right and player.global_position.x < lane.right, "inside the catching area")
 	check_eq(hearts(), 14, "unhurt")
-	# Everything held down: the catch, the lift, the sniff, the wind-up, the throw. No button moves him.
+	# Everything held down: the catch, the lift, the hold, the wind-up, the throw. No button moves him.
 	var x_caught: float = player.global_position.x
 	var seen: Array[int] = await play_through_pressing_everything()
-	var order: Array[int] = [HandScript.Phase.ENTER, HandScript.Phase.LIFT, HandScript.Phase.SNIFF, HandScript.Phase.WINDUP, HandScript.Phase.SWING, HandScript.Phase.FLIGHT,
+	var order: Array[int] = [HandScript.Phase.ENTER, HandScript.Phase.LIFT, HandScript.Phase.HOLD, HandScript.Phase.WINDUP, HandScript.Phase.SWING, HandScript.Phase.FLIGHT,
 		HandScript.Phase.CUT, HandScript.Phase.LAND, HandScript.Phase.DONE]
-	check_eq(seen, order, "the phases, in order: catch, lift, sniff, wind-up, swing, flight, cut, landing, done")
+	check_eq(seen, order, "the phases, in order: catch, lift, hold, wind-up, swing, flight, cut, landing, done")
 	await frames(30)
 	check(in_the_boss_arena(), "he lands in the boss arena: " + describe())
 	check(absf(player.global_position.x - (arena.left + float(def.landing_along_m))) < 0.3, "at the fixed point, %.1f m along (x %.2f)" % [def.landing_along_m, player.global_position.x])
@@ -183,18 +183,18 @@ func test_walking_into_the_hole_he_is_caught_ignores_input_while_lifted_sniffed_
 	check(feet_y() > feet0 + 0.3, "and jumps")
 
 
-func test_the_sniff_holds_him_still_and_the_hand_has_a_fist_of_about_ten_centimetres() -> void:
+func test_the_hold_holds_him_still_and_the_hand_has_a_fist_of_about_ten_centimetres() -> void:
 	await open_at(PREBOSS_START)
 	quiet_the_loft()
 	check(await walk_into_the_hole(), "caught: " + describe())
-	check(await until_phase(HandScript.Phase.SNIFF), "the sniff begins")
+	check(await until_phase(HandScript.Phase.HOLD), "the hold begins")
 	var at: Vector3 = player.global_position
 	Input.action_press("move_right")
 	Input.action_press("jump")
 	await frames(30)
 	Input.action_release("move_right")
 	Input.action_release("jump")
-	check(absf(player.global_position.x - at.x) < 0.01 and absf(player.global_position.y - at.y) < 0.5, "a held direction and a jump during the sniff move him nowhere (%.2f, %.2f)" % [player.global_position.x - at.x, player.global_position.y - at.y])
+	check(absf(player.global_position.x - at.x) < 0.01 and absf(player.global_position.y - at.y) < 0.5, "a held direction and a jump during the hold move him nowhere (%.2f, %.2f)" % [player.global_position.x - at.x, player.global_position.y - at.y])
 	var palm: MeshInstance3D = hand().get_node("Hand/Shoulder/Elbow/Wrist/Palm") as MeshInstance3D
 	check(absf(palm.scale.z * 2.0 - 10.0 * 0.1745) < 0.02, "the hand is 10 cm x 17.45 = %.2f m wide" % (palm.scale.z * 2.0))
 	check(hand().call("playing"), "the hand is playing")
@@ -205,7 +205,7 @@ func test_the_sniff_holds_him_still_and_the_hand_has_a_fist_of_about_ten_centime
 	hand().call("set_enabled", true)
 
 
-func test_the_arm_bends_through_the_throw_and_the_fist_is_closed_in_the_sniff_and_open_after_the_release() -> void:
+func test_the_arm_bends_through_the_throw_and_the_fist_is_closed_in_the_hold_and_open_after_the_release() -> void:
 	await open_at(PREBOSS_START)
 	quiet_the_loft()
 	check(await walk_into_the_hole(), "caught: " + describe())
@@ -215,11 +215,11 @@ func test_the_arm_bends_through_the_throw_and_the_fist_is_closed_in_the_sniff_an
 	var open_limit: float = float(def.pose("swing").finger_deg.x) * float(def.finger_curl_scale[1]) + 5.0
 	check(await until_phase(HandScript.Phase.LIFT), "the lift")
 	check(arm.visible and float(arm.call("curl_deg")) > closed * 0.9, "the fingers snapped shut on him: %.0f of %.0f degrees" % [arm.call("curl_deg"), closed])
-	check(await until_phase(HandScript.Phase.SNIFF), "the sniff")
+	check(await until_phase(HandScript.Phase.HOLD), "the hold")
 	await frames(40)
-	check(hand().get("phase") == HandScript.Phase.SNIFF, "still sniffing")
-	check(float(arm.call("curl_deg")) > closed * 0.9, "the fist is closed in the sniff: %.0f of %.0f degrees" % [arm.call("curl_deg"), closed])
-	check(float(arm.get("elbow_deg")) > float(def.pose("catch").elbow_deg) + 30.0, "the elbow is bent in the sniff: %.0f degrees" % arm.get("elbow_deg"))
+	check(hand().get("phase") == HandScript.Phase.HOLD, "still holding")
+	check(float(arm.call("curl_deg")) > closed * 0.9, "the fist is closed in the hold: %.0f of %.0f degrees" % [arm.call("curl_deg"), closed])
+	check(float(arm.get("elbow_deg")) > float(def.pose("catch").elbow_deg) + 30.0, "the elbow is bent in the hold: %.0f degrees" % arm.get("elbow_deg"))
 	# The wind-up's end (the swing's first frame) and the release (the flight's first frame).
 	check(await until_phase(HandScript.Phase.SWING), "the swing")
 	var elbow_windup: float = arm.get("elbow_deg")
@@ -242,16 +242,77 @@ func test_a_paused_world_freezes_the_catch_and_the_throw() -> void:
 	await open_at(PREBOSS_START)
 	quiet_the_loft()
 	check(await walk_into_the_hole(), "caught")
-	check(await until_phase(HandScript.Phase.SNIFF), "in the sniff")
+	check(await until_phase(HandScript.Phase.HOLD), "in the hold")
 	await frames(10)
 	var t: float = hand().get("phase_t")
 	var at: Vector3 = player.global_position
 	tree.paused = true
 	await frames(30)
-	check(absf(float(hand().get("phase_t")) - t) < 0.0001 and player.global_position.distance_to(at) < 0.0001, "paused: the sniff does not run and he does not move")
+	check(absf(float(hand().get("phase_t")) - t) < 0.0001 and player.global_position.distance_to(at) < 0.0001, "paused: the hold does not run and he does not move")
 	tree.paused = false
 	await frames(10)
 	check(float(hand().get("phase_t")) > t, "unpaused: it goes on")
+
+
+func test_the_manager_says_his_line_one_second_after_the_catch_with_a_subtitle_and_the_throw_waits_for_the_end_of_it() -> void:
+	await open_at(PREBOSS_START)
+	quiet_the_loft()
+	var def: Resource = hand().get("def")
+	var audio: Node = tree.root.get_node("AudioManager")
+	var voice: AudioStreamPlayer = audio.call("voice_player")
+	voice.stop()
+	var has_file: bool = ResourceLoader.exists(String(def.line_audio_path))
+	check(has_file, "the voice file is in the project")
+	check(await walk_into_the_hole(), "caught: " + describe())
+	check(not hand().call("subtitle_visible") and not voice.playing, "no subtitle and no voice at the catch")
+	var frame: float = 1.0 / float(Engine.physics_ticks_per_second)
+	var moment_phase_t: float = -1.0
+	var shown_at: float = -1.0
+	var started_at: float = -1.0
+	var gone_at: float = -1.0
+	var flight_at: float = -1.0
+	var hold_end_at: float = -1.0
+	var last_phase: int = -1
+	var text_seen: String = ""
+	var voice_stream_ok: bool = false
+	for i: int in 1500:
+		await tree.physics_frame
+		var t: float = hand().call("line_t")
+		var phase: int = hand().get("phase")
+		if moment_phase_t < 0.0 and t >= 0.0:
+			moment_phase_t = float(hand().get("phase_t")) - t
+			check(phase == HandScript.Phase.ENTER, "the catch moment is while the fingers close (enter phase)")
+		if shown_at < 0.0 and hand().call("subtitle_visible"):
+			shown_at = t
+			text_seen = hand().call("subtitle_text")
+		if started_at < 0.0 and voice.playing:
+			started_at = t
+			voice_stream_ok = voice.stream != null and voice.stream.resource_path == String(def.line_audio_path)
+		if shown_at >= 0.0 and gone_at < 0.0 and not hand().call("subtitle_visible"):
+			gone_at = t
+		if last_phase == HandScript.Phase.HOLD and phase == HandScript.Phase.WINDUP:
+			hold_end_at = t
+		if phase == HandScript.Phase.FLIGHT and flight_at < 0.0:
+			flight_at = t
+		last_phase = phase
+		if phase == HandScript.Phase.DONE:
+			break
+	var delay: float = float(def.line_delay_s)
+	check(absf(moment_phase_t - float(def.call("catch_moment_s"))) < frame * 1.5, "the clock starts when the fingers close, %.3f s into the catch (data %.3f)" % [moment_phase_t, def.call("catch_moment_s")])
+	check(shown_at >= delay - 0.0001 and shown_at <= delay + frame * 1.5, "the subtitle appears %.3f s after the catch moment (data %.2f s)" % [shown_at, delay])
+	check_eq(text_seen, String(def.line_text), "it shows the data's line")
+	if has_file:
+		check(started_at >= delay - 0.0001 and started_at <= delay + frame * 2.5, "the voice starts at the same time: %.3f s" % started_at)
+		check(voice_stream_ok, "and it is the manager's file")
+		var length: float = float(hand().call("line_audio_s"))
+		var line_end: float = delay + length
+		check(length > 0.2, "the file has a length: %.2f s" % length)
+		check(hold_end_at >= line_end - frame * 2.0, "the hold lasts until the line ends: it ended at %.2f s, the line at %.2f s" % [hold_end_at, line_end])
+		check(flight_at >= line_end, "the throw never starts before the line ends: %.2f s against %.2f s" % [flight_at, line_end])
+		check(gone_at >= delay + maxf(length, float(def.subtitle_min_s)) - frame * 2.0, "the subtitle stays until the audio ends (and for %.1f s at least): gone at %.2f s" % [def.subtitle_min_s, gone_at])
+	check(gone_at >= 0.0 and not hand().call("subtitle_visible"), "the subtitle is gone after the landing")
+	check(not voice.playing, "and the voice is quiet")
+	check(await until_phase(HandScript.Phase.DONE, 60), "he has landed")
 
 
 # --- Death and save -----------------------------------------------------------------------------------------------

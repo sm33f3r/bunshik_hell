@@ -1,7 +1,6 @@
 extends Node3D
 ## The manager's hand (task 3c-iii-b2a, jointed arm in b2a-fix; ManagerThrowDef): a fat old man's arm, nothing more of him is seen. When the 떡 falls through the loft rat's
-## hole and is at the catch height, the open hand comes in from the left, closes on him, lifts him toward the top of the screen, holds him for a sniff (a placeholder
-## puff, no text), winds up and throws him: a fixed, fast, high arc over a strip of non-solid kitchen clutter. Then the picture cuts (MapFlow.begin_cut) to the
+## hole and is at the catch height, the open hand comes in from the left, closes on him, lifts him toward the top of the screen, holds him while he says his line (voice and subtitle, from the catch), winds up and throws him: a fixed, fast, high arc over a strip of non-solid kitchen clutter. Then the picture cuts (MapFlow.begin_cut) to the
 ## boss arena, where he comes down at a fixed point and his input returns.
 ## He is held (Ddeok.grab) from the catch to the landing: no input, no damage, nothing hurts him. It plays once per session (GameState.manager_throw_played, never
 ## saved): it is set at the landing, so a section reset in the middle only lets go of him and the catching area catches him again (no soft lock). Anywhere
@@ -15,8 +14,9 @@ const SetScript := preload("res://prologue/prologue_set.gd")
 const LaneRulesScript := preload("res://maps/layout/lane_rules.gd")
 const ArmScript := preload("res://hazards/manager_arm.gd")
 const WorldScaleScript := preload("res://systems/world_scale.gd")
+const MessageFontScript := preload("res://systems/message_font.gd")
 
-enum Phase { IDLE, ENTER, LIFT, SNIFF, WINDUP, SWING, FLIGHT, CUT, LAND, DONE }
+enum Phase { IDLE, ENTER, LIFT, HOLD, WINDUP, SWING, FLIGHT, CUT, LAND, DONE }
 
 signal caught
 signal thrown
@@ -51,7 +51,15 @@ var _hand_pos: Vector2 = Vector2.ZERO
 var _vy: float = 0.0
 var _hold: Node3D = null
 var _arm: ArmScript = null
-var _puffs: Array[MeshInstance3D] = []
+## Seconds since the catch moment (the fingers closing); -1 = not yet.
+var _line_t: float = -1.0
+## The hold's length this time: `hold_s`, or longer until the line has finished.
+var _hold_len: float = 0.0
+var _line_voice_started: bool = false
+var _line_audio: AudioStream = null
+var _subtitle_layer: CanvasLayer = null
+var _subtitle_label: Label = null
+var _voice_started_here: bool = false
 var _clutter: Node3D = null
 var _saved_follow_speed: float = -1.0
 var _bound: bool = false
@@ -64,6 +72,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_restore_camera()
+	_end_line()
 	var body: Node3D = _player()
 	if body != null and body.get("held_by") == self:
 		body.call("release_grab") # a reset in the middle of it: let go of him, the catching area catches him again
@@ -147,9 +156,9 @@ func _physics_process(delta: float) -> void:
 		Phase.ENTER:
 			_run(delta, def.enter_s, Phase.LIFT)
 		Phase.LIFT:
-			_run(delta, def.lift_s, Phase.SNIFF)
-		Phase.SNIFF:
-			_run(delta, def.sniff_s, Phase.WINDUP)
+			_run(delta, def.lift_s, Phase.HOLD)
+		Phase.HOLD:
+			_run(delta, _hold_len, Phase.WINDUP)
 		Phase.WINDUP:
 			_run(delta, def.windup_s, Phase.SWING)
 		Phase.SWING:
@@ -159,6 +168,7 @@ func _physics_process(delta: float) -> void:
 		Phase.LAND:
 			_step_land(delta)
 	_retreat_step()
+	_line_step(delta)
 
 
 ## The catching area: the 떡 under the catch height, in it, not already held, and the throw not played yet this session.
@@ -181,6 +191,9 @@ func _watch() -> void:
 	_pose_between("reach", "reach", 1.0)
 	_set_hand(_caught_at + Vector2(-def.enter_from_m, 0.0))
 	_enter_phase(Phase.ENTER)
+	_line_t = -1.0
+	_line_voice_started = false
+	_line_audio = _load_line()
 	caught.emit()
 
 
@@ -188,6 +201,8 @@ func _enter_phase(next: Phase) -> void:
 	phase = next
 	phase_t = 0.0
 	match next:
+		Phase.HOLD:
+			_hold_len = _hold_length()
 		Phase.FLIGHT:
 			_use_flight_camera()
 			thrown.emit()
@@ -212,10 +227,9 @@ func _run(delta: float, seconds: float, next: Phase) -> void:
 		Phase.LIFT:
 			hand = _caught_at + Vector2(0.0, def.lift_m * s)
 			body_at = hand
-		Phase.SNIFF:
+		Phase.HOLD:
 			hand = _top + Vector2(0.0, 0.25 * sin(u * TAU * 2.0))
 			body_at = hand
-			_puff_step(u)
 		Phase.WINDUP:
 			hand = _top + Vector2(-def.windup_back_m * s, def.windup_up_m * s)
 			body_at = hand
@@ -293,6 +307,7 @@ func _step_land(delta: float) -> void:
 
 func _finish() -> void:
 	phase = Phase.DONE
+	_end_line()
 	if _game_state != null:
 		_game_state.set("manager_throw_played", true)
 	var body: Node3D = _hold
@@ -333,9 +348,9 @@ func _run_pose(u: float) -> void:
 			key = "enter"
 		Phase.LIFT:
 			key = "lift"
-		Phase.SNIFF:
-			key = "sniff"
-			tip = def.sniff_wrist_tip_deg * sin(u * TAU * 2.0) # the wrist tips him back and forth
+		Phase.HOLD:
+			key = "hold"
+			tip = def.hold_wrist_tip_deg * sin(u * TAU * 2.0) # the wrist tips him back and forth
 		Phase.WINDUP:
 			key = "windup"
 		Phase.SWING:
@@ -370,7 +385,8 @@ func arm() -> Node3D:
 func _build() -> void:
 	for child: Node in get_children():
 		child.queue_free()
-	_puffs.clear()
+	_subtitle_layer = null
+	_subtitle_label = null
 	var fist_w: float = _cm(def.fist_width_cm)
 	_hand_z = _depth_m * 0.5 + def.hand_front_m + fist_w * 0.5
 	_arm = ArmScript.new()
@@ -379,48 +395,7 @@ func _build() -> void:
 	_arm.visible = false
 	add_child(_arm)
 	_arm.build(def, _scale())
-	var puff_size: float = _cm(def.puff_cm)
-	for i: int in def.sniff_puffs:
-		var puff: MeshInstance3D = MeshInstance3D.new()
-		puff.name = "Puff%d" % i
-		var sphere: SphereMesh = SphereMesh.new()
-		sphere.radius = puff_size * 0.5
-		sphere.height = puff_size
-		puff.mesh = sphere
-		puff.material_override = _puff_material()
-		puff.top_level = true
-		puff.visible = false
-		add_child(puff)
-		_puffs.append(puff)
 	_build_clutter()
-
-
-func _puff_material() -> StandardMaterial3D:
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 1.0, 1.0, 0.7)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return mat
-
-
-## The placeholder sniff: each puff drifts in toward the fist and fades, one after another.
-func _puff_step(u: float) -> void:
-	var count: int = _puffs.size()
-	for i: int in count:
-		var span: float = 1.0 / float(maxi(count, 1))
-		var local: float = (u - float(i) * span) / span
-		var puff: MeshInstance3D = _puffs[i]
-		if local <= 0.0 or local >= 1.0:
-			puff.visible = false
-			continue
-		puff.visible = true
-		var away: float = (1.0 - local) * 2.2
-		puff.global_position = Vector3(_hand_pos.x + def_fist_half() + away, _hand_pos.y + 0.3 + away * 0.4, _hand_z + 0.3)
-		puff.scale = Vector3.ONE * (1.0 + (1.0 - local) * 0.8)
-
-
-func def_fist_half() -> float:
-	return _cm(def.fist_width_cm) * 0.5
 
 
 ## The strip of non-solid kitchen clutter along the flight: gray-box pots, crates and shelf boards behind the character lane.
@@ -442,3 +417,101 @@ func _build_clutter() -> void:
 				SetScript.add_mesh(_clutter, "Shelf", SetScript.box_mesh(Vector3(w, h, w * 0.5)), Color(0.45, 0.36, 0.26), at)
 			_:
 				SetScript.add_mesh(_clutter, "Crate", SetScript.box_mesh(Vector3(w, h, w)), Color(0.55, 0.43, 0.28), at)
+
+
+# --- The manager's line -----------------------------------------------------------------------------------
+
+## The voice file's stream (null = none: the file is missing, nothing plays and nothing fails).
+func _load_line() -> AudioStream:
+	if def.line_audio_path == "" or not ResourceLoader.exists(def.line_audio_path):
+		return null
+	return load(def.line_audio_path) as AudioStream
+
+
+## How long the voice is (0 = no audio).
+func line_audio_s() -> float:
+	return _line_audio.get_length() if _line_audio != null else 0.0
+
+
+## Seconds since the catch moment, -1 before it (tests).
+func line_t() -> float:
+	return _line_t
+
+
+## The end of the line, in seconds since the catch moment: the audio's end; with no audio, the subtitle's minimum.
+func _line_end_t() -> float:
+	return def.line_delay_s + line_audio_s()
+
+
+func _subtitle_end_t() -> float:
+	return def.line_delay_s + maxf(line_audio_s(), def.subtitle_min_s)
+
+
+## The hold's length when it begins: `hold_s`, or longer until the line has finished (the clock of the line runs from the catch moment). No audio: `hold_s`.
+func _hold_length() -> float:
+	if _line_audio == null or _line_t < 0.0:
+		return def.hold_s
+	return maxf(def.hold_s, _line_end_t() - _line_t)
+
+
+func _line_step(delta: float) -> void:
+	if _hold == null or phase == Phase.IDLE or phase == Phase.DONE:
+		return
+	if _line_t < 0.0:
+		if phase == Phase.ENTER and phase_t >= def.catch_moment_s():
+			_line_t = phase_t - def.catch_moment_s() # the fingers are closing
+		return
+	_line_t += delta
+	if not _line_voice_started and _line_t >= def.line_delay_s:
+		_line_voice_started = true
+		_show_subtitle(true)
+		var audio: Node = get_node_or_null("/root/AudioManager")
+		if _line_audio != null and audio != null:
+			audio.call("play_voice", _line_audio)
+			_voice_started_here = true
+	if _line_voice_started and _line_t >= _subtitle_end_t():
+		_show_subtitle(false)
+
+
+## The line is over (or the section was reset): the subtitle goes, and the voice is stopped if it is still ours.
+func _end_line() -> void:
+	_show_subtitle(false)
+	if _voice_started_here:
+		_voice_started_here = false
+		var audio: Node = get_node_or_null("/root/AudioManager")
+		if audio != null:
+			audio.call("stop_voice")
+
+
+func subtitle_visible() -> bool:
+	return _subtitle_layer != null and _subtitle_layer.visible
+
+
+func subtitle_text() -> String:
+	return _subtitle_label.text if _subtitle_label != null else ""
+
+
+## A minimal subtitle: a label at the bottom centre, in the project's Korean-capable font (MessageFont).
+func _show_subtitle(on: bool) -> void:
+	if not on:
+		if _subtitle_layer != null:
+			_subtitle_layer.visible = false
+		return
+	if _subtitle_layer == null:
+		_subtitle_layer = CanvasLayer.new()
+		_subtitle_layer.name = "Subtitle"
+		_subtitle_layer.layer = 16
+		_subtitle_label = Label.new()
+		_subtitle_label.name = "Line"
+		_subtitle_label.add_theme_font_override("font", MessageFontScript.font())
+		_subtitle_label.add_theme_font_size_override("font_size", def.subtitle_font_size)
+		_subtitle_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
+		_subtitle_label.add_theme_constant_override("shadow_offset_x", 2)
+		_subtitle_label.add_theme_constant_override("shadow_offset_y", 2)
+		_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_subtitle_label.position = Vector2(0.0, 1080.0 - def.subtitle_bottom_px - float(def.subtitle_font_size) * 1.4)
+		_subtitle_label.size = Vector2(1920.0, float(def.subtitle_font_size) * 1.4)
+		_subtitle_layer.add_child(_subtitle_label)
+		add_child(_subtitle_layer)
+	_subtitle_label.text = def.line_text
+	_subtitle_layer.visible = true

@@ -3,7 +3,7 @@ extends Resource
 ## Angles are degrees seen from the front, counter-clockwise positive, 0 = pointing right (the throw goes right). The shoulder angle is the upper arm's direction;
 ## the elbow, the wrist and the finger angles are bends relative to the part before them (elbow 0 = straight arm). Data: data/arena/manager_throw.tres (poses).
 
-## Which pose: reach, catch, lift, sniff, windup, swing, follow or retreat. Each is the pose at the END of its phase (reach: the start of the catch).
+## Which pose: reach, catch, lift, hold, windup, swing, follow or retreat. Each is the pose at the END of its phase (reach: the start of the catch).
 @export var id: String = "reach"
 @export var shoulder_deg: float = 0.0
 @export var elbow_deg: float = 0.0

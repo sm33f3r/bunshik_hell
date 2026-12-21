@@ -128,7 +128,7 @@ static func smooth(u: float) -> float:
 
 
 ## The arm blended from pose `from` into pose `to`, `u` (0..1) of the way; the fingers start when the pose's `finger_start` of the way is done. `wrist_extra_deg` is added to
-## the wrist (the sniff's tip).
+## the wrist (the hold's tip).
 func apply(from: PoseScript, to: PoseScript, u: float, wrist_extra_deg: float = 0.0) -> void:
 	if from == null or to == null or shoulder == null:
 		return

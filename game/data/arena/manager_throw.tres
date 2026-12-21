@@ -10,10 +10,11 @@
 ; 25 x 18 cm, a crate 40 x 30 cm). The clutter is a picture only (no collider), behind the character lane: x is metres from the loft's right end, y real centimetres over the catching
 ; floor. Rows of shelf boards with a pot or a crate each, from the floor up to 165 cm (28.8 m): the flight passes over them (16 to 32 m over the floor).
 ; The catch: he is caught 18 m over the catching floor (the fall from the loft is 30 m); the open hand comes in from 30 m to his left in 0.3 s (the fingers snap shut in its last quarter),
-; lifts him 8 m in 0.9 s, holds the sniff 1.5 s (the wrist tips +-10 degrees twice), winds up 0.5 s (6 m back, 3 m up) and swings 0.2 s (the fingers open in its last fifth). The throw:
+; lifts him 8 m in 0.9 s, holds him at least 1.5 s, or until his line has finished (the wrist tips +-10 degrees twice), winds up 0.5 s (6 m back, 3 m up) and swings 0.2 s (the fingers open in its last fifth). The throw:
 ; 130 m across in 2.0 s, 6 m over its straight line, ending 14 m under the release height. Then the picture cuts to the boss arena: he lands at 12 m from its left end, coming down the last 4 m.
+; The line: the voice file starts 1.0 s after the fingers close (the catch pose's finger_start of the enter phase) and its subtitle shows from then until the audio ends (at least 1.5 s); the hold lasts until the audio ends.
 ; Poses (degrees, front view, counter-clockwise positive, 0 = pointing right; the shoulder is the upper arm's direction, elbow/wrist/fingers are bends): reach (open hand, wrist cocked up),
-; catch (fist closed), lift (elbow bent, fist toward the face), sniff (fist close), windup (elbow 115 = bent back past 90, wrist cocked back, shoulder rotated back), swing (shoulder and
+; catch (fist closed), lift (elbow bent, fist toward the face), hold (fist close), windup (elbow 115 = bent back past 90, wrist cocked back, shoulder rotated back), swing (shoulder and
 ; elbow snapped forward, wrist flicked, fingers open at release), follow (arm extended past the release), retreat (withdrawn). Each is the pose at the END of its phase.
 
 [sub_resource type="Resource" id="p1"]
@@ -48,7 +49,7 @@ finger_start = 0.0
 
 [sub_resource type="Resource" id="p4"]
 script = ExtResource("3_pose")
-id = "sniff"
+id = "hold"
 shoulder_deg = 30
 elbow_deg = 85
 wrist_deg = 5
@@ -484,14 +485,12 @@ hand_front_m = 1.0
 skin_color = Color(0.96, 0.72, 0.64, 1)
 finger_darken = 0.06
 sleeve_color = Color(0.28, 0.3, 0.36, 1)
-sniff_wrist_tip_deg = 10.0
+hold_wrist_tip_deg = 10.0
 follow_s = 0.15
 poses = Array[ExtResource("3_pose")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8")])
 lift_m = 8.0
 lift_s = 0.9
-sniff_s = 1.5
-sniff_puffs = 3
-puff_cm = 3.0
+hold_s = 1.5
 windup_s = 0.5
 windup_back_m = 6.0
 windup_up_m = 3.0
@@ -503,6 +502,12 @@ throw_end_dy_m = -14.0
 flight_front_m = 4.0
 retreat_s = 0.4
 camera_follow_speed = 14.0
+line_audio_path = "res://audio/voice/manager_ya_ige_mwonya.ogg"
+line_delay_s = 1.0
+line_text = "야!! 이게 뭐냐?!"
+subtitle_min_s = 1.5
+subtitle_font_size = 52
+subtitle_bottom_px = 120.0
 arena_floor_id = "boss_floor"
 landing_along_m = 12.0
 landing_drop_m = 4.0

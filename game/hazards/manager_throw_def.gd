@@ -1,5 +1,5 @@
 extends Resource
-## The manager's catch and throw (task 3c-iii-b2a), as data: his fist catches the 떡 in the fall through the loft rat's hole, lifts him, sniffs him, winds up and
+## The manager's catch and throw (task 3c-iii-b2a), as data: his fist catches the 떡 in the fall through the loft rat's hole, lifts him, holds him while he speaks, winds up and
 ## throws him far over the kitchen clutter; the picture then cuts to the boss arena, where he lands at a fixed point and gets his input back.
 ## Real sizes are 🔍 real centimetres times the world scale (17.45 game m per real m); every other number is 🟡 until a playtest.
 ## Data: data/arena/manager_throw.tres. The hand is hazards/manager_hand.gd; its jointed arm is hazards/manager_arm.gd.
@@ -8,9 +8,9 @@ const ClutterDefScript := preload("res://hazards/manager_throw_clutter_def.gd")
 const PoseDefScript := preload("res://hazards/manager_pose_def.gd")
 
 ## The pose ids the arm needs, and the pose it blends from and into during each phase (a pose is the arm at the END of its phase; reach is the start of the catch).
-const POSE_IDS: Array[String] = ["reach", "catch", "lift", "sniff", "windup", "swing", "follow", "retreat"]
+const POSE_IDS: Array[String] = ["reach", "catch", "lift", "hold", "windup", "swing", "follow", "retreat"]
 const PHASE_POSES: Dictionary = {
-	"enter": ["reach", "catch"], "lift": ["catch", "lift"], "sniff": ["lift", "sniff"], "windup": ["sniff", "windup"],
+	"enter": ["reach", "catch"], "lift": ["catch", "lift"], "hold": ["lift", "hold"], "windup": ["hold", "windup"],
 	"swing": ["windup", "swing"], "follow": ["swing", "follow"], "retreat": ["follow", "retreat"],
 }
 
@@ -58,19 +58,17 @@ const PHASE_POSES: Dictionary = {
 @export var sleeve_color: Color = Color(0.28, 0.30, 0.36, 1)
 
 @export_group("Poses 🟡 (angles in manager_pose_def.gd)")
-## The wrist tips him back and forth by this much (degrees) twice during the sniff, and the arm goes on from the swing into the follow-through in this long (seconds).
-@export var sniff_wrist_tip_deg: float = 10.0
+## The wrist tips him back and forth by this much (degrees) twice during the hold, and the arm goes on from the swing into the follow-through in this long (seconds).
+@export var hold_wrist_tip_deg: float = 10.0
 @export var follow_s: float = 0.15
-## One pose for each of: reach, catch, lift, sniff, windup, swing, follow, retreat.
+## One pose for each of: reach, catch, lift, hold, windup, swing, follow, retreat.
 @export var poses: Array[PoseDefScript] = []
 
-@export_group("Lift, sniff and throw (seconds and metres 🟡)")
+@export_group("Lift, hold and throw (seconds and metres 🟡)")
 @export var lift_m: float = 8.0
 @export var lift_s: float = 0.9
-@export var sniff_s: float = 1.5
-## The placeholder sniff puffs (no text): how many and how big (real cm).
-@export var sniff_puffs: int = 3
-@export var puff_cm: float = 3.0
+## The hold (he looks at what he caught): at least this long, and until his line has finished playing, whichever is longer.
+@export var hold_s: float = 1.5
 @export var windup_s: float = 0.5
 @export var windup_back_m: float = 6.0
 @export var windup_up_m: float = 3.0
@@ -87,6 +85,18 @@ const PHASE_POSES: Dictionary = {
 @export var retreat_s: float = 0.4
 ## The camera follows him this fast during the flight (it is 6 at rest).
 @export var camera_follow_speed: float = 14.0
+
+@export_group("The manager's line (voice and subtitle)")
+## The voice file (a missing file plays nothing) and when it starts after the catch moment, the fingers closing (seconds 🟡); the catch moment is `enter_s` times the
+## catch pose's `finger_start`. It plays on the Dialogue bus (the project's voice bus), through the AudioManager's voice player.
+@export_file("*.ogg") var line_audio_path: String = "res://audio/voice/manager_ya_ige_mwonya.ogg"
+@export var line_delay_s: float = 1.0
+## The subtitle, exactly as written (the approved line): shown from the voice's start until the audio ends, for at least `subtitle_min_s` seconds 🟡.
+@export var line_text: String = "야!! 이게 뭐냐?!"
+@export var subtitle_min_s: float = 1.5
+## The subtitle label: font size (pixels at 1920 x 1080) and its distance above the bottom edge 🟡.
+@export var subtitle_font_size: int = 52
+@export var subtitle_bottom_px: float = 120.0
 
 @export_group("The boss arena")
 ## The section's floor and where on it he lands (metres from its left end), and how high above the floor he is when the picture cuts to it (he falls the last stretch).
@@ -114,6 +124,12 @@ func pose(pose_id: String) -> PoseDefScript:
 	return null
 
 
-## The whole catch and throw, seconds from the catch to the cut.
+## The moment the fingers close on him, seconds into the catch phase.
+func catch_moment_s() -> float:
+	var catch_pose: PoseDefScript = pose("catch")
+	return enter_s * (catch_pose.finger_start if catch_pose != null else 1.0)
+
+
+## The whole catch and throw, seconds from the catch to the cut, with the shortest hold (a longer line stretches it).
 func total_s() -> float:
-	return enter_s + lift_s + sniff_s + windup_s + swing_s + flight_s
+	return enter_s + lift_s + hold_s + windup_s + swing_s + flight_s

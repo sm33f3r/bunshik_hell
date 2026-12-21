@@ -1721,7 +1721,7 @@ static func throw_defs(layout: MapLayoutScript) -> Array[Resource]:
 
 
 ## Problems of the manager's catch and throw (empty = none): the catch is inside the 30 m fall with room on both sides, the fist is a real fist (about 10 cm wide 🔍), the
-## sniff is about 1.5 s, he lands on the arena floor at a point well clear of its walls (the respawn point is that point), the clutter strip lies between the hole and the arena
+## hold is about 1.5 s, he lands on the arena floor at a point well clear of its walls (the respawn point is that point), the clutter strip lies between the hole and the arena
 ## and is sized in real centimetres.
 static func throw_def_problems(def: Resource, layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
 	var out: Array[String] = []
@@ -1737,8 +1737,8 @@ static func throw_def_problems(def: Resource, layout: MapLayoutScript, placed: A
 		out.append("throw: the catch is %.1f m over the floor, not inside the %.1f m fall with 3 m to spare on both sides" % [def.catch_height_m, fall])
 	if absf(float(def.fist_width_cm) - 10.0) > 1.0:
 		out.append("throw: the fist is %.1f cm wide, a real one is about 10 cm 🔍" % def.fist_width_cm)
-	if float(def.sniff_s) < 0.5 or float(def.sniff_s) > 3.0:
-		out.append("throw: the sniff is %.2f s, about 1.5 s" % def.sniff_s)
+	if float(def.hold_s) < 0.5 or float(def.hold_s) > 3.0:
+		out.append("throw: the hold is %.2f s, about 1.5 s" % def.hold_s)
 	if float(def.flight_s) < 1.0 or float(def.flight_s) > 4.0:
 		out.append("throw: the flight is %.2f s, about 2 s" % def.flight_s)
 	if float(def.throw_distance_m) <= 0.0 or float(def.enter_s) <= 0.0 or float(def.lift_m) <= 0.0:

@@ -2,11 +2,12 @@ extends "res://tests/base_test.gd"
 ## Task 3c-iii-b2a-fix (the manager's jointed arm), fast checks on fresh instances (no autoload state, no scene tree): every joint, finger and thumb joint exists; the sizes are
 ## the real centimetres 🔍 times 17.45 game m per real m; the arm answers set_enabled; each phase has its pose in the data and the poses say what they should (the elbow bends
 ## back past 90 degrees in the wind-up, the fingers are closed from the catch to the swing and open at the release and after); the grip point is where the joints put it.
-## The real-input version (the elbow bends, the fist is closed in the sniff and open after the release): physics/test_arena_run.gd.
+## The real-input version (the elbow bends, the fist is closed in the hold and open after the release): physics/test_arena_run.gd.
 
 const ThrowDefScript := preload("res://hazards/manager_throw_def.gd")
 const ArmScript := preload("res://hazards/manager_arm.gd")
 const HandScript := preload("res://hazards/manager_hand.gd")
+const MessageFontScript := preload("res://systems/message_font.gd")
 
 const THROW_DEF_PATH := "res://data/arena/manager_throw.tres"
 ## Game metres per real centimetre at the stated scale (17.45 game m per real m), and the tolerance of a size (a fraction).
@@ -134,7 +135,7 @@ func test_each_phase_has_its_pose_in_the_data() -> void:
 	for pose_id: String in ThrowDefScript.POSE_IDS:
 		check(def.pose(pose_id) != null, "the data has a '%s' pose" % pose_id)
 	check_eq(def.poses.size(), ThrowDefScript.POSE_IDS.size(), "one pose for each, no strays")
-	for phase: String in ["enter", "lift", "sniff", "windup", "swing", "follow", "retreat"]:
+	for phase: String in ["enter", "lift", "hold", "windup", "swing", "follow", "retreat"]:
 		check(ThrowDefScript.PHASE_POSES.has(phase), "phase '%s' blends between two poses" % phase)
 		for pose_id: String in ThrowDefScript.PHASE_POSES[phase]:
 			check(def.pose(pose_id) != null, "phase '%s' uses the '%s' pose, which exists" % [phase, pose_id])
@@ -146,8 +147,8 @@ func test_the_poses_say_what_the_throw_needs() -> void:
 	var windup: Resource = def.pose("windup")
 	var swing: Resource = def.pose("swing")
 	check(windup.elbow_deg > 90.0, "the elbow bends back past 90 degrees in the wind-up: %.0f" % windup.elbow_deg)
-	check(windup.wrist_deg > def.pose("sniff").wrist_deg, "the wrist is cocked back in the wind-up")
-	check(windup.shoulder_deg < def.pose("sniff").shoulder_deg, "the shoulder is rotated back in the wind-up")
+	check(windup.wrist_deg > def.pose("hold").wrist_deg, "the wrist is cocked back in the wind-up")
+	check(windup.shoulder_deg < def.pose("hold").shoulder_deg, "the shoulder is rotated back in the wind-up")
 	check(windup.elbow_deg - swing.elbow_deg >= 60.0, "the swing snaps the elbow forward: %.0f -> %.0f" % [windup.elbow_deg, swing.elbow_deg])
 	check(swing.shoulder_deg > windup.shoulder_deg and swing.wrist_deg < windup.wrist_deg, "the shoulder snaps forward and the wrist flicks")
 	check(def.pose("reach").wrist_deg > 20.0, "the wrist is cocked up in the reach")
@@ -155,7 +156,7 @@ func test_the_poses_say_what_the_throw_needs() -> void:
 	check(def.pose("follow").elbow_deg < swing.elbow_deg, "the arm extends past the release")
 	for pose_id: String in ["reach", "swing", "follow"]:
 		check(def.pose(pose_id).finger_deg.x < 20.0, "'%s': the fingers are open" % pose_id)
-	for pose_id: String in ["catch", "lift", "sniff", "windup"]:
+	for pose_id: String in ["catch", "lift", "hold", "windup"]:
 		check(def.pose(pose_id).finger_deg.x > 60.0 and def.pose(pose_id).finger_deg.y > 60.0, "'%s': the fingers are curled into a fist" % pose_id)
 	check(def.pose("catch").finger_start >= 0.5 and swing.finger_start >= 0.5, "the fingers snap shut at the catch and open at the release")
 
@@ -172,8 +173,8 @@ func test_the_fingers_snap_shut_at_the_end_of_the_reach_and_open_at_the_end_of_t
 	arm.apply(def.pose("windup"), def.pose("swing"), 1.0)
 	check(arm.curl_deg() < 15.0, "open at the release: %.0f" % arm.curl_deg())
 	check(absf(arm.elbow_deg - def.pose("swing").elbow_deg) < 0.01, "and the elbow is at the swing's value")
-	arm.apply(def.pose("lift"), def.pose("sniff"), 0.0, 7.0)
-	check(absf(arm.wrist_deg - (def.pose("lift").wrist_deg + 7.0)) < 0.01, "the sniff's tip is added to the wrist")
+	arm.apply(def.pose("lift"), def.pose("hold"), 0.0, 7.0)
+	check(absf(arm.wrist_deg - (def.pose("lift").wrist_deg + 7.0)) < 0.01, "the hold's tip is added to the wrist")
 
 
 func test_the_grip_point_is_where_the_joints_put_it() -> void:
@@ -181,7 +182,7 @@ func test_the_grip_point_is_where_the_joints_put_it() -> void:
 	var def: ThrowDefScript = _def()
 	var grip: Vector3 = Vector3(def.grip_cm.x * M_PER_CM, def.grip_cm.y * M_PER_CM, 0.0)
 	var wrist: Node3D = arm.get_node("Shoulder/Elbow/Wrist") as Node3D
-	for pair: Array in [["reach", "catch", 1.0], ["lift", "sniff", 0.5], ["sniff", "windup", 1.0], ["windup", "swing", 1.0], ["swing", "follow", 0.4]]:
+	for pair: Array in [["reach", "catch", 1.0], ["lift", "hold", 0.5], ["hold", "windup", 1.0], ["windup", "swing", 1.0], ["swing", "follow", 0.4]]:
 		arm.apply(def.pose(pair[0]), def.pose(pair[1]), pair[2])
 		var chain: Transform3D = arm.shoulder.transform * arm.elbow.transform * wrist.transform
 		var by_nodes: Vector3 = chain * grip
@@ -197,3 +198,91 @@ func test_the_skin_is_apart_from_the_kitchen_clutter_and_the_values_are_in_the_d
 	check(def.skin_color.r > def.skin_color.g and def.skin_color.g > def.skin_color.b, "and it is a skin tone")
 	var source: String = FileAccess.get_file_as_string("res://hazards/manager_arm.gd")
 	check(not source.contains("Color("), "no colour is written in the arm's code")
+
+
+# --- The hold, and the manager's line (3c-iii-b2a-voice) -------------------------------------------------------------
+
+func test_there_is_no_sniff_and_no_puff_in_the_data_or_the_code() -> void:
+	var def: ThrowDefScript = _def()
+	var names: Array[String] = []
+	for property: Dictionary in def.get_property_list():
+		names.append(String(property["name"]).to_lower())
+	for name: String in names:
+		check(not name.contains("sniff") and not name.contains("puff"), "no data field '%s' about a sniff or a puff" % name)
+	for path: String in ["res://hazards/manager_hand.gd", "res://hazards/manager_throw_def.gd", "res://hazards/manager_arm.gd", "res://hazards/manager_pose_def.gd", THROW_DEF_PATH]:
+		var source: String = FileAccess.get_file_as_string(path).to_lower()
+		check(not source.contains("sniff") and not source.contains("puff"), "'%s' has no sniff or puff" % path)
+	var hand: Node = HandScript.new()
+	_nodes.append(hand)
+	var bare: ThrowDefScript = def.duplicate() as ThrowDefScript
+	bare.clutter = [] # the clutter needs a tree for its places; the arm is what is built here
+	hand.set("def", bare)
+	hand.call("_build")
+	for child: Node in hand.get_children():
+		check(not child.name.to_lower().contains("puff"), "no node '%s' is a puff" % child.name)
+
+
+func test_the_phase_and_the_pose_are_called_hold_and_there_is_no_sniff() -> void:
+	check(HandScript.Phase.has("HOLD") and not HandScript.Phase.has("SNIFF"), "the phase is HOLD")
+	check(ThrowDefScript.PHASE_POSES.has("hold") and not ThrowDefScript.PHASE_POSES.has("sniff"), "the phase's poses are 'hold'")
+	check(ThrowDefScript.POSE_IDS.has("hold") and not ThrowDefScript.POSE_IDS.has("sniff"), "the pose ids have 'hold'")
+	var def: ThrowDefScript = _def()
+	check(def.pose("hold") != null and def.pose("sniff") == null, "the data has the 'hold' pose and no 'sniff'")
+	check(absf(def.hold_s - 1.5) < 0.0001, "the hold is 1.5 s at least 🟡: %.2f" % def.hold_s)
+	check(absf(def.hold_wrist_tip_deg - 10.0) < 0.0001, "the wrist tip is kept: %.1f" % def.hold_wrist_tip_deg)
+
+
+func test_the_line_is_in_the_data_exactly_as_approved() -> void:
+	var def: ThrowDefScript = _def()
+	var approved: String = "야!! 이게 뭐냐?!"
+	check_eq(def.line_text.to_utf8_buffer(), approved.to_utf8_buffer(), "the subtitle in the data is the approved line, byte for byte")
+	check(FileAccess.get_file_as_string(THROW_DEF_PATH).contains('line_text = "' + approved + '"'), "and it is written that way in the .tres")
+	check_eq(def.line_audio_path, "res://audio/voice/manager_ya_ige_mwonya.ogg", "the voice file's path is in the data")
+	check(ResourceLoader.exists(def.line_audio_path), "and the file is there")
+	check(absf(def.line_delay_s - 1.0) < 0.0001, "it starts 1.0 s after the catch moment 🟡")
+	check(absf(def.subtitle_min_s - 1.5) < 0.0001, "the subtitle shows 1.5 s at least 🟡")
+	check(def.catch_moment_s() > 0.0 and def.catch_moment_s() < def.enter_s, "the catch moment is while the fingers close: %.3f s of %.2f s" % [def.catch_moment_s(), def.enter_s])
+	var hand: Node = HandScript.new()
+	_nodes.append(hand)
+	hand.set("def", def)
+	hand.call("_show_subtitle", true)
+	check_eq(hand.call("subtitle_text"), approved, "the subtitle label shows the line as written")
+	check(hand.call("subtitle_visible"), "visible")
+	hand.call("_show_subtitle", false)
+	check(not hand.call("subtitle_visible"), "and hidden again")
+
+
+func test_the_font_has_a_glyph_for_every_character_of_the_line() -> void:
+	var def: ThrowDefScript = _def()
+	check_eq(MessageFontScript.missing(def.line_text), "", "the project's Korean-capable font covers the line (missing: '%s')" % MessageFontScript.missing(def.line_text))
+	for i: int in def.line_text.length():
+		var ch: String = def.line_text[i]
+		if ch != " ":
+			check(MessageFontScript.font().has_char(ch.unicode_at(0)), "a glyph for '%s' (U+%04X)" % [ch, ch.unicode_at(0)])
+
+
+func test_the_hold_lasts_until_the_line_has_finished_or_its_data_time_and_a_missing_file_plays_nothing() -> void:
+	var def: ThrowDefScript = _def()
+	var hand: Node = HandScript.new()
+	_nodes.append(hand)
+	hand.set("def", def)
+	var audio: AudioStream = hand.call("_load_line")
+	check(audio != null, "the voice loads")
+	hand.set("_line_audio", audio)
+	hand.set("_line_t", 0.0)
+	var length: float = audio.get_length()
+	check_eq(hand.call("line_audio_s"), length, "the line's length is the file's")
+	check(absf(float(hand.call("_hold_length")) - maxf(def.hold_s, def.line_delay_s + length)) < 0.0001, "the hold is the longer of %.2f s and the line (%.2f s)" % [def.hold_s, def.line_delay_s + length])
+	hand.set("_line_t", def.line_delay_s + length + 1.0)
+	check_eq(hand.call("_hold_length"), def.hold_s, "a line that is over adds nothing")
+	var missing: ThrowDefScript = def.duplicate() as ThrowDefScript
+	missing.line_audio_path = "res://audio/voice/nothing_here.ogg"
+	var quiet: Node = HandScript.new()
+	_nodes.append(quiet)
+	quiet.set("def", missing)
+	check_eq(quiet.call("_load_line"), null, "a missing file loads as nothing, with no failure")
+	quiet.set("_line_audio", null)
+	quiet.set("_line_t", 0.0)
+	check_eq(quiet.call("_hold_length"), missing.hold_s, "the hold is the data time")
+	check_eq(quiet.call("line_audio_s"), 0.0, "and the voice is no time at all")
+	check(absf(float(quiet.call("_subtitle_end_t")) - (missing.line_delay_s + missing.subtitle_min_s)) < 0.0001, "the subtitle runs its minimum")

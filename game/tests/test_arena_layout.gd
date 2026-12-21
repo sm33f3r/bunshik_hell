@@ -2,7 +2,7 @@ extends "res://tests/base_test.gd"
 ## Tasks 3c-iii-b1 / b2a (the catching area and the boss arena in gray box), fast checks on fresh instances (no autoload state): the space under the loft rat's hole has none of the
 ## b1 stove (range, pan, burner, steps, spice shelf, tin, lid); the boss arena is a section of its own, an empty floor of about 45 m shut in by two real walls and the back wall,
 ## every part the real size x 17.45 (🔍) and enabled; the progress graph finds no way in or out on foot (it fails when a wall is lowered or a platform is added); the manager's
-## throw data (the catch inside the fall, the fist 10 cm 🔍, the sniff, the landing, the clutter strip); the session-only respawn (never saved) and the debug-only start.
+## throw data (the catch inside the fall, the fist 10 cm 🔍, the hold, the landing, the clutter strip); the session-only respawn (never saved) and the debug-only start.
 ## The real-input versions: physics/test_arena_run.gd.
 
 const MapFlowScript := preload("res://maps/layout/map_flow.gd")
@@ -280,7 +280,7 @@ func test_a_lowered_wall_or_a_stray_platform_or_a_wrong_size_is_caught() -> void
 
 # --- The throw's data ------------------------------------------------------------------------------------------
 
-func test_the_throw_data_is_a_catch_inside_the_fall_a_real_fist_a_sniff_and_a_landing_in_the_arena() -> void:
+func test_the_throw_data_is_a_catch_inside_the_fall_a_real_fist_a_hold_and_a_landing_in_the_arena() -> void:
 	var layout: MapLayoutScript = _layout()
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
 	var def: ThrowDefScript = _throw()
@@ -292,7 +292,7 @@ func test_the_throw_data_is_a_catch_inside_the_fall_a_real_fist_a_sniff_and_a_la
 	check(fall > 29.0 and fall < 31.0, "the fall is 30 m: %.2f m" % fall)
 	check(def.catch_height_m > 3.0 and def.catch_height_m < fall - 3.0, "caught mid-fall: %.1f m over the floor" % def.catch_height_m)
 	_approx(def.fist_width_cm * _m(), 10.0, "a real fist is 10 cm wide 🔍")
-	check(absf(def.sniff_s - 1.5) < 0.6, "the sniff is about 1.5 s: %.2f" % def.sniff_s)
+	check(absf(def.hold_s - 1.5) < 0.6, "the hold is about 1.5 s: %.2f" % def.hold_s)
 	check(def.flight_s >= 1.5 and def.flight_s <= 3.0, "the flight is about 2 s: %.2f" % def.flight_s)
 	var end: Vector2 = def.arc(1.0)
 	check(absf(end.x - def.throw_distance_m) < 0.001 and absf(end.y - def.throw_end_dy_m) < 0.001, "the arc ends where the data says")
@@ -315,7 +315,7 @@ func test_the_throw_data_is_a_catch_inside_the_fall_a_real_fist_a_sniff_and_a_la
 func test_a_throw_whose_catch_is_outside_the_fall_or_whose_fist_is_wrong_is_caught() -> void:
 	var layout: MapLayoutScript = _layout()
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
-	for edit: Array in [["catch_height_m", 1.0], ["catch_height_m", 29.0], ["fist_width_cm", 25.0], ["sniff_s", 0.1], ["landing_along_m", 1.0]]:
+	for edit: Array in [["catch_height_m", 1.0], ["catch_height_m", 29.0], ["fist_width_cm", 25.0], ["hold_s", 0.1], ["landing_along_m", 1.0]]:
 		var copy: ThrowDefScript = _throw().duplicate() as ThrowDefScript
 		copy.set(edit[0], edit[1])
 		check(not ProgressGraphScript.throw_def_problems(copy, layout, placed, _reach()).is_empty(), "%s = %s is caught" % [edit[0], edit[1]])
