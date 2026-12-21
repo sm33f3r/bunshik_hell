@@ -324,13 +324,12 @@ func test_the_drop_off_the_loft_is_one_way_into_about_15_m_of_empty_floor_and_th
 	var lane: LayoutGeometryScript.Placed = _plat(placed, "k4_floor")
 	var loft: LayoutGeometryScript.Placed = _plat(placed, "k4_loft")
 	var arena: LayoutGeometryScript.Placed = ProgressGraphScript.lane_part(lane, loft.right, lane.right)
-	var arena_ids: Array[String] = ProgressGraphScript.arena_ids(_layout())
 	for reached: LayoutGeometryScript.Placed in ProgressGraphScript.hop_reach(arena, placed, reach):
-		check(arena_ids.has(reached.def.id), "from the arena floor no hop leads out of the arena (the drop is one way): '%s'" % reached.def.id)
+		check(false, "from the catching floor no hop leads anywhere (the drop is one way): '%s'" % reached.def.id)
 	var open: float = lane.right - loft.right
-	check(open >= 44.0 and open <= 46.0, "about 45 m of open floor beyond the loft (the arena, 3c-iii-b1: %.2f m)" % open)
+	check(open >= 14.0 and open <= 16.0, "about 15 m of open floor beyond the loft (the catching area, 3c-iii-b2a: %.2f m)" % open)
 	for p: LayoutGeometryScript.Placed in placed:
-		if p.def.kind != "floor" and p.def.kind != "existing" and p.def.id != "k4_loft_end" and not arena_ids.has(p.def.id): # the end wall stands over the arena (a2-3), past the hole; the arena has parts of its own (3c-iii-b1)
+		if p.def.kind != "floor" and p.def.kind != "existing" and p.def.id != "k4_loft_end" and p.section_id == "kitchen_k4": # the end wall stands over the catching area (a2-3), past the hole
 			check(p.right <= loft.right + LayoutGeometryScript.EPS, "'%s' is not in or over the arena" % p.def.id)
 	check(loft.top - lane.top > reach.jump_height * 5.0, "the drop is %.1f m: no climbing back" % (loft.top - lane.top))
 	# A platform put in the arena is caught.

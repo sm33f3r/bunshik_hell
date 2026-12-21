@@ -1,0 +1,407 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/manager_throw_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/manager_throw_clutter_def.gd" id="2_clutter"]
+
+; Task 3c-iii-b2a: the manager's catch and throw (hazards/manager_throw_def.gd, hazards/manager_hand.gd). Every number is 🟡 until a playtest, except the real sizes 🔍:
+; a real fist is about 10 cm wide (1.745 m here), his wrist 8 cm across, the clutter pieces below (a shelf board 120 x 3 cm, a stockpot 25 x 18 cm, a crate 40 x 30 cm),
+; all real centimetres times 17.45 game m per real m. The visible arm length (130 cm) is a gray-box stand-in: it runs off the screen. The clutter is a picture only
+; (no collider), behind the character lane: x is metres from the loft's right end, y real centimetres over the catching floor. Rows of shelf boards with a pot or a crate each,
+; from the floor up to 165 cm (28.8 m): the flight passes over them (16 to 32 m over the floor).
+; The catch: he is caught 18 m over the catching floor (the fall from the loft is 30 m); the fist comes in from 30 m to his left in 0.3 s, lifts him 8 m in 0.9 s, holds
+; the sniff 1.5 s, winds up 0.5 s (6 m back, 3 m up) and swings 0.2 s. The throw: 130 m across in 2.0 s, 6 m over its straight line, ending 14 m under the release height.
+; Then the picture cuts to the boss arena: he lands at 12 m from its left end, coming down the last 4 m.
+
+[sub_resource type="Resource" id="c1"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 14.0
+y_cm = 0
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c2"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 44.0
+y_cm = 0
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c3"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 74.0
+y_cm = 0
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c4"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 104.0
+y_cm = 0
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c5"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 134.0
+y_cm = 0
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c6"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 12
+y_cm = 27
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c7"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 14.0
+y_cm = 30
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c8"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 42
+y_cm = 27
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c9"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 44.0
+y_cm = 30
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c10"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 72
+y_cm = 27
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c11"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 74.0
+y_cm = 30
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c12"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 102
+y_cm = 27
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c13"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 104.0
+y_cm = 30
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c14"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 132
+y_cm = 27
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c15"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 134.0
+y_cm = 30
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c16"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 12
+y_cm = 72
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c17"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 14.0
+y_cm = 75
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c18"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 42
+y_cm = 72
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c19"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 44.0
+y_cm = 75
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c20"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 72
+y_cm = 72
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c21"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 74.0
+y_cm = 75
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c22"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 102
+y_cm = 72
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c23"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 104.0
+y_cm = 75
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c24"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 132
+y_cm = 72
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c25"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 134.0
+y_cm = 75
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c26"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 12
+y_cm = 117
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c27"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 14.0
+y_cm = 120
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c28"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 42
+y_cm = 117
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c29"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 44.0
+y_cm = 120
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c30"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 72
+y_cm = 117
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c31"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 74.0
+y_cm = 120
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c32"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 102
+y_cm = 117
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c33"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 104.0
+y_cm = 120
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c34"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 132
+y_cm = 117
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c35"]
+script = ExtResource("2_clutter")
+kind = "pot"
+x_m = 134.0
+y_cm = 120
+width_cm = 25.0
+height_cm = 18.0
+
+[sub_resource type="Resource" id="c36"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 12
+y_cm = 162
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c37"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 14.0
+y_cm = 165
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c38"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 42
+y_cm = 162
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c39"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 44.0
+y_cm = 165
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c40"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 72
+y_cm = 162
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c41"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 74.0
+y_cm = 165
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c42"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 102
+y_cm = 162
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c43"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 104.0
+y_cm = 165
+width_cm = 40.0
+height_cm = 30.0
+
+[sub_resource type="Resource" id="c44"]
+script = ExtResource("2_clutter")
+kind = "shelf"
+x_m = 132
+y_cm = 162
+width_cm = 120.0
+height_cm = 3.0
+
+[sub_resource type="Resource" id="c45"]
+script = ExtResource("2_clutter")
+kind = "crate"
+x_m = 134.0
+y_cm = 165
+width_cm = 40.0
+height_cm = 30.0
+
+[resource]
+script = ExtResource("1_def")
+floor_platform_id = "k4_floor"
+loft_platform_id = "k4_loft"
+catch_height_m = 18.0
+enter_from_m = 30.0
+enter_s = 0.3
+fist_width_cm = 10.0
+fist_height_cm = 9.0
+forearm_width_cm = 8.0
+forearm_length_cm = 130.0
+hand_front_m = 1.0
+lift_m = 8.0
+lift_s = 0.9
+sniff_s = 1.5
+sniff_puffs = 3
+puff_cm = 3.0
+windup_s = 0.5
+windup_back_m = 6.0
+windup_up_m = 3.0
+swing_s = 0.2
+flight_s = 2.0
+throw_distance_m = 130.0
+throw_peak_m = 6.0
+throw_end_dy_m = -14.0
+flight_front_m = 4.0
+retreat_s = 0.4
+camera_follow_speed = 14.0
+arena_floor_id = "boss_floor"
+landing_along_m = 12.0
+landing_drop_m = 4.0
+clutter = Array[ExtResource("2_clutter")]([SubResource("c1"), SubResource("c2"), SubResource("c3"), SubResource("c4"), SubResource("c5"), SubResource("c6"), SubResource("c7"), SubResource("c8"), SubResource("c9"), SubResource("c10"), SubResource("c11"), SubResource("c12"), SubResource("c13"), SubResource("c14"), SubResource("c15"), SubResource("c16"), SubResource("c17"), SubResource("c18"), SubResource("c19"), SubResource("c20"), SubResource("c21"), SubResource("c22"), SubResource("c23"), SubResource("c24"), SubResource("c25"), SubResource("c26"), SubResource("c27"), SubResource("c28"), SubResource("c29"), SubResource("c30"), SubResource("c31"), SubResource("c32"), SubResource("c33"), SubResource("c34"), SubResource("c35"), SubResource("c36"), SubResource("c37"), SubResource("c38"), SubResource("c39"), SubResource("c40"), SubResource("c41"), SubResource("c42"), SubResource("c43"), SubResource("c44"), SubResource("c45")])
+clutter_gap_m = 1.0

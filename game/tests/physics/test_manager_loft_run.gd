@@ -251,6 +251,7 @@ func test_a_fall_to_the_floor_past_the_fryer_climbs_back_to_rim_3_by_the_boxes_a
 
 func test_the_hole_behind_the_rats_nest_drops_him_into_the_empty_arena_unhurt_and_there_is_no_way_back_up() -> void:
 	await open_k4()
+	gs.set("manager_throw_played", true) # (3c-iii-b2a: the manager's hand catches him in the hole; it has its own suite, here only the hole: the throw counts as played)
 	fryer().right_hand.set_enabled(false)
 	fryer().right_hand.release_all()
 	var rat_node: Node = tree.get_first_node_in_group("loft_rats")

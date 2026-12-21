@@ -96,3 +96,6 @@ extends Resource
 ## A part of a room that stands on a floor lane and is no table of the way through (the boss arena's steps, range and walls, 3c-iii-b1): the fall catch
 ## (LayoutGeometry.lowest_top) ignores it, so a low part never lifts the line below which a fall puts him back at his respawn point.
 @export var catch_exempt: bool = false
+## A floor lane of a room with no way in or out on foot (the boss arena, 3c-iii-b2a): it is entered by the manager's throw only, so it needs no way back up to a table,
+## and the progress check finds no hop from anywhere else to it.
+@export var sealed_room: bool = false

@@ -81,6 +81,8 @@ var follower: RamenScript = null
 var follow_left: float = 0.0
 
 var _follow_to: String = ""
+## A cut in progress (the manager's throw to the boss arena): called behind the black screen, once.
+var _cut_callback: Callable = Callable()
 
 var _zones: Array[Dictionary] = []
 var _checkpoints: Array[CheckpointDefScript] = []
@@ -581,7 +583,11 @@ func _step_fade_out(delta: float) -> void:
 	_fade_t += delta
 	ui.set_fade(_fade_t / maxf(layout.fade_out_s, 0.01))
 	if _fade_t >= layout.fade_out_s:
-		if _fade_door != "":
+		if _cut_callback.is_valid():
+			var callback: Callable = _cut_callback
+			_cut_callback = Callable()
+			callback.call()
+		elif _fade_door != "":
 			_perform_door()
 		elif _fade_exit:
 			_perform_exit()
@@ -633,6 +639,22 @@ func _perform_exit() -> void:
 		_move_player_to(game_state.checkpoint_position)
 	if ui != null:
 		ui.clear_hint()
+
+
+## A cut to another place (the manager's throw, task 3c-iii-b2a): the screen fades out, `on_black` is called behind it (it moves him with cut_move_player), the screen
+## fades in. With no screen to fade (no UI), it is called at once.
+func begin_cut(on_black: Callable) -> void:
+	if ui == null or phase != Phase.IDLE:
+		on_black.call()
+		return
+	_cut_callback = on_black
+	phase = Phase.FADE_OUT
+	_fade_t = 0.0
+
+
+## Puts him (and the camera) at `at` behind a cut.
+func cut_move_player(at: Vector3) -> void:
+	_move_player_to(at)
 
 
 func _move_player_to(at: Vector3) -> void:
@@ -783,6 +805,11 @@ func catch_y_at(x: float) -> float:
 
 ## A new life: the hints may show again, and the section starts over.
 func on_player_respawned() -> void:
+	if _cut_callback.is_valid():
+		_cut_callback = Callable() # he died going through a cut: it is forgotten
+		phase = Phase.IDLE
+		if ui != null:
+			ui.set_fade(0.0)
 	if _fade_door != "":
 		# He died going through: the door is forgotten, he stays at his respawn point.
 		_fade_door = ""

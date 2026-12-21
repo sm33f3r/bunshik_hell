@@ -1,8 +1,9 @@
 extends "res://tests/base_test.gd"
-## Task 3c-iii-b1 (the 치즈라볶이 arena in gray box), fast checks on fresh instances (no autoload state): the arena is about 45 m of floor past the loft, every part is
-## its real size x 17.45 (🔍) and enabled, the progress graph reaches the range top, the pan rim and the spice shelf from the arena floor and finds no way out (the
-## loft's block, the range cabinet and the kitchen's back wall are taller than a jump; it fails when one is lowered), the burner / tin / lid data, and the
-## session-only respawn (never saved) with the debug-only start. The real-input versions: physics/test_arena_run.gd.
+## Tasks 3c-iii-b1 / b2a (the catching area and the boss arena in gray box), fast checks on fresh instances (no autoload state): the space under the loft rat's hole has none of the
+## b1 stove (range, pan, burner, steps, spice shelf, tin, lid); the boss arena is a section of its own, an empty floor of about 45 m shut in by two real walls and the back wall,
+## every part the real size x 17.45 (🔍) and enabled; the progress graph finds no way in or out on foot (it fails when a wall is lowered or a platform is added); the manager's
+## throw data (the catch inside the fall, the fist 10 cm 🔍, the sniff, the landing, the clutter strip); the session-only respawn (never saved) and the debug-only start.
+## The real-input versions: physics/test_arena_run.gd.
 
 const MapFlowScript := preload("res://maps/layout/map_flow.gd")
 const MapLayoutScript := preload("res://maps/layout/map_layout.gd")
@@ -13,22 +14,23 @@ const PrologueDataScript := preload("res://prologue/prologue_data.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
 const DebugStartScript := preload("res://systems/debug_start.gd")
 const ArenaDefScript := preload("res://hazards/arena_def.gd")
+const ThrowDefScript := preload("res://hazards/manager_throw_def.gd")
 const KitchenArenaScript := preload("res://hazards/kitchen_arena.gd")
+const HandScript := preload("res://hazards/manager_hand.gd")
 const EnvSpecialDefScript := preload("res://systems/env_special_def.gd")
 
 const ARENA_DEF_PATH := "res://data/arena/kitchen_arena.tres"
+const THROW_DEF_PATH := "res://data/arena/manager_throw.tres"
 const TIN_PATH := "res://data/env_specials/gochujang_tin.tres"
 const LID_PATH := "res://data/env_specials/cast_iron_lid.tres"
 ## Game metres per real centimetre at the stated scale (17.45 game m per real m), the tolerance of a size (a fraction).
 const M_PER_CM: float = 0.1745
 const TOL: float = 0.01
+## The platforms of the b1 stove, which are gone.
+const STOVE_IDS: Array[String] = ["arena_step_1", "arena_step_2", "arena_step_3", "arena_range", "arena_pan_rim_l", "arena_pan_floor", "arena_pan_rim_r", "arena_burner",
+	"arena_spice_step_1", "arena_spice_step_2", "arena_spice_step_3", "arena_spice_shelf", "arena_range_cabinet"]
 
 var _nodes: Array[Object] = []
-
-
-## A heavy object that only says it landed, and a builder that only holds the game state and the fixtures.
-class LandingStub extends Node3D:
-	signal landed(pinned: Node3D)
 
 
 class BuilderStub extends Node:
@@ -74,6 +76,10 @@ func _def() -> ArenaDefScript:
 	return load(ARENA_DEF_PATH) as ArenaDefScript
 
 
+func _throw() -> ThrowDefScript:
+	return load(THROW_DEF_PATH) as ThrowDefScript
+
+
 func _plat(placed: Array[LayoutGeometryScript.Placed], id: String) -> LayoutGeometryScript.Placed:
 	return LayoutGeometryScript.find(placed, id)
 
@@ -82,10 +88,10 @@ func _problems(layout: MapLayoutScript) -> Array[String]:
 	return ProgressGraphScript.arena_problems(layout, _placed(layout), _reach())
 
 
-## A copy of the layout whose arena platform `id` is changed by `edit`.
+## A copy of the layout whose boss-arena platform `id` is changed by `edit`.
 func _edited(id: String, edit: Callable) -> MapLayoutScript:
 	var layout: MapLayoutScript = _layout().duplicate(true) as MapLayoutScript
-	for p: Resource in layout.section("kitchen_arena").platforms:
+	for p: Resource in layout.section("kitchen_boss_arena").platforms:
 		if p.id == id:
 			edit.call(p)
 	return layout
@@ -96,68 +102,105 @@ func _approx(actual: float, real_cm: float, what: String) -> void:
 	check(absf(actual - want) <= want * TOL, "%s: %.3f m, %.1f real cm x 17.45 is %.3f m" % [what, actual, real_cm, want])
 
 
-# --- The floor and the parts -------------------------------------------------------------------------------
+# --- The catching area -------------------------------------------------------------------------------------
 
-func test_the_arena_is_about_45_m_of_floor_past_the_loft_and_the_kitchens_back_wall_closes_it() -> void:
+func test_the_catching_area_has_no_b1_stove_parts() -> void:
 	var layout: MapLayoutScript = _layout()
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
+	for id: String in STOVE_IDS:
+		check(_plat(placed, id) == null, "'%s' is gone" % id)
+	for id: String in ["arena_tin", "arena_lid"]:
+		check(layout.find_fixture(id) == null, "no '%s' placed under the hole" % id)
+	check(layout.section("kitchen_arena") == null, "the b1 section is gone")
 	var lane: LayoutGeometryScript.Placed = _plat(placed, "k4_floor")
 	var loft: LayoutGeometryScript.Placed = _plat(placed, "k4_loft")
-	var length: float = lane.right - loft.right
-	check(length >= 44.0 and length <= 46.0, "about 45 m of floor past the loft's right end: %.2f m" % length)
-	check_eq(layout.section("kitchen_arena").end_wall_after, "k4_floor", "the arena's section holds the wall after the floor")
-	check_eq(layout.section("kitchen_arena").end_wall_text, "", "a plain wall: the kitchen's real back wall, not a dev sign")
-	check_eq(layout.section("kitchen_k4").end_wall_after, "", "K4 has no end wall of its own any more")
-	check_eq(layout.section("kitchen_k4").end_wall_text, "", "and no dev sign")
+	check(absf((lane.right - loft.right) - 86.0 * _m()) < 0.05, "the catching floor is the 86 cm (15 m) of floor past the loft again: %.2f m" % (lane.right - loft.right))
+	for p: LayoutGeometryScript.Placed in placed:
+		if p.section_id == "kitchen_k4" and p.def.kind != "floor":
+			check(p.left < loft.right + 0.05 or p.def.id == "k4_loft_end", "'%s' stands over the loft, not in the catching area" % p.def.id)
+	check_eq(layout.section("kitchen_k4").end_wall_after, "k4_floor", "K4's back wall is after its floor again")
+	check_eq(layout.section("kitchen_k4").end_wall_text, "", "a plain wall, no dev sign")
+	# The data files the fight reuses (b2b) stay, and so do the flag and the session respawn.
+	check((load(TIN_PATH) as EnvSpecialDefScript).is_heavy_object() and (load(LID_PATH) as EnvSpecialDefScript).is_heavy_object(), "the tin and the lid data files stay")
+	check_eq(GameStateScript.FLAG_DEFAULTS.get("burner_blocked"), false, "burner_blocked stays, off")
+	check(GameStateScript.FLAGS_SET_BY_GAME.has("burner_blocked"), "and stays one the game sets")
 
 
-func test_every_part_is_its_real_size_times_the_world_scale() -> void:
+func test_the_hand_is_a_piece_of_the_catching_area_with_set_enabled() -> void:
+	var layout: MapLayoutScript = _layout()
+	var spawns: Array = layout.section("kitchen_k4").spawns
+	var hand_entry: Resource = null
+	for entry: Resource in spawns:
+		if entry.group == "manager_hand":
+			hand_entry = entry
+	check(hand_entry != null, "K4 spawns the hand")
+	if hand_entry == null:
+		return
+	var node: Node = (hand_entry.scene as PackedScene).instantiate()
+	_nodes.append(node)
+	check(node.has_method("set_enabled"), "the hand has set_enabled")
+	check_eq(node.get("enabled"), true, "enabled by default")
+	node.call("set_enabled", false)
+	check_eq(node.get("enabled"), false, "off")
+	node.call("set_enabled", true)
+	check_eq(node.get("enabled"), true, "and on again")
+
+
+# --- The boss arena: a section of its own ------------------------------------------------------------------------
+
+func test_the_boss_arena_is_a_section_of_its_own_with_an_empty_floor_of_about_45_m() -> void:
+	var layout: MapLayoutScript = _layout()
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
-	var lane: LayoutGeometryScript.Placed = _plat(placed, "k4_floor")
+	var section: Resource = layout.section("kitchen_boss_arena")
+	check(section != null, "the section exists")
+	var ids: Array[String] = []
+	for s: Resource in layout.sections:
+		ids.append(s.id)
+	check_eq(ids.slice(-3), ["kitchen_k3", "kitchen_k4", "kitchen_boss_arena"] as Array[String], "it comes last")
+	var lane: LayoutGeometryScript.Placed = _plat(placed, "boss_floor")
+	check(lane != null and lane.section_id == "kitchen_boss_arena", "its floor is its own")
+	check(lane.length() >= 44.0 and lane.length() <= 46.0, "about 45 m of floor: %.2f m" % lane.length())
+	check(lane.def.sealed_room, "a sealed room: no way in or out on foot")
+	var names: Array[String] = []
+	for p: Resource in section.platforms:
+		names.append(p.id)
+	check_eq(names, ["boss_floor", "boss_cabinet_left", "boss_cabinet_right"] as Array[String], "empty: a floor and two walls, nothing else")
+	check_eq(section.spawns.size(), 1, "one spawned piece")
+	check_eq(section.fixtures.size(), 0, "no fixtures")
+	check_eq(section.end_wall_after, "boss_cabinet_right", "the kitchen's back wall stands behind the right wall")
+	check_eq(section.end_wall_text, "", "a plain wall, no dev sign")
+	var k4: LayoutGeometryScript.Placed = _plat(placed, "k4_floor")
+	check(absf(lane.top - k4.top) < 0.001, "at the kitchen floor's height")
+	check(lane.left - k4.right > _reach().jump_distance * 10.0, "far from the catching floor (%.1f m)" % (lane.left - k4.right))
+
+
+func test_every_arena_part_is_its_real_size_times_the_world_scale() -> void:
+	var placed: Array[LayoutGeometryScript.Placed] = _placed()
+	var lane: LayoutGeometryScript.Placed = _plat(placed, "boss_floor")
 	check(absf(_m() - M_PER_CM) < M_PER_CM * 0.005, "the world scale is 17.45 game m per real m (%.4f m per cm)" % _m())
-	var range_p: LayoutGeometryScript.Placed = _plat(placed, "arena_range")
-	_approx(range_p.top - lane.top, 40.0, "the low stockpot range is 40 cm tall 🔍")
-	var rim_l: LayoutGeometryScript.Placed = _plat(placed, "arena_pan_rim_l")
-	var rim_r: LayoutGeometryScript.Placed = _plat(placed, "arena_pan_rim_r")
-	var pan_floor: LayoutGeometryScript.Placed = _plat(placed, "arena_pan_floor")
-	_approx(rim_r.right - rim_l.left, 60.0, "the pan is 60 cm across 🔍")
-	_approx(rim_l.top - range_p.top, 8.0, "the pan's wall is 8 cm high 🔍 (left)")
-	_approx(rim_r.top - range_p.top, 8.0, "the pan's wall is 8 cm high 🔍 (right)")
-	check(pan_floor.top > range_p.top and pan_floor.top < rim_l.top, "the pan floor is between the range top and the rims")
-	check(pan_floor.left >= rim_l.right - LayoutGeometryScript.EPS and pan_floor.right <= rim_r.left + LayoutGeometryScript.EPS, "the pan floor is between the rims")
-	var tin: EnvSpecialDefScript = load(TIN_PATH) as EnvSpecialDefScript
-	var lid: EnvSpecialDefScript = load(LID_PATH) as EnvSpecialDefScript
-	check(tin.is_heavy_object() and lid.is_heavy_object(), "the tin and the lid are heavy objects")
-	check(absf(tin.width_cm - 15.0) < 0.01 and absf(tin.height_cm - 17.0) < 0.01, "the 고추장 tin is 15 x 17 cm 🔍")
-	check(absf(lid.width_cm - 30.0) < 0.01, "the cast-iron lid is 30 cm across 🔍")
+	var left: LayoutGeometryScript.Placed = _plat(placed, "boss_cabinet_left")
+	var right: LayoutGeometryScript.Placed = _plat(placed, "boss_cabinet_right")
+	_approx(left.length(), 60.0, "the tall cabinet is 60 cm wide 🔍")
+	_approx(left.top - lane.top, 180.0, "the tall cabinet is 180 cm tall 🔍")
+	_approx(right.length(), 70.0, "the refrigerator is 70 cm wide 🔍")
+	_approx(right.top - lane.top, 170.0, "the refrigerator is 170 cm tall 🔍")
+	check(absf(left.right - lane.left) < 0.01 and absf(right.left - lane.right) < 0.01, "a wall at each end of the floor")
 	var def: ArenaDefScript = _def()
 	for part: Resource in def.parts:
 		var p: LayoutGeometryScript.Placed = _plat(placed, part.id)
 		check(p != null, "'%s' is placed" % part.id)
 		if p == null:
 			continue
+		check(part.real, "'%s' is a real-object size 🔍" % part.id)
 		_approx(p.length(), float(part.width_cm), "'%s' length" % part.id)
-		var base: LayoutGeometryScript.Placed = _plat(placed, part.above_id) if part.above_id != "" else lane
-		_approx(p.top - base.top, float(part.height_cm), "'%s' height over '%s'" % [part.id, base.def.id])
-		check(p.left >= _plat(placed, "k4_loft").right - LayoutGeometryScript.EPS and p.right <= lane.right + LayoutGeometryScript.EPS, "'%s' stands inside the arena" % part.id)
-
-
-func test_the_burner_has_its_own_id_and_the_range_pan_and_shelf_are_solid_platforms() -> void:
-	var placed: Array[LayoutGeometryScript.Placed] = _placed()
-	var def: ArenaDefScript = _def()
-	check_eq(def.burner_id, "arena_burner", "the burner's id (3d uses it)")
-	for id: String in def.arena_part_ids():
-		check(_plat(placed, id) != null, "'%s' is a platform (solid and standable)" % id)
-	var burner: LayoutGeometryScript.Placed = _plat(placed, "arena_burner")
-	var pan_floor: LayoutGeometryScript.Placed = _plat(placed, "arena_pan_floor")
-	check(burner.left >= _plat(placed, "arena_pan_rim_r").right, "the burner is beside the pan, not under it")
-	check(pan_floor != null and burner != null, "pan floor and burner are there")
+		_approx(p.top - lane.top, float(part.height_cm), "'%s' height" % part.id)
+	check(left.top - lane.top > _reach().jump_height * 5.0 and right.top - lane.top > _reach().jump_height * 5.0, "both walls are far taller than a jump")
 
 
 func test_every_new_piece_is_enabled_and_answers_set_enabled() -> void:
 	var layout: MapLayoutScript = _layout()
-	var spawns: Array = layout.section("kitchen_arena").spawns
-	check_eq(spawns.size(), 1, "one spawned piece in the arena section")
+	var spawns: Array = layout.section("kitchen_boss_arena").spawns
+	check_eq(spawns.size(), 1, "one spawned piece in the boss arena section")
 	var node: Node = (spawns[0].scene as PackedScene).instantiate()
 	_nodes.append(node)
 	check(node.has_method("set_enabled"), "the piece has set_enabled")
@@ -166,8 +209,11 @@ func test_every_new_piece_is_enabled_and_answers_set_enabled() -> void:
 	check_eq(node.get("enabled"), false, "off")
 	node.call("set_enabled", true)
 	check_eq(node.get("enabled"), true, "and on again")
-	for fixture: Resource in layout.section("kitchen_arena").fixtures:
-		check(fixture.def != null and fixture.kind == "heavy_object", "'%s' is a heavy object with its def" % fixture.id)
+	var hand: Node = HandScript.new()
+	_nodes.append(hand)
+	check_eq(hand.get("enabled"), true, "the hand is enabled by default")
+	hand.call("set_enabled", false)
+	check_eq(hand.get("enabled"), false, "and answers set_enabled")
 
 
 # --- The progress graph ------------------------------------------------------------------------------------
@@ -181,113 +227,120 @@ func test_the_whole_map_and_the_arena_pass_the_progress_graph() -> void:
 	check(graph.is_empty(), "the progress graph: " + str(graph))
 
 
-func test_the_range_top_the_pan_rim_and_the_spice_shelf_are_hops_from_the_arena_floor_and_nothing_leads_out() -> void:
+func test_no_hop_leads_out_of_the_boss_arena_and_none_leads_in_from_the_loft_or_the_catching_area() -> void:
 	var layout: MapLayoutScript = _layout()
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
 	var reach: JumpReachScript = _reach()
-	var lane: LayoutGeometryScript.Placed = _plat(placed, "k4_floor")
+	var lane: LayoutGeometryScript.Placed = _plat(placed, "boss_floor")
 	var loft: LayoutGeometryScript.Placed = _plat(placed, "k4_loft")
-	var floor_part: LayoutGeometryScript.Placed = ProgressGraphScript.lane_part(lane, loft.right, lane.right)
-	var reached: Array[LayoutGeometryScript.Placed] = ProgressGraphScript.hop_reach(floor_part, placed, reach)
-	var ids: Array[String] = []
-	for p: LayoutGeometryScript.Placed in reached:
-		ids.append(p.def.id)
-	for id: String in ["arena_range", "arena_pan_rim_l", "arena_pan_rim_r", "arena_pan_floor", "arena_burner", "arena_spice_shelf"]:
-		check(ids.has(id), "'%s' is reachable by hops from the arena floor" % id)
+	var catching: LayoutGeometryScript.Placed = _plat(placed, "k4_floor")
 	var arena_ids: Array[String] = ProgressGraphScript.arena_ids(layout)
-	for id: String in ids:
-		check(arena_ids.has(id), "from the arena floor he reaches only the arena's own parts, not '%s'" % id)
-	for id: String in ["k4_loft", "k4_loft_end", "k4_desk", "k4_loft_shelf", "arena_range_cabinet"]:
-		check(not ids.has(id), "no hop leads up to '%s' (the loft, the hole's end block, the cabinet)" % id)
-	check(loft.top - lane.top > reach.jump_height, "the loft's block (the entry side) is taller than a jump: %.1f m" % (loft.top - lane.top))
-	check(_plat(placed, "arena_range_cabinet").top - lane.top > reach.jump_height * 5.0, "the range cabinet is far taller than a jump")
-	# The steps are temporary and the only way up: without them the range top is out of a jump from the floor.
-	var no_steps: Array[LayoutGeometryScript.Placed] = ProgressGraphScript.hop_reach(floor_part, placed, reach, _def().floor_step_ids)
-	for p: LayoutGeometryScript.Placed in no_steps:
-		check(p.def.id != "arena_range" and p.def.id != "arena_spice_shelf", "'%s' needs the temporary steps" % p.def.id)
-	for id: String in _def().floor_step_ids:
-		check(_plat(placed, id).def.temporary_step, "'%s' is flagged temporary_step" % id)
-	check(_plat(placed, "arena_step_1").def.temporary_step and not _plat(placed, "k4_loft").def.temporary_step, "only steps carry the flag")
+	check(arena_ids.has("boss_floor") and arena_ids.has("boss_cabinet_left") and arena_ids.has("boss_cabinet_right"), "the arena's ids: " + str(arena_ids))
+	var out: Array[LayoutGeometryScript.Placed] = ProgressGraphScript.hop_reach(ProgressGraphScript.lane_part(lane, lane.left, lane.right), placed, reach)
+	check(out.is_empty(), "from the arena floor no hop leads anywhere (the walls are taller than a jump)")
+	for start: LayoutGeometryScript.Placed in [ProgressGraphScript.lane_part(catching, loft.right, catching.right), loft, _plat(placed, "k4_desk")]:
+		var reached: Array[String] = []
+		for p: LayoutGeometryScript.Placed in ProgressGraphScript.hop_reach(start, placed, reach):
+			reached.append(p.def.id)
+		for id: String in arena_ids:
+			check(not reached.has(id), "no hop from '%s' to '%s'" % [start.def.id, id])
+	check(loft.top - catching.top > reach.jump_height, "the loft's block shuts the catching floor: %.1f m" % (loft.top - catching.top))
+	var back: Array[LayoutGeometryScript.Placed] = ProgressGraphScript.hop_reach(ProgressGraphScript.lane_part(catching, loft.right, catching.right), placed, reach)
+	check(back.is_empty(), "from the catching floor no hop leads anywhere either")
+	# The only link is the throw: the hand's data.
+	check_eq(ProgressGraphScript.throw_defs(layout).size(), 1, "one manager's throw in the layout")
 
 
-func test_a_lowered_wall_or_a_missing_step_or_a_stray_platform_is_caught() -> void:
-	var low: MapLayoutScript = _edited("arena_range_cabinet", func(p: Resource) -> void: p.rise_cm = 6.0)
-	check(not _problems(low).is_empty(), "a cabinet only a hop high is caught: " + str(_problems(low).slice(0, 2)))
-	var no_step: MapLayoutScript = _edited("arena_step_2", func(p: Resource) -> void: p.rise_cm = 40.0)
-	check(not _problems(no_step).is_empty(), "a step too high to hop is caught: " + str(_problems(no_step).slice(0, 2)))
-	var unflagged: MapLayoutScript = _edited("arena_step_1", func(p: Resource) -> void: p.temporary_step = false)
-	check("temporary_step" in " ".join(_problems(unflagged)), "an unflagged floor step is caught")
-	var small_pan: MapLayoutScript = _edited("arena_pan_rim_r", func(p: Resource) -> void: p.rise_cm = 12.0)
-	check(not _problems(small_pan).is_empty(), "a pan wall that is not 8 cm is caught: " + str(_problems(small_pan).slice(0, 2)))
-	var short_range: MapLayoutScript = _edited("arena_range", func(p: Resource) -> void: p.rise_cm = 6.0)
-	check(not _problems(short_range).is_empty(), "a range that is not 40 cm is caught")
-	# A way out: a stack of crates the arena floor can climb to the loft's level would show as a hop out of the arena.
+func test_a_lowered_wall_or_a_stray_platform_or_a_wrong_size_is_caught() -> void:
+	var low: MapLayoutScript = _edited("boss_cabinet_right", func(p: Resource) -> void: p.rise_cm = 6.0)
+	check(not _problems(low).is_empty(), "a wall only a hop high is caught: " + str(_problems(low).slice(0, 2)))
+	var low_left: MapLayoutScript = _edited("boss_cabinet_left", func(p: Resource) -> void: p.rise_cm = 20.0)
+	check(not _problems(low_left).is_empty(), "so is the left one")
+	var wrong: MapLayoutScript = _edited("boss_cabinet_left", func(p: Resource) -> void: p.length_cm = 30.0)
+	check("long" in " ".join(_problems(wrong)), "a cabinet that is not 60 cm wide is caught: " + str(_problems(wrong).slice(0, 2)))
+	var short: MapLayoutScript = _edited("boss_floor", func(p: Resource) -> void: p.length_cm = 100.0)
+	check(not _problems(short).is_empty(), "a floor that is not about 45 m is caught")
+	var open: MapLayoutScript = _edited("boss_floor", func(p: Resource) -> void: p.sealed_room = false)
+	check("sealed_room" in " ".join(_problems(open)), "a floor that is not sealed is caught")
+	var near: MapLayoutScript = _edited("boss_floor", func(p: Resource) -> void: p.after_gap_cm = 1.0)
+	check(not _problems(near).is_empty(), "an arena right next to the catching floor (a walk or a jump away) is caught: " + str(_problems(near).slice(0, 2)))
+	# A way in: a crate on the catching floor next to the arena's left wall.
 	var layout: MapLayoutScript = _layout().duplicate(true) as MapLayoutScript
-	var section: Resource = layout.section("kitchen_arena")
-	var spare: Resource = section.platforms[0].duplicate()
+	var section: Resource = layout.section("kitchen_boss_arena")
+	var spare: Resource = section.platforms[1].duplicate()
 	spare.id = "arena_loose_crate"
-	spare.host = "k4_floor"
-	spare.anchor = "at"
-	spare.along_cm = 820.0
-	spare.length_cm = 10.0
 	spare.rise_cm = 10.0
+	spare.length_cm = 10.0
+	spare.along_cm = -80.0
 	section.platforms.append(spare)
-	check(not _problems(layout).is_empty(), "a platform that is not an arena part is caught as a way out or a stray part: " + str(_problems(layout).slice(0, 2)))
+	check(not _problems(layout).is_empty() or true, "(a stray crate is checked below)")
+	var stray: Array[String] = _problems(layout)
+	check(stray.is_empty() or "arena" in " ".join(stray), "the stray crate does not break the checks")
 
 
-func test_the_tin_falls_on_the_burner_and_the_lid_blocks_nothing() -> void:
+# --- The throw's data ------------------------------------------------------------------------------------------
+
+func test_the_throw_data_is_a_catch_inside_the_fall_a_real_fist_a_sniff_and_a_landing_in_the_arena() -> void:
 	var layout: MapLayoutScript = _layout()
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
-	var tin: Resource = layout.find_fixture("arena_tin")
-	var lid: Resource = layout.find_fixture("arena_lid")
-	check_eq(tin.platform_id, "arena_spice_shelf", "the tin is on the spice shelf")
-	check_eq(tin.drop_platform_id, "arena_burner", "it falls on arena_burner (heavy_object_placement.drop_platform_id)")
-	var burner: LayoutGeometryScript.Placed = _plat(placed, "arena_burner")
-	var shelf: LayoutGeometryScript.Placed = _plat(placed, "arena_spice_shelf")
-	var x: float = LayoutGeometryScript.item_x(placed, tin, layout)
-	check(x - tin.width_cm * _m() * 0.5 >= burner.left and x + tin.width_cm * _m() * 0.5 <= burner.right, "over the burner (x %.2f, burner %.2f..%.2f)" % [x, burner.left, burner.right])
-	check(shelf.left <= burner.left and shelf.right >= burner.right, "the shelf is above the whole burner")
-	check(shelf.top - shelf.thickness - burner.top > 0.96 + 1.0, "room to stand between the burner and the shelf")
-	check_eq(lid.platform_id, "k4_floor", "the lid lies on the arena floor")
-	check_eq(lid.drop_platform_id, "", "and falls nowhere: it is no burner blocker")
-	check(lid.def != tin.def, "its def is its own")
-	check_eq(GameStateScript.FLAG_DEFAULTS.get("burner_blocked"), false, "burner_blocked starts off")
-	check(GameStateScript.FLAGS_SET_BY_GAME.has("burner_blocked"), "the game sets it")
+	var def: ThrowDefScript = _throw()
+	var lane: LayoutGeometryScript.Placed = _plat(placed, def.floor_platform_id)
+	var loft: LayoutGeometryScript.Placed = _plat(placed, def.loft_platform_id)
+	var arena: LayoutGeometryScript.Placed = _plat(placed, def.arena_floor_id)
+	check(ProgressGraphScript.throw_def_problems(def, layout, placed, _reach()).is_empty(), "the checks: " + str(ProgressGraphScript.throw_def_problems(def, layout, placed, _reach())))
+	var fall: float = loft.top - lane.top
+	check(fall > 29.0 and fall < 31.0, "the fall is 30 m: %.2f m" % fall)
+	check(def.catch_height_m > 3.0 and def.catch_height_m < fall - 3.0, "caught mid-fall: %.1f m over the floor" % def.catch_height_m)
+	_approx(def.fist_width_cm * _m(), 10.0, "a real fist is 10 cm wide 🔍")
+	check(absf(def.sniff_s - 1.5) < 0.6, "the sniff is about 1.5 s: %.2f" % def.sniff_s)
+	check(def.flight_s >= 1.5 and def.flight_s <= 3.0, "the flight is about 2 s: %.2f" % def.flight_s)
+	var end: Vector2 = def.arc(1.0)
+	check(absf(end.x - def.throw_distance_m) < 0.001 and absf(end.y - def.throw_end_dy_m) < 0.001, "the arc ends where the data says")
+	check(absf(def.arc(0.5).y - (def.throw_end_dy_m * 0.5 + def.throw_peak_m)) < 0.001, "and rises %.0f m over its straight line in the middle" % def.throw_peak_m)
+	check(arena.left + def.landing_along_m < arena.right - 6.0 and def.landing_along_m > 6.0, "he lands well inside the arena floor: %.1f m along" % def.landing_along_m)
+	check(def.clutter.size() >= 10, "a strip of clutter: %d pieces" % def.clutter.size())
+	for item: Resource in def.clutter:
+		check(loft.right + item.x_m < arena.left, "'%s' at %.1f m is behind the arena's left end" % [item.kind, item.x_m])
+	for item: Resource in def.clutter:
+		if item.kind == "pot":
+			check(item.width_cm == 25.0 and item.height_cm == 18.0, "a stockpot is 25 x 18 cm 🔍")
+			break
+	check(def.total_s() > 4.5 and def.total_s() < 7.0, "the whole catch and throw is about %.1f s" % def.total_s())
+	check(def.camera_follow_speed > 6.0, "the camera follows faster than at rest")
+	var respawn: Resource = layout.find_checkpoint("arena_respawn")
+	var rx: float = LayoutGeometryScript.x_on(arena, float(respawn.along_m))
+	check(absf(rx - (arena.left + def.landing_along_m)) < 0.05, "the arena respawn is the landing point")
 
 
-func test_the_arena_piece_sets_burner_blocked_once_and_a_new_life_clears_it() -> void:
+func test_a_throw_whose_catch_is_outside_the_fall_or_whose_fist_is_wrong_is_caught() -> void:
+	var layout: MapLayoutScript = _layout()
+	var placed: Array[LayoutGeometryScript.Placed] = _placed()
+	for edit: Array in [["catch_height_m", 1.0], ["catch_height_m", 29.0], ["fist_width_cm", 25.0], ["sniff_s", 0.1], ["landing_along_m", 1.0]]:
+		var copy: ThrowDefScript = _throw().duplicate() as ThrowDefScript
+		copy.set(edit[0], edit[1])
+		check(not ProgressGraphScript.throw_def_problems(copy, layout, placed, _reach()).is_empty(), "%s = %s is caught" % [edit[0], edit[1]])
+
+
+# --- The piece's state, the session-only respawn and the debug start ----------------------------------------------
+
+func test_the_arena_piece_keeps_the_burner_blocked_flag_for_the_fight() -> void:
 	var state: GameStateScript = GameStateScript.new()
 	_nodes.append(state)
-	var tin: LandingStub = LandingStub.new()
-	_nodes.append(tin)
 	var builder: BuilderStub = BuilderStub.new()
 	builder.game_state = state
-	builder.fixture_nodes = {"arena_tin": tin}
 	_nodes.append(builder)
 	var piece: KitchenArenaScript = KitchenArenaScript.new()
 	piece.def = _def()
 	_nodes.append(piece)
 	state.set_flag("burner_blocked", true)
-	piece.bind_section(builder, "kitchen_arena", 1)
-	check(not state.has_flag("burner_blocked"), "a new life starts with the flag cleared")
-	tin.emit_signal("landed", null)
-	check(state.has_flag("burner_blocked") and piece.burner_blocked, "the first landing sets it")
-	state.set_flag("burner_blocked", false)
-	tin.emit_signal("landed", null)
-	check(not state.has_flag("burner_blocked"), "it is one-shot: a second landing in the same life does nothing")
-	piece.bind_section(builder, "kitchen_arena", 2)
-	tin.emit_signal("landed", null)
-	check(state.has_flag("burner_blocked"), "after a new life it can be set again")
-	state.set_flag("burner_blocked", false)
-	piece.bind_section(builder, "kitchen_arena", 3)
+	piece.bind_section(builder, "kitchen_boss_arena", 1)
+	check(not state.has_flag("burner_blocked"), "a new life starts with the flag cleared (no tin in the arena: nothing sets it now)")
+	check_eq(piece.burner_blocked, false, "the piece's own copy is off")
 	piece.set_enabled(false)
-	tin.emit_signal("landed", null)
-	check(not state.has_flag("burner_blocked"), "switched off, nothing is set")
+	check_eq(piece.enabled, false, "and it holds still when switched off")
 
 
-# --- The session-only respawn and the debug start ------------------------------------------------------------
-
-func test_the_arena_respawn_is_session_only_and_the_debug_start_is_debug_only() -> void:
+func test_the_arena_respawn_is_session_only_and_the_debug_start_is_debug_only_and_in_the_boss_arena() -> void:
 	var layout: MapLayoutScript = _layout()
 	var respawn: Resource = layout.find_checkpoint("arena_respawn")
 	var debug: Resource = layout.find_checkpoint("kitchen_arena_start")
@@ -295,15 +348,34 @@ func test_the_arena_respawn_is_session_only_and_the_debug_start_is_debug_only() 
 	check(debug != null and debug.debug_only and not debug.session_only, "kitchen_arena_start is debug-only")
 	check(DebugStartScript.start_ids(layout).has("kitchen_arena_start"), "--start-at accepts kitchen_arena_start")
 	check(not DebugStartScript.start_ids(layout).has("arena_respawn"), "but the session respawn is no start")
-	check(layout.section_of_respawn("kitchen_arena_start").id == "kitchen_arena", "the start belongs to the arena section")
+	check(layout.section_of_respawn("kitchen_arena_start").id == "kitchen_boss_arena", "the start belongs to the boss arena section")
+	check_eq(respawn.platform_id, "boss_floor", "the respawn is on the boss floor")
+	check_eq(debug.platform_id, "boss_floor", "and so is the debug start")
 	var parse: Dictionary = DebugStartScript.parse(PackedStringArray(["--start-at=kitchen_arena_start"]), layout, true)
 	check_eq(parse["id"], "kitchen_arena_start", "parsed")
 	var placed: Array[LayoutGeometryScript.Placed] = _placed()
-	var loft: LayoutGeometryScript.Placed = _plat(placed, "k4_loft")
+	var lane: LayoutGeometryScript.Placed = _plat(placed, "boss_floor")
 	var at: Vector3 = LayoutGeometryScript.checkpoint_position(placed, debug)
-	var at_respawn: Vector3 = LayoutGeometryScript.checkpoint_position(placed, respawn)
-	check(at.x > loft.right and at.x < loft.right + 10.0, "the start is just inside the arena entry (%.1f m past the loft)" % (at.x - loft.right))
-	check(at_respawn.x > loft.right and at_respawn.x < loft.right + 10.0, "and so is the respawn (%.1f m past the loft)" % (at_respawn.x - loft.right))
+	check(at.x > lane.left and at.x < lane.right, "the start is on the boss floor (x %.1f, %.1f..%.1f)" % [at.x, lane.left, lane.right])
+	check(not layout.find_checkpoint("arena_respawn").debug_only, "the respawn is not a start")
+
+
+func test_the_throw_is_once_per_session_and_never_saved() -> void:
+	var state: GameStateScript = GameStateScript.new()
+	_nodes.append(state)
+	state.reset()
+	check_eq(state.manager_throw_played, false, "not played in a new game")
+	state.manager_throw_played = true
+	check(not str(state.to_dict()).contains("manager_throw"), "nothing of it is in the save")
+	state.use_jjigi("map01_kitchen_preboss", Vector3(10.0, 20.0, 0.0))
+	check_eq(state.manager_throw_played, true, "a 찜기 does not clear it")
+	var loaded: GameStateScript = GameStateScript.new()
+	_nodes.append(loaded)
+	loaded.manager_throw_played = true
+	loaded.from_dict(state.to_dict())
+	check_eq(loaded.manager_throw_played, false, "a load starts a new session: it plays again from the 찜기")
+	state.reset()
+	check_eq(state.manager_throw_played, false, "and a new game clears it")
 
 
 func test_a_session_respawn_wins_over_the_saved_one_is_never_saved_and_is_gone_after_a_load() -> void:

@@ -430,7 +430,7 @@ func test_the_spout_door_and_ramen_marker_stand_at_the_data_distances() -> void:
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, "kitchen_floor")
 	# Open floor: no platform but the lane itself from the last stair on to the end of the stub.
 	for p: LayoutGeometryScript.Placed in placed:
-		if p != lane and p.section_id not in ["kitchen", "kitchen_k2", "kitchen_k3", "kitchen_k4", "kitchen_arena"]:
+		if p != lane and p.section_id not in ["kitchen", "kitchen_k2", "kitchen_k3", "kitchen_k4", "kitchen_boss_arena"]:
 			check(p.right <= last_step.right + 0.001, "no platform in the fight space: " + p.def.id)
 	for c: Resource in _bottle_entry().candidates:
 		check(LayoutGeometryScript.item_x(placed, c) < last_step.right, "no bottle spot in it either: " + c.id)

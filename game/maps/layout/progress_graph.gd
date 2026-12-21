@@ -1034,18 +1034,17 @@ static func loft_def_problems(def: Resource, entry_platform_id: String, layout: 
 	if loft.right > lane.right + LayoutGeometryScript.EPS or loft.left < lane.left - LayoutGeometryScript.EPS:
 		out.append("%s: the loft is not over the floor lane" % label)
 	elif lane.right < loft.right + LOFT_ARENA_MIN_M:
-		out.append("%s: only %.1f m of open floor beyond the loft's right end (the arena needs %.1f m)" % [label, lane.right - loft.right, LOFT_ARENA_MIN_M])
-	# The drop is one way: nothing stands in or over the arena, and from its floor no hop leads anywhere.
-	var arena_part_ids: Array[String] = arena_ids(layout) # the arena's own steps, range and walls (arena_problems checks that from them he reaches nothing outside)
+		out.append("%s: only %.1f m of open floor beyond the loft's right end (the catching area needs %.1f m)" % [label, lane.right - loft.right, LOFT_ARENA_MIN_M])
+	# The drop is one way: nothing stands in or over the catching area beyond the loft (the end wall past the hole apart), and from its floor no hop leads anywhere
+	# (the manager's hand catches him in the fall: the boss arena is a room of its own, see arena_def_problems).
 	for p: LayoutGeometryScript.Placed in placed:
-		if p.def.kind != "floor" and p.def.kind != "existing" and p.right > loft.right + LayoutGeometryScript.EPS and p.left > loft.left and p.def.id != String(def.end_platform_id) and not arena_part_ids.has(p.def.id):
-			out.append("%s: '%s' stands in or over the arena beyond the loft" % [label, p.def.id])
-	var arena: LayoutGeometryScript.Placed = lane_part(lane, loft.right, lane.right)
-	var back: Array[LayoutGeometryScript.Placed] = hop_reach(arena, placed, reach)
-	for b: LayoutGeometryScript.Placed in back:
-		if not arena_part_ids.has(b.def.id):
-			out.append("%s: from the arena floor he can hop up onto '%s': the drop is not one way" % [label, b.def.id])
-			break
+		if p.def.kind != "floor" and p.def.kind != "existing" and p.right > loft.right + LayoutGeometryScript.EPS and p.left > loft.left \
+				and p.left < lane.right and p.def.id != String(def.end_platform_id):
+			out.append("%s: '%s' stands in or over the catching area beyond the loft" % [label, p.def.id])
+	var catching: LayoutGeometryScript.Placed = lane_part(lane, loft.right, lane.right)
+	var back: Array[LayoutGeometryScript.Placed] = hop_reach(catching, placed, reach)
+	if not back.is_empty():
+		out.append("%s: from the catching floor he can hop up onto '%s': the drop is not one way" % [label, back[0].def.id])
 	# The temporary step: flagged, and the only way up from the loft floor to the desk.
 	var flagged: Array[String] = []
 	for p: LayoutGeometryScript.Placed in placed:
@@ -1596,15 +1595,17 @@ static func arena_ids(layout: MapLayoutScript) -> Array[String]:
 	return out
 
 
-## One readable line per problem of the boss arena (empty = none, or no arena in the layout): about 45 m of floor past the loft's right end, every part the real
-## size x 17.45 it stands for, the way up to the range top, the pan rim and the spice shelf by hops from the floor (the first steps flagged temporary_step), the burner
-## under the shelf with the tin over it falling on it, the lid on the floor and no burner blocker, and NO WAY OUT: the loft's block on the entry side, the range
-## cabinet and the kitchen's back wall are taller than a jump, and from the arena floor no chain of hops reaches anything that is not the arena's (so the loft and the hole
-## above are out of reach too). The respawn point just inside the entry is a session-only checkpoint; the debug start is debug-only.
+## One readable line per problem of the boss arena (empty = none, or no arena in the layout): an empty floor of about 45 m in a room of its own ("sealed_room"), every part
+## the real size x 17.45 it stands for, shut in by a tall cabinet on each side and the kitchen's back wall (taller than a jump, and from the arena floor no chain of hops
+## reaches anything), and NO WAY IN OR OUT ON FOOT: no hop from anything outside leads to a part of the arena, nothing is within a jump of it, and the loft and the catching
+## area (the floor under the hole) reach none of it. The only way in is the manager's throw (throw_problems). The respawn point where he lands is a session-only checkpoint;
+## the debug start is debug-only.
 static func arena_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
 	var out: Array[String] = []
 	for item: Dictionary in arena_defs(layout):
 		out.append_array(arena_def_problems(item["def"], layout, placed, reach))
+	for def: Resource in throw_defs(layout):
+		out.append_array(throw_def_problems(def, layout, placed, reach))
 	return out
 
 
@@ -1612,27 +1613,24 @@ static func arena_def_problems(def: Resource, layout: MapLayoutScript, placed: A
 	var out: Array[String] = []
 	var m: float = reach.m_per_cm
 	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.floor_platform_id))
-	var loft: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.entry_platform_id))
-	if lane == null or loft == null:
-		out.append("arena: no floor '%s' or entry platform '%s'" % [def.floor_platform_id, def.entry_platform_id])
+	if lane == null:
+		out.append("arena: no floor '%s'" % def.floor_platform_id)
 		return out
 	var scale: float = m * 100.0
 	if absf(scale - ArenaDefScript.GAME_M_PER_REAL_M) > ArenaDefScript.GAME_M_PER_REAL_M * ArenaDefScript.SIZE_TOLERANCE:
 		out.append("arena: the world scale is %.2f game m per real m, not %.2f" % [scale, ArenaDefScript.GAME_M_PER_REAL_M])
-	# The floor.
-	var length: float = lane.right - loft.right
-	if length < float(def.min_length_m) or length > float(def.max_length_m):
-		out.append("arena: %.2f m of floor past the loft's right end, not %.0f to %.0f m" % [length, def.min_length_m, def.max_length_m])
-	var floor_part: LayoutGeometryScript.Placed = lane_part(lane, loft.right, lane.right)
-	# The parts: placed, inside the arena, the real size x the scale.
+	# The floor: a floor lane of a sealed room, about 45 m.
+	if lane.def.kind != "floor" or not lane.def.sealed_room:
+		out.append("arena: '%s' must be a floor lane flagged sealed_room (a room with no way in or out on foot)" % lane.def.id)
+	if lane.length() < float(def.min_length_m) or lane.length() > float(def.max_length_m):
+		out.append("arena: %.2f m of floor, not %.0f to %.0f m" % [lane.length(), def.min_length_m, def.max_length_m])
+	# The parts: placed, the real size x the scale.
 	var ids: Array[String] = def.arena_part_ids()
 	for part: Resource in def.parts:
 		var p: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(part.id))
 		if p == null:
 			out.append("arena: no platform '%s'" % part.id)
 			continue
-		if p.left < loft.right - LayoutGeometryScript.EPS or p.right > lane.right + LayoutGeometryScript.EPS:
-			out.append("arena: '%s' (%.2f..%.2f m) is not inside the arena (%.2f..%.2f m)" % [part.id, p.left, p.right, loft.right, lane.right])
 		var want_w: float = float(part.width_cm) * m
 		if absf(p.length() - want_w) > want_w * ArenaDefScript.SIZE_TOLERANCE + LayoutGeometryScript.EPS:
 			out.append("arena: '%s' is %.3f m long, %.1f cm x %.2f is %.3f m" % [part.id, p.length(), part.width_cm, scale, want_w])
@@ -1643,94 +1641,60 @@ static func arena_def_problems(def: Resource, layout: MapLayoutScript, placed: A
 		var want_h: float = float(part.height_cm) * m
 		if absf((p.top - base.top) - want_h) > want_h * ArenaDefScript.SIZE_TOLERANCE + LayoutGeometryScript.EPS:
 			out.append("arena: '%s' is %.3f m over '%s', %.1f cm x %.2f is %.3f m" % [part.id, p.top - base.top, base.def.id, part.height_cm, scale, want_h])
-	# The pan: the rims' outsides are its diameter.
-	var rim_l: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.pan_rim_ids[0]))
-	var rim_r: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.pan_rim_ids[def.pan_rim_ids.size() - 1]))
-	if rim_l != null and rim_r != null:
-		var want_d: float = float(def.pan_diameter_cm) * m
-		if absf((rim_r.right - rim_l.left) - want_d) > want_d * ArenaDefScript.SIZE_TOLERANCE + LayoutGeometryScript.EPS:
-			out.append("arena: the pan is %.3f m across, %.0f cm x %.2f is %.3f m" % [rim_r.right - rim_l.left, def.pan_diameter_cm, scale, want_d])
-	# The temporary steps are flagged.
-	for id: String in def.floor_step_ids:
-		var step: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, id)
-		if step == null or not step.def.temporary_step:
-			out.append("arena: the floor step '%s' must carry temporary_step" % id)
-	# The way in: range top, pan rim and spice shelf by hops from the floor.
-	var tree: Dictionary = _hop_tree(floor_part, placed, reach, [] as Array[String], [] as Array[LayoutGeometryScript.Placed])
-	var reached: Array[LayoutGeometryScript.Placed] = tree["reached"]
-	var reached_ids: Array[String] = []
+	# Nothing in the arena can be climbed or jumped: the floor reaches nothing by hops, and the walls shut both ends.
+	var floor_part: LayoutGeometryScript.Placed = lane_part(lane, lane.left, lane.right)
+	var reached: Array[LayoutGeometryScript.Placed] = hop_reach(floor_part, placed, reach)
 	for p: LayoutGeometryScript.Placed in reached:
-		reached_ids.append(p.def.id)
-	var must: Array[String] = [String(def.range_id), String(def.pan_floor_id), String(def.burner_id), String(def.shelf_id)]
-	must.append_array(def.pan_rim_ids)
-	for id: String in must:
-		if not reached_ids.has(id):
-			out.append("arena: '%s' cannot be reached by hops from the arena floor" % id)
-	# The way is NOT a hop without the temporary steps: the range top is out of a jump from the floor.
-	var no_steps: Array[LayoutGeometryScript.Placed] = hop_reach(floor_part, placed, reach, def.floor_step_ids)
-	for p: LayoutGeometryScript.Placed in no_steps:
-		if String(p.def.id) == String(def.range_id):
-			out.append("arena: the range top is within a jump of the floor without the temporary steps")
-	# No way out: nothing the floor reaches is outside the arena (so not the loft, the desk, or anything above the hole) ...
-	for p: LayoutGeometryScript.Placed in reached:
-		if not ids.has(p.def.id):
-			out.append("arena: from the arena floor he can hop out to '%s'" % p.def.id)
-	# ... the walls stand taller than a jump and are not on the list of what he reaches ...
-	if not loft.def.closes_floor or loft.top - lane.top <= reach.jump_height + LayoutGeometryScript.EPS:
-		out.append("arena: the loft's block (the entry side) must shut the floor and stand taller than a jump (%.2f m)" % reach.jump_height)
+		out.append("arena: from the arena floor he can hop out to '%s'" % p.def.id)
+	var left_closed: bool = false
+	var right_closed: bool = false
 	for id: String in def.wall_platform_ids:
 		var wall: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, id)
 		if wall == null:
 			out.append("arena: no wall '%s'" % id)
 			continue
-		if wall.top - lane.top <= reach.jump_height + LayoutGeometryScript.EPS or reached_ids.has(id):
-			out.append("arena: the wall '%s' is only %.2f m tall or can be hopped onto (a jump is %.2f m)" % [id, wall.top - lane.top, reach.jump_height])
-		# ... even from the highest thing he can stand on in the arena.
-		for p: LayoutGeometryScript.Placed in reached:
-			if LayoutGeometryScript.can_hop(p, wall, reach):
-				out.append("arena: from '%s' he can hop onto the wall '%s'" % [p.def.id, id])
-	# ... and the kitchen's back wall closes the far end: a plain end wall right after the floor.
+		if wall.top - lane.top <= reach.jump_height + LayoutGeometryScript.EPS:
+			out.append("arena: the wall '%s' is only %.2f m tall (a jump is %.2f m)" % [id, wall.top - lane.top, reach.jump_height])
+		if absf(wall.right - lane.left) <= 0.05:
+			left_closed = true
+		if absf(wall.left - lane.right) <= 0.05:
+			right_closed = true
+	if not left_closed or not right_closed:
+		out.append("arena: both ends of the floor need a wall (left %s, right %s)" % [left_closed, right_closed])
+	# ... and the kitchen's back wall closes the far end: a plain end wall behind the right wall.
 	var back_wall: bool = false
 	for section: MapSectionScript in layout.sections:
-		if section.end_wall_after == String(def.floor_platform_id) and section.end_wall_text == "":
+		if section.end_wall_text == "" and def.wall_platform_ids.has(section.end_wall_after):
 			back_wall = true
 	if not back_wall:
-		out.append("arena: no plain end wall (the kitchen's back wall) after '%s'" % def.floor_platform_id)
-	# The burner, the tin and the lid.
-	var burner: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.burner_id))
-	var shelf: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.shelf_id))
-	var tin: Resource = layout.find_fixture(String(def.tin_fixture_id))
-	var lid: Resource = layout.find_fixture(String(def.lid_fixture_id))
-	if burner != null and shelf != null:
-		if shelf.left > burner.left + LayoutGeometryScript.EPS or shelf.right < burner.right - LayoutGeometryScript.EPS:
-			out.append("arena: the spice shelf (%.2f..%.2f m) is not over the burner (%.2f..%.2f m)" % [shelf.left, shelf.right, burner.left, burner.right])
-		var room: float = shelf.top - shelf.thickness - burner.top
-		if room < PLAYER_HEIGHT_M:
-			out.append("arena: only %.2f m between the burner and the shelf over it (he is %.2f m tall)" % [room, PLAYER_HEIGHT_M])
-	if tin == null:
-		out.append("arena: no tin fixture '%s'" % def.tin_fixture_id)
+		out.append("arena: no plain end wall (the kitchen's back wall) behind the arena's last wall")
+	# No way in on foot: nothing outside the arena is a hop (or a jump) from any part of it, and the loft and the catching area reach none of it.
+	var members: Array[LayoutGeometryScript.Placed] = [floor_part]
+	for id: String in ids:
+		var member: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, id)
+		if member != null and member.def.id != lane.def.id:
+			members.append(member)
+	for q: LayoutGeometryScript.Placed in placed:
+		if ids.has(q.def.id) or q.def.kind == "existing":
+			continue
+		for member: LayoutGeometryScript.Placed in members:
+			if LayoutGeometryScript.can_hop(q, member, reach) or LayoutGeometryScript.can_hop(member, q, reach):
+				out.append("arena: '%s' is within a hop of the arena's '%s': there is a way on foot" % [q.def.id, member.def.id])
+	var catch_floor: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.catch_floor_platform_id))
+	var loft: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.loft_platform_id))
+	if catch_floor == null or loft == null:
+		out.append("arena: no catching floor '%s' or loft '%s'" % [def.catch_floor_platform_id, def.loft_platform_id])
 	else:
-		var tin_x: float = LayoutGeometryScript.item_x(placed, tin, layout)
-		if String(tin.platform_id) != String(def.shelf_id):
-			out.append("arena: the tin stands on '%s', not on the spice shelf" % tin.platform_id)
-		if String(tin.get("drop_platform_id")) != String(def.burner_id):
-			out.append("arena: the tin must fall on '%s' (drop_platform_id is '%s')" % [def.burner_id, tin.get("drop_platform_id")])
-		if burner != null and (tin_x - float(tin.width_cm) * m * 0.5 < burner.left - LayoutGeometryScript.EPS or tin_x + float(tin.width_cm) * m * 0.5 > burner.right + LayoutGeometryScript.EPS):
-			out.append("arena: the tin (x %.2f m) would not land whole on the burner (%.2f..%.2f m)" % [tin_x, burner.left, burner.right])
-		if tin.def == null or absf(float(tin.def.width_cm) - 15.0) > 0.01 or absf(float(tin.def.height_cm) - 17.0) > 0.01:
-			out.append("arena: the tin's def must be 15 x 17 cm 🔍")
-	if lid == null:
-		out.append("arena: no lid fixture '%s'" % def.lid_fixture_id)
-	else:
-		if String(lid.platform_id) != String(def.floor_platform_id):
-			out.append("arena: the lid must lie on the arena floor")
-		if String(lid.get("drop_platform_id")) != "":
-			out.append("arena: the lid is not a burner blocker (it must not name a drop platform)")
-		if lid.def == null or absf(float(lid.def.width_cm) - 30.0) > 0.01:
-			out.append("arena: the lid's def must be 30 cm across 🔍")
+		if lane.left - catch_floor.right <= reach.jump_distance:
+			out.append("arena: only %.1f m from the catching floor to the arena (a jump is %.1f m)" % [lane.left - catch_floor.right, reach.jump_distance])
+		var starts: Array[LayoutGeometryScript.Placed] = [lane_part(catch_floor, loft.right, catch_floor.right), loft]
+		for start: LayoutGeometryScript.Placed in starts:
+			for p: LayoutGeometryScript.Placed in hop_reach(start, placed, reach):
+				if ids.has(p.def.id):
+					out.append("arena: from '%s' he can hop to the arena's '%s': the throw is not the only way in" % [start.def.id, p.def.id])
 	if not GameStateScript.FLAGS_SET_BY_GAME.has(String(def.blocked_flag)):
 		out.append("arena: the flag '%s' is not one the game sets" % def.blocked_flag)
-	# The respawn just inside the entry (session only, no 찜기) and the debug start.
+	# The respawn (session only, no 찜기) and the debug start (debug only) stand on the arena floor.
 	var respawn: Resource = layout.find_checkpoint(String(def.respawn_id))
 	var debug: Resource = layout.find_checkpoint(String(def.debug_start_id))
 	for pair: Array in [[respawn, "respawn", true], [debug, "debug start", false]]:
@@ -1738,11 +1702,68 @@ static func arena_def_problems(def: Resource, layout: MapLayoutScript, placed: A
 		if cp == null:
 			out.append("arena: no %s checkpoint" % pair[1])
 			continue
-		var x: float = LayoutGeometryScript.x_on(LayoutGeometryScript.find(placed, String(cp.platform_id)), float(cp.along_m)) if LayoutGeometryScript.find(placed, String(cp.platform_id)) != null else NAN
-		if is_nan(x) or x < loft.right or x > loft.right + 0.25 * length:
-			out.append("arena: the %s is not just inside the arena entry (x %.2f m, the loft ends at %.2f m)" % [pair[1], x, loft.right])
+		if String(cp.platform_id) != lane.def.id:
+			out.append("arena: the %s is not on the arena floor" % pair[1])
 		if bool(pair[2]) != bool(cp.session_only) or bool(pair[2]) == bool(cp.debug_only):
 			out.append("arena: the %s must be %s" % [pair[1], "session_only (never saved)" if pair[2] else "debug_only"])
+	return out
+
+
+## The manager's throw defs of the layout (what a spawn entry builds that has an `arc`): the hand.
+static func throw_defs(layout: MapLayoutScript) -> Array[Resource]:
+	var out: Array[Resource] = []
+	for section: MapSectionScript in layout.sections:
+		for entry: SpawnEntryScript in section.spawns:
+			var def: Resource = def_of(entry)
+			if def != null and def.has_method("arc") and def.has_method("total_s"):
+				out.append(def)
+	return out
+
+
+## Problems of the manager's catch and throw (empty = none): the catch is inside the 30 m fall with room on both sides, the fist is a real fist (about 10 cm wide 🔍), the
+## sniff is about 1.5 s, he lands on the arena floor at a point well clear of its walls (the respawn point is that point), the clutter strip lies between the hole and the arena
+## and is sized in real centimetres.
+static func throw_def_problems(def: Resource, layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript) -> Array[String]:
+	var out: Array[String] = []
+	var m: float = reach.m_per_cm
+	var lane: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.floor_platform_id))
+	var loft: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.loft_platform_id))
+	var arena: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.arena_floor_id))
+	if lane == null or loft == null or arena == null:
+		out.append("throw: no catching floor '%s', loft '%s' or arena floor '%s'" % [def.floor_platform_id, def.loft_platform_id, def.arena_floor_id])
+		return out
+	var fall: float = loft.top - lane.top
+	if float(def.catch_height_m) < 3.0 or float(def.catch_height_m) > fall - 3.0:
+		out.append("throw: the catch is %.1f m over the floor, not inside the %.1f m fall with 3 m to spare on both sides" % [def.catch_height_m, fall])
+	if absf(float(def.fist_width_cm) - 10.0) > 1.0:
+		out.append("throw: the fist is %.1f cm wide, a real one is about 10 cm 🔍" % def.fist_width_cm)
+	if float(def.sniff_s) < 0.5 or float(def.sniff_s) > 3.0:
+		out.append("throw: the sniff is %.2f s, about 1.5 s" % def.sniff_s)
+	if float(def.flight_s) < 1.0 or float(def.flight_s) > 4.0:
+		out.append("throw: the flight is %.2f s, about 2 s" % def.flight_s)
+	if float(def.throw_distance_m) <= 0.0 or float(def.enter_s) <= 0.0 or float(def.lift_m) <= 0.0:
+		out.append("throw: the distance, the hand's way in and the lift must be above 0")
+	var wide: float = lane.right - loft.right
+	var at: float = float(def.landing_along_m)
+	if at < 6.0 or at > arena.length() - 6.0:
+		out.append("throw: he lands %.1f m along the arena floor, not 6 m or more from either wall (it is %.1f m long)" % [at, arena.length()])
+	if wide <= 0.0:
+		out.append("throw: no catching floor past the loft")
+	var origin: float = loft.right
+	var end_x: float = origin + float(def.throw_distance_m)
+	for item: Resource in def.clutter:
+		var x: float = origin + float(item.x_m)
+		if x < origin or x + float(item.width_cm) * m > arena.left - 5.0:
+			out.append("throw: a %s at %.1f m is not between the hole and the arena" % [item.kind, item.x_m])
+		if float(item.width_cm) <= 0.0 or float(item.height_cm) <= 0.0:
+			out.append("throw: a %s at %.1f m has no size" % [item.kind, item.x_m])
+	if def.clutter.is_empty() or end_x > arena.left:
+		out.append("throw: the clutter strip is empty or the flight ends past the arena's left end")
+	var respawn: Resource = layout.find_checkpoint("arena_respawn")
+	if respawn != null:
+		var rx: float = LayoutGeometryScript.x_on(arena, float(respawn.along_m))
+		if absf(rx - (arena.left + at)) > 0.05:
+			out.append("throw: the arena respawn (x %.2f) is not the landing point (x %.2f)" % [rx, arena.left + at])
 	return out
 
 
@@ -2049,9 +2070,6 @@ static func stove_ledge_ids(layout: MapLayoutScript) -> Array[String]:
 			if def != null and def.has_method("staging_problems"):
 				out.append(String(def.loft_platform_id))
 				out.append(String(def.desk_platform_id))
-				continue
-			if def != null and def.has_method("arena_part_ids"):
-				out.append_array(def.arena_part_ids()) # the spice shelf the tin stands on (a fixture's platform is on the way)
 				continue
 			if def == null or not def.has_method("knobs_of"):
 				continue

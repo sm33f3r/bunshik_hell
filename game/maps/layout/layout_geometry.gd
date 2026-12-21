@@ -564,7 +564,7 @@ static func _validate_one_lane(lane: Placed, placed: Array[Placed], reach: JumpR
 				problems.append("%s: the step runs into '%s'" % [label, other.def.id])
 			elif underside - b.top < headroom:
 				problems.append("%s: only %.2f m under '%s' (needs %.2f m)" % [label, underside - b.top, other.def.id, headroom])
-	if is_door_room(lane, placed, layout):
+	if is_door_room(lane, placed, layout) or lane.def.sealed_room:
 		return
 	# A side worker closes the floor: every stretch of it needs its own way back up.
 	for stretch: Placed in lane_stretches(open_part(lane, placed), placed, layout, reach.m_per_cm):

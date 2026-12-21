@@ -244,6 +244,7 @@ func crawl_to_the_lip() -> bool:
 
 func test_he_crawls_through_and_drops_into_the_hole_while_it_faces_away() -> void:
 	await open_k4()
+	gs.set("manager_throw_played", true) # (3c-iii-b2a: the manager's hand catches him in the hole; it has its own suite, here only the hole: the throw counts as played)
 	var r: RatScript = rat()
 	var p: CrawlScript = crawl()
 	var loft: LayoutGeometryScript.Placed = plat("k4_loft")

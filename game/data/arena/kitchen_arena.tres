@@ -3,136 +3,38 @@
 [ext_resource type="Script" path="res://hazards/arena_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://hazards/arena_part_def.gd" id="2_part"]
 
-; Task 3c-iii-b1: the kitchen's boss arena in gray box (hazards/kitchen_arena.gd, hazards/arena_def.gd). The platforms are in map01_layout.tres (section
-; "kitchen_arena"); this lists them with the real-world size each stands for: real centimetres 🔍 times 17.45 game m per real m (his 5.5 cm length is 0.96 m).
-; A part marked real = true has a real-object size 🔍 (a low stockpot range 40 cm tall, a wide shallow pan 60 cm across with a wall 8 cm high, a burner 3 cm
-; high); the others are gray-box stand-ins 🟡 (the steps, the shelf, the cabinet, the rims' width: a rim must be wide enough to stand on). Every other number
-; in this file is 🟡 until a playtest. height_cm is the part's top over the top of above_id ("" = over the arena floor).
-; The arena is entered by the loft rat's hole (the one-way 30 m drop). It is shut in by: the loft's block on the entry side (172 cm = 30.0 m, the same block
-; of kitchen cabinets and crates that closes the floor: a separate stack under the hole would be landed on or would block the way in), the range cabinet's tall
-; side at the far end, and the kitchen's back wall (the end wall of the section) behind it. Nothing in the arena reaches higher than a jump over them.
+; Tasks 3c-iii-b1 and b2a: the kitchen's boss arena in gray box (hazards/kitchen_arena.gd, hazards/arena_def.gd). It is a section of its own, "kitchen_boss_arena" (the platforms are in
+; map01_layout.tres), reached only by the manager's throw (data/arena/manager_throw.tres): an empty floor of about 45 m 🟡 shut in on both sides by real objects too high to climb or jump:
+; a tall cabinet 60 cm wide and 180 cm tall 🔍 on the left and a refrigerator 70 cm wide and 170 cm tall 🔍 on the right (real centimetres times 17.45 game m per real m; a jump is
+; 3.9 m, 22 cm of the real world), and the kitchen's back wall behind the refrigerator (the section's end wall). height_cm is the part's top over the arena floor.
+; The b1 stove (range, pan, burner, steps, spice shelf) is gone. The tin, the lid and the flag burner_blocked are kept for the fight (b2b): the arena holds neither now.
 
-[sub_resource type="Resource" id="part_arena_step_1"]
+[sub_resource type="Resource" id="part_boss_cabinet_left"]
 script = ExtResource("2_part")
-id = "arena_step_1"
-width_cm = 10.0
-height_cm = 10.0
-above_id = ""
-real = false
-
-[sub_resource type="Resource" id="part_arena_step_2"]
-script = ExtResource("2_part")
-id = "arena_step_2"
-width_cm = 10.0
-height_cm = 20.0
-above_id = ""
-real = false
-
-[sub_resource type="Resource" id="part_arena_step_3"]
-script = ExtResource("2_part")
-id = "arena_step_3"
-width_cm = 10.0
-height_cm = 30.0
-above_id = ""
-real = false
-
-[sub_resource type="Resource" id="part_arena_range"]
-script = ExtResource("2_part")
-id = "arena_range"
-width_cm = 130.0
-height_cm = 40.0
+id = "boss_cabinet_left"
+width_cm = 60.0
+height_cm = 180.0
 above_id = ""
 real = true
 
-[sub_resource type="Resource" id="part_arena_pan_rim_l"]
+[sub_resource type="Resource" id="part_boss_cabinet_right"]
 script = ExtResource("2_part")
-id = "arena_pan_rim_l"
-width_cm = 8.0
-height_cm = 8.0
-above_id = "arena_range"
-real = false
-
-[sub_resource type="Resource" id="part_arena_pan_floor"]
-script = ExtResource("2_part")
-id = "arena_pan_floor"
-width_cm = 44.0
-height_cm = 1.0
-above_id = "arena_range"
-real = false
-
-[sub_resource type="Resource" id="part_arena_pan_rim_r"]
-script = ExtResource("2_part")
-id = "arena_pan_rim_r"
-width_cm = 8.0
-height_cm = 8.0
-above_id = "arena_range"
-real = false
-
-[sub_resource type="Resource" id="part_arena_burner"]
-script = ExtResource("2_part")
-id = "arena_burner"
-width_cm = 30.0
-height_cm = 3.0
-above_id = "arena_range"
-real = true
-
-[sub_resource type="Resource" id="part_arena_spice_step_1"]
-script = ExtResource("2_part")
-id = "arena_spice_step_1"
-width_cm = 6.0
-height_cm = 8.5
-above_id = "arena_range"
-real = false
-
-[sub_resource type="Resource" id="part_arena_spice_step_2"]
-script = ExtResource("2_part")
-id = "arena_spice_step_2"
-width_cm = 6.0
-height_cm = 17.0
-above_id = "arena_range"
-real = false
-
-[sub_resource type="Resource" id="part_arena_spice_step_3"]
-script = ExtResource("2_part")
-id = "arena_spice_step_3"
-width_cm = 6.0
-height_cm = 25.5
-above_id = "arena_range"
-real = false
-
-[sub_resource type="Resource" id="part_arena_spice_shelf"]
-script = ExtResource("2_part")
-id = "arena_spice_shelf"
-width_cm = 42.0
-height_cm = 34.0
-above_id = "arena_range"
-real = false
-
-[sub_resource type="Resource" id="part_arena_range_cabinet"]
-script = ExtResource("2_part")
-id = "arena_range_cabinet"
-width_cm = 12.0
-height_cm = 150.0
+id = "boss_cabinet_right"
+width_cm = 70.0
+height_cm = 170.0
 above_id = ""
-real = false
+real = true
 
 [resource]
 script = ExtResource("1_def")
-floor_platform_id = "k4_floor"
-entry_platform_id = "k4_loft"
+floor_platform_id = "boss_floor"
 length_m = 45.0
 min_length_m = 43.0
 max_length_m = 47.0
-wall_platform_ids = Array[String](["arena_range_cabinet"])
-parts = Array[ExtResource("2_part")]([SubResource("part_arena_step_1"), SubResource("part_arena_step_2"), SubResource("part_arena_step_3"), SubResource("part_arena_range"), SubResource("part_arena_pan_rim_l"), SubResource("part_arena_pan_floor"), SubResource("part_arena_pan_rim_r"), SubResource("part_arena_burner"), SubResource("part_arena_spice_step_1"), SubResource("part_arena_spice_step_2"), SubResource("part_arena_spice_step_3"), SubResource("part_arena_spice_shelf"), SubResource("part_arena_range_cabinet")])
-range_id = "arena_range"
-pan_floor_id = "arena_pan_floor"
-pan_rim_ids = Array[String](["arena_pan_rim_l", "arena_pan_rim_r"])
-burner_id = "arena_burner"
-shelf_id = "arena_spice_shelf"
-pan_diameter_cm = 60.0
-floor_step_ids = Array[String](["arena_step_1", "arena_step_2", "arena_step_3"])
-shelf_step_ids = Array[String](["arena_spice_step_1", "arena_spice_step_2", "arena_spice_step_3"])
+catch_floor_platform_id = "k4_floor"
+loft_platform_id = "k4_loft"
+wall_platform_ids = Array[String](["boss_cabinet_left", "boss_cabinet_right"])
+parts = Array[ExtResource("2_part")]([SubResource("part_boss_cabinet_left"), SubResource("part_boss_cabinet_right")])
 tin_fixture_id = "arena_tin"
 lid_fixture_id = "arena_lid"
 blocked_flag = "burner_blocked"

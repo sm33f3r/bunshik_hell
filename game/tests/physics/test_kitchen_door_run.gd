@@ -77,6 +77,7 @@ func test_walk_to_the_door_press_w_arrive_in_the_kitchen_and_w_back() -> void:
 
 func test_the_kitchen_is_walled_at_both_ends() -> void:
 	await open_floor()
+	gs.set("manager_throw_played", true) # (3c-iii-b2a: the wall is at the catching area's end, where the manager's hand would catch him; it has its own suite)
 	await walk_to(door().global_position.x)
 	await press_w()
 	var lane: LayoutGeometryScript.Placed = plat("kitchen_room_floor")
@@ -85,7 +86,7 @@ func test_the_kitchen_is_walled_at_both_ends() -> void:
 	var wall: Node3D = null
 	for id: String in flow.builder.end_walls:
 		var node: Node3D = flow.builder.end_walls[id]
-		if id.begins_with("kitchen") and node != null and (wall == null or node.global_position.x > wall.global_position.x):
+		if id.begins_with("kitchen") and id != "kitchen_boss_arena" and node != null and (wall == null or node.global_position.x > wall.global_position.x):
 			wall = node
 	check(wall != null, "the kitchen has an end wall")
 	if wall == null:

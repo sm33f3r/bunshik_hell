@@ -430,6 +430,7 @@ func test_a_flick_from_behind_does_not_blind_it() -> void:
 
 func test_blind_it_does_not_chase_and_he_walks_through_it_unharmed_to_the_hole_and_drops_into_the_arena() -> void:
 	await open_k4()
+	gs.set("manager_throw_played", true) # (3c-iii-b2a: the manager's hand catches him in the hole; it has its own suite, here only the hole: the throw counts as played)
 	var r: RatScript = rat()
 	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
 	var lane: LayoutGeometryScript.Placed = plat("k4_floor")

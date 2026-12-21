@@ -104,6 +104,9 @@ var reached_checkpoints: Array[String] = []
 var session_respawn_id: String = ""
 var session_respawn_position: Vector3 = Vector3.ZERO
 var session_respawn_snapshot: Dictionary = {}
+## The manager's catch and throw (task 3c-iii-b2a) has played in THIS session: it never plays again, also not after a death in the boss arena. Never saved: after a
+## quit and Continue he starts at the pre-boss 찜기 and it plays again when he drops through the hole.
+var manager_throw_played: bool = false
 ## True after a --start-at to a debug-only checkpoint (CheckpointDef.debug_only): never written to disk, never persisted.
 var debug_only_start: bool = false
 ## Id of the map he is in ("map01", "test_room"; see MapCatalog). Saved.
@@ -171,6 +174,7 @@ func reset() -> void:
 	used_jjigi = []
 	debug_only_start = false
 	clear_session_respawn()
+	manager_throw_played = false
 	reached_checkpoints = []
 	current_map = ""
 	tutorial_done = false
@@ -720,6 +724,7 @@ func to_dict() -> Dictionary:
 ## Tolerant: unknown keys and unknown skill ids are ignored, wrong types fall back to defaults.
 func from_dict(data: Dictionary) -> void:
 	clear_session_respawn() # a loaded game starts at its saved respawn point, never at a session one
+	manager_throw_played = false # (and the throw is a thing of the session: it plays again from the 찜기)
 	hearts = clampi(_to_int(data.get("hearts"), START_HEARTS), 0, MAX_HEARTS)
 	sauce = clampi(_to_int(data.get("sauce"), START_SAUCE), 0, MAX_SAUCE)
 	sodium = clampi(_to_int(data.get("sodium"), START_SODIUM), 0, MAX_SODIUM)
