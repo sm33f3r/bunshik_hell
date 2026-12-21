@@ -195,14 +195,47 @@ func test_the_sniff_holds_him_still_and_the_hand_has_a_fist_of_about_ten_centime
 	Input.action_release("move_right")
 	Input.action_release("jump")
 	check(absf(player.global_position.x - at.x) < 0.01 and absf(player.global_position.y - at.y) < 0.5, "a held direction and a jump during the sniff move him nowhere (%.2f, %.2f)" % [player.global_position.x - at.x, player.global_position.y - at.y])
-	var fist: MeshInstance3D = hand().get_node("Hand/Fist") as MeshInstance3D
-	check(absf((fist.mesh as BoxMesh).size.x - 10.0 * 0.1745) < 0.02, "the fist is 10 cm x 17.45 = %.2f m wide" % (fist.mesh as BoxMesh).size.x)
+	var palm: MeshInstance3D = hand().get_node("Hand/Shoulder/Elbow/Wrist/Palm") as MeshInstance3D
+	check(absf(palm.scale.z * 2.0 - 10.0 * 0.1745) < 0.02, "the hand is 10 cm x 17.45 = %.2f m wide" % (palm.scale.z * 2.0))
 	check(hand().call("playing"), "the hand is playing")
 	hand().call("set_enabled", false)
 	var held: Vector3 = player.global_position
 	await frames(20)
 	check(player.global_position.distance_to(held) < 0.01, "switched off, it holds still")
 	hand().call("set_enabled", true)
+
+
+func test_the_arm_bends_through_the_throw_and_the_fist_is_closed_in_the_sniff_and_open_after_the_release() -> void:
+	await open_at(PREBOSS_START)
+	quiet_the_loft()
+	check(await walk_into_the_hole(), "caught: " + describe())
+	var def: Resource = hand().get("def")
+	var arm: Node3D = hand().call("arm")
+	var closed: float = float(def.pose("catch").finger_deg.x) * float(def.finger_curl_scale[1])
+	var open_limit: float = float(def.pose("swing").finger_deg.x) * float(def.finger_curl_scale[1]) + 5.0
+	check(await until_phase(HandScript.Phase.LIFT), "the lift")
+	check(arm.visible and float(arm.call("curl_deg")) > closed * 0.9, "the fingers snapped shut on him: %.0f of %.0f degrees" % [arm.call("curl_deg"), closed])
+	check(await until_phase(HandScript.Phase.SNIFF), "the sniff")
+	await frames(40)
+	check(hand().get("phase") == HandScript.Phase.SNIFF, "still sniffing")
+	check(float(arm.call("curl_deg")) > closed * 0.9, "the fist is closed in the sniff: %.0f of %.0f degrees" % [arm.call("curl_deg"), closed])
+	check(float(arm.get("elbow_deg")) > float(def.pose("catch").elbow_deg) + 30.0, "the elbow is bent in the sniff: %.0f degrees" % arm.get("elbow_deg"))
+	# The wind-up's end (the swing's first frame) and the release (the flight's first frame).
+	check(await until_phase(HandScript.Phase.SWING), "the swing")
+	var elbow_windup: float = arm.get("elbow_deg")
+	var shoulder_windup: float = arm.get("shoulder_deg")
+	check(await until_phase(HandScript.Phase.FLIGHT), "the flight (the release)")
+	var elbow_release: float = arm.get("elbow_deg")
+	var shoulder_release: float = arm.get("shoulder_deg")
+	var asked: float = float(def.pose("windup").elbow_deg) - float(def.pose("swing").elbow_deg)
+	check(elbow_windup > 90.0, "the elbow is bent back past 90 degrees at the wind-up: %.0f" % elbow_windup)
+	check(elbow_windup - elbow_release >= asked - 8.0, "the elbow went from %.0f to %.0f degrees: it bent by %.0f, the poses ask %.0f" % [elbow_windup, elbow_release, elbow_windup - elbow_release, asked])
+	check(shoulder_release - shoulder_windup >= float(def.pose("swing").shoulder_deg) - float(def.pose("windup").shoulder_deg) - 8.0, "the shoulder snapped forward: %.0f to %.0f" % [shoulder_windup, shoulder_release])
+	check(float(arm.call("curl_deg")) < open_limit, "the fingers are open at the release: %.0f degrees" % arm.call("curl_deg"))
+	await frames(10)
+	check(float(arm.call("curl_deg")) < open_limit and arm.visible, "and still open after it: %.0f degrees" % arm.call("curl_deg"))
+	check(await until_phase(HandScript.Phase.DONE, 1500), "the throw plays out")
+	check(not arm.visible, "the arm has withdrawn out of the picture")
 
 
 func test_a_paused_world_freezes_the_catch_and_the_throw() -> void:

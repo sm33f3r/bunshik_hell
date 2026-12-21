@@ -2,15 +2,99 @@
 
 [ext_resource type="Script" path="res://hazards/manager_throw_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://hazards/manager_throw_clutter_def.gd" id="2_clutter"]
+[ext_resource type="Script" path="res://hazards/manager_pose_def.gd" id="3_pose"]
 
-; Task 3c-iii-b2a: the manager's catch and throw (hazards/manager_throw_def.gd, hazards/manager_hand.gd). Every number is 🟡 until a playtest, except the real sizes 🔍:
-; a real fist is about 10 cm wide (1.745 m here), his wrist 8 cm across, the clutter pieces below (a shelf board 120 x 3 cm, a stockpot 25 x 18 cm, a crate 40 x 30 cm),
-; all real centimetres times 17.45 game m per real m. The visible arm length (130 cm) is a gray-box stand-in: it runs off the screen. The clutter is a picture only
-; (no collider), behind the character lane: x is metres from the loft's right end, y real centimetres over the catching floor. Rows of shelf boards with a pot or a crate each,
-; from the floor up to 165 cm (28.8 m): the flight passes over them (16 to 32 m over the floor).
-; The catch: he is caught 18 m over the catching floor (the fall from the loft is 30 m); the fist comes in from 30 m to his left in 0.3 s, lifts him 8 m in 0.9 s, holds
-; the sniff 1.5 s, winds up 0.5 s (6 m back, 3 m up) and swings 0.2 s. The throw: 130 m across in 2.0 s, 6 m over its straight line, ending 14 m under the release height.
-; Then the picture cuts to the boss arena: he lands at 12 m from its left end, coming down the last 4 m.
+; Task 3c-iii-b2a: the manager's catch and throw (hazards/manager_throw_def.gd, hazards/manager_hand.gd); b2a-fix: a jointed arm (hazards/manager_arm.gd, poses hazards/manager_pose_def.gd).
+; Every number is 🟡 until a playtest, except the real sizes 🔍, all real centimetres times 17.45 game m per real m: the arm (upper arm 30 cm long and 14 across, forearm 27 long and 11
+; across, the hand 19 long = palm 10.4 + middle finger 8.6, 10 wide, 3.2 thick, fingers 2.2 across, thumb 2.6 across), the clutter pieces below (a shelf board 120 x 3 cm, a stockpot
+; 25 x 18 cm, a crate 40 x 30 cm). The clutter is a picture only (no collider), behind the character lane: x is metres from the loft's right end, y real centimetres over the catching
+; floor. Rows of shelf boards with a pot or a crate each, from the floor up to 165 cm (28.8 m): the flight passes over them (16 to 32 m over the floor).
+; The catch: he is caught 18 m over the catching floor (the fall from the loft is 30 m); the open hand comes in from 30 m to his left in 0.3 s (the fingers snap shut in its last quarter),
+; lifts him 8 m in 0.9 s, holds the sniff 1.5 s (the wrist tips +-10 degrees twice), winds up 0.5 s (6 m back, 3 m up) and swings 0.2 s (the fingers open in its last fifth). The throw:
+; 130 m across in 2.0 s, 6 m over its straight line, ending 14 m under the release height. Then the picture cuts to the boss arena: he lands at 12 m from its left end, coming down the last 4 m.
+; Poses (degrees, front view, counter-clockwise positive, 0 = pointing right; the shoulder is the upper arm's direction, elbow/wrist/fingers are bends): reach (open hand, wrist cocked up),
+; catch (fist closed), lift (elbow bent, fist toward the face), sniff (fist close), windup (elbow 115 = bent back past 90, wrist cocked back, shoulder rotated back), swing (shoulder and
+; elbow snapped forward, wrist flicked, fingers open at release), follow (arm extended past the release), retreat (withdrawn). Each is the pose at the END of its phase.
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("3_pose")
+id = "reach"
+shoulder_deg = -8
+elbow_deg = 12
+wrist_deg = 35
+finger_deg = Vector3(8, 6, 3)
+thumb_deg = Vector2(10, 6)
+finger_start = 0.0
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("3_pose")
+id = "catch"
+shoulder_deg = -8
+elbow_deg = 14
+wrist_deg = 28
+finger_deg = Vector3(82, 98, 68)
+thumb_deg = Vector2(38, 46)
+finger_start = 0.75
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("3_pose")
+id = "lift"
+shoulder_deg = 20
+elbow_deg = 70
+wrist_deg = 25
+finger_deg = Vector3(82, 98, 68)
+thumb_deg = Vector2(38, 46)
+finger_start = 0.0
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("3_pose")
+id = "sniff"
+shoulder_deg = 30
+elbow_deg = 85
+wrist_deg = 5
+finger_deg = Vector3(82, 98, 68)
+thumb_deg = Vector2(38, 46)
+finger_start = 0.0
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("3_pose")
+id = "windup"
+shoulder_deg = -20
+elbow_deg = 115
+wrist_deg = 35
+finger_deg = Vector3(82, 98, 68)
+thumb_deg = Vector2(38, 46)
+finger_start = 0.0
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("3_pose")
+id = "swing"
+shoulder_deg = 45
+elbow_deg = 15
+wrist_deg = -40
+finger_deg = Vector3(6, 4, 2)
+thumb_deg = Vector2(8, 4)
+finger_start = 0.8
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("3_pose")
+id = "follow"
+shoulder_deg = 55
+elbow_deg = 2
+wrist_deg = -55
+finger_deg = Vector3(0, 0, 0)
+thumb_deg = Vector2(0, 0)
+finger_start = 0.0
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("3_pose")
+id = "retreat"
+shoulder_deg = 10
+elbow_deg = 50
+wrist_deg = -10
+finger_deg = Vector3(20, 25, 12)
+thumb_deg = Vector2(15, 15)
+finger_start = 0.0
 
 [sub_resource type="Resource" id="c1"]
 script = ExtResource("2_clutter")
@@ -379,11 +463,30 @@ loft_platform_id = "k4_loft"
 catch_height_m = 18.0
 enter_from_m = 30.0
 enter_s = 0.3
+upper_arm_cm = 30.0
+upper_arm_width_cm = 14.0
+forearm_length_cm = 27.0
+forearm_width_cm = 11.0
 fist_width_cm = 10.0
-fist_height_cm = 9.0
-forearm_width_cm = 8.0
-forearm_length_cm = 130.0
+palm_length_cm = 10.4
+palm_thickness_cm = 3.2
+finger_length_cm = PackedFloat32Array(8, 8.6, 8, 6.6)
+finger_curl_scale = PackedFloat32Array(0.95, 1, 1, 1.08)
+phalanx_fractions = Vector3(0.46, 0.3, 0.24)
+finger_width_cm = 2.2
+thumb_length_cm = Vector2(3.6, 3)
+thumb_width_cm = 2.6
+thumb_base_deg = 25.0
+grip_cm = Vector2(8, 3.3)
+sleeve_width_scale = 1.25
+sleeve_fraction = 0.8
 hand_front_m = 1.0
+skin_color = Color(0.96, 0.72, 0.64, 1)
+finger_darken = 0.06
+sleeve_color = Color(0.28, 0.3, 0.36, 1)
+sniff_wrist_tip_deg = 10.0
+follow_s = 0.15
+poses = Array[ExtResource("3_pose")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8")])
 lift_m = 8.0
 lift_s = 0.9
 sniff_s = 1.5

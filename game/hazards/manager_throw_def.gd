@@ -2,9 +2,17 @@ extends Resource
 ## The manager's catch and throw (task 3c-iii-b2a), as data: his fist catches the 떡 in the fall through the loft rat's hole, lifts him, sniffs him, winds up and
 ## throws him far over the kitchen clutter; the picture then cuts to the boss arena, where he lands at a fixed point and gets his input back.
 ## Real sizes are 🔍 real centimetres times the world scale (17.45 game m per real m); every other number is 🟡 until a playtest.
-## Data: data/arena/manager_throw.tres. The hand is hazards/manager_hand.gd.
+## Data: data/arena/manager_throw.tres. The hand is hazards/manager_hand.gd; its jointed arm is hazards/manager_arm.gd.
 
 const ClutterDefScript := preload("res://hazards/manager_throw_clutter_def.gd")
+const PoseDefScript := preload("res://hazards/manager_pose_def.gd")
+
+## The pose ids the arm needs, and the pose it blends from and into during each phase (a pose is the arm at the END of its phase; reach is the start of the catch).
+const POSE_IDS: Array[String] = ["reach", "catch", "lift", "sniff", "windup", "swing", "follow", "retreat"]
+const PHASE_POSES: Dictionary = {
+	"enter": ["reach", "catch"], "lift": ["catch", "lift"], "sniff": ["lift", "sniff"], "windup": ["sniff", "windup"],
+	"swing": ["windup", "swing"], "follow": ["swing", "follow"], "retreat": ["follow", "retreat"],
+}
 
 @export_group("The catch")
 ## The platform the hole is over and the floor below it (the catching area), and the loft whose right end the hole is behind.
@@ -16,16 +24,45 @@ const ClutterDefScript := preload("res://hazards/manager_throw_clutter_def.gd")
 @export var enter_from_m: float = 30.0
 @export var enter_s: float = 0.3
 
-@export_group("The hand")
-## A real fist is about 10 cm wide 🔍; its height and the forearm's width are real too 🔍 (a wrist 8 cm across). The arm's visible length is a gray-box
-## stand-in 🟡: it runs off the screen. The hand stands this far in front of the lane (metres 🟡) so it is seen over the loft's block.
+@export_group("The hand and arm (real sizes 🔍, centimetres)")
+## A fat old man's arm, a chain of joints: shoulder (off the picture) -> upper arm -> elbow -> forearm -> wrist -> hand. Real sizes 🔍 times 17.45 game m per real m:
+## upper arm about 30 cm long and 14 across, forearm about 27 long and 11 across, the hand about 19 long (the palm 10.4 plus the middle finger 8.6) and 10 wide.
+@export var upper_arm_cm: float = 30.0
+@export var upper_arm_width_cm: float = 14.0
+@export var forearm_length_cm: float = 27.0
+@export var forearm_width_cm: float = 11.0
+## The palm: width (kept as `fist_width_cm`, the b2a check: about 10 cm 🔍), length and thickness.
 @export var fist_width_cm: float = 10.0
-@export var fist_height_cm: float = 9.0
-@export var forearm_width_cm: float = 8.0
-@export var forearm_length_cm: float = 130.0
+@export var palm_length_cm: float = 10.4
+@export var palm_thickness_cm: float = 3.2
+## Four fingers (index, middle, ring, little): each is three bones with a joint between (a base knuckle, a middle and a tip joint), as long as listed here (joint to
+## tip), split by `phalanx_fractions`, as thick as `finger_width_cm`. Each finger's curl is the pose's finger angles times its entry in `finger_curl_scale`.
+@export var finger_length_cm: PackedFloat32Array = PackedFloat32Array([8.0, 8.6, 8.0, 6.6])
+@export var finger_curl_scale: PackedFloat32Array = PackedFloat32Array([0.95, 1.0, 1.0, 1.08])
+@export var phalanx_fractions: Vector3 = Vector3(0.46, 0.30, 0.24)
+@export var finger_width_cm: float = 2.2
+## The thumb: two bones (base, tip) with two joints, on the side facing the picture; it starts `thumb_base_deg` toward the palm side.
+@export var thumb_length_cm: Vector2 = Vector2(3.6, 3.0)
+@export var thumb_width_cm: float = 2.6
+@export var thumb_base_deg: float = 25.0
+## Where the 떡 is held, in the wrist's frame: along the palm and over it (cm 🟡), inside the curled fingers. The shoulder follows so this point keeps the b2a path.
+@export var grip_cm: Vector2 = Vector2(8.0, 3.3)
+## The sleeve over the upper arm: how much fatter than the arm and how much of its length 🟡.
+@export var sleeve_width_scale: float = 1.25
+@export var sleeve_fraction: float = 0.8
+## The hand stands this far in front of the lane (metres 🟡) so it is seen over the loft's block.
 @export var hand_front_m: float = 1.0
-@export var skin_color: Color = Color(0.86, 0.66, 0.52, 1)
+## A skin tone apart from the kitchen clutter (pots gray, crates and shelves brown) 🟡; the fingers are this much darker (0..1).
+@export var skin_color: Color = Color(0.96, 0.72, 0.64, 1)
+@export var finger_darken: float = 0.06
 @export var sleeve_color: Color = Color(0.28, 0.30, 0.36, 1)
+
+@export_group("Poses 🟡 (angles in manager_pose_def.gd)")
+## The wrist tips him back and forth by this much (degrees) twice during the sniff, and the arm goes on from the swing into the follow-through in this long (seconds).
+@export var sniff_wrist_tip_deg: float = 10.0
+@export var follow_s: float = 0.15
+## One pose for each of: reach, catch, lift, sniff, windup, swing, follow, retreat.
+@export var poses: Array[PoseDefScript] = []
 
 @export_group("Lift, sniff and throw (seconds and metres 🟡)")
 @export var lift_m: float = 8.0
@@ -67,6 +104,14 @@ const ClutterDefScript := preload("res://hazards/manager_throw_clutter_def.gd")
 func arc(u: float) -> Vector2:
 	var t: float = clampf(u, 0.0, 1.0)
 	return Vector2(throw_distance_m * t, 4.0 * throw_peak_m * t * (1.0 - t) + throw_end_dy_m * t)
+
+
+## The pose with this id (null = none in the data).
+func pose(pose_id: String) -> PoseDefScript:
+	for entry: PoseDefScript in poses:
+		if entry != null and entry.id == pose_id:
+			return entry
+	return null
 
 
 ## The whole catch and throw, seconds from the catch to the cut.
