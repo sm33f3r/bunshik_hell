@@ -1,0 +1,100 @@
+extends Resource
+## The boss's gray-box stand-in (task 3c-iii-b2b-2), as data: what rises out of the pan after the manager's throw, what stands in its place once the boss is beaten, and the
+## placeholder cutscenes around them. Real sizes are marked (real) and are real centimetres times the world scale (17.45 game m per real m); every other number is a guess
+## until a playtest. A real cutscene later replaces the placeholders by cutscene id: the two CutsceneDefs below carry the ids ("boss_emerge", "delivery").
+## Data: data/arena/boss_stand_in.tres. Pieces: hazards/boss_stand_in.gd (the mass), hazards/boss_defeated.gd (crust, spill, zone), cutscenes/placeholder_card.gd (the card).
+
+const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
+
+@export_group("Cutscenes (swappable by id)")
+## The emerge: its duration is the whole placeholder (the heave first, then the rise); its label shows during it.
+@export var emerge_cutscene: CutsceneDefScript
+## The delivery after the boss: a black card for its duration, then the scene below.
+@export var delivery_cutscene: CutsceneDefScript
+
+@export_group("The emerge")
+## The sauce heaves and bubbles faster for this long before the mass rises; it goes on during the rise.
+@export var heave_s: float = 1.0
+## Bubbles pop this many times faster at the height of it, and the sauce's surface swells and sinks by `heave_cm` (real cm) `heave_hz` times a second.
+@export var bubble_speedup: float = 4.0
+@export var heave_cm: float = 1.5
+@export var heave_hz: float = 2.5
+## The camera holds on the mass at this follow speed (the hand's flight uses 14).
+@export var camera_follow_speed: float = 4.0
+@export var label_font_size: int = 44
+## The rise starts at this fraction of the mass's size (height and width).
+@export var rise_start_height: float = 0.04
+@export var rise_start_width: float = 0.8
+
+@export_group("The mass (a huge sagging slug that fills the pan)")
+## Its top is this far over the pan's rim (real cm).
+@export var rise_above_rim_cm: float = 45.0
+## The head is a second, higher lump: its centre is this fraction of the body's half width from the middle (negative = toward the player's side, left), as wide as this
+## fraction of it, and the body is this fraction as high as the head.
+@export var head_offset_frac: float = -0.28
+@export var head_width_frac: float = 0.55
+@export var body_height_frac: float = 0.6
+## Its sag: lips of it hang over each rim, this far out and this far down (real cm).
+@export var overhang_cm: float = 5.0
+@export var sag_cm: float = 5.0
+## Half of its depth, as a fraction of the character lane's depth.
+@export var depth_frac: float = 0.45
+## The scatter of the pieces is made from this seed (the same every time).
+@export var piece_seed: int = 11
+
+@export_group("Its pieces (real sizes, real cm)")
+## Ramen-style strands: a cut strand of the noodle is 20 cm (real) long and 0.2 cm across.
+@export var strand_count: int = 120
+@export var strand_length_cm: float = 20.0
+@export var strand_diameter_cm: float = 0.2
+## Rice cakes: 5 cm long and 1.5 cm across (real).
+@export var tteok_count: int = 64
+@export var tteok_length_cm: float = 5.0
+@export var tteok_diameter_cm: float = 1.5
+## Melted cheese drapes: a flat tongue this wide and long (a guess, real cm), this thick as a fraction of the width.
+@export var cheese_count: int = 7
+@export var cheese_width_cm: float = 6.0
+@export var cheese_length_cm: float = 22.0
+@export var cheese_thickness_frac: float = 0.35
+## The eyes: each is half a boiled egg, cut face out: the face is 4 cm wide and 5.5 cm tall (real), half an egg deep (2 cm), the yolk 2.2 by 2.6 cm. They sit this far apart (real cm)
+## on the head, at this fraction of the head's height.
+@export var egg_face_cm: Vector2 = Vector2(4.0, 5.5)
+@export var egg_depth_cm: float = 2.0
+@export var yolk_cm: Vector2 = Vector2(2.2, 2.6)
+@export var eye_gap_cm: float = 20.0
+@export var eye_height_frac: float = 0.62
+
+@export_group("Colours")
+@export var core_color: Color = Color(0.62, 0.20, 0.10, 1)
+@export var strand_color: Color = Color(0.93, 0.82, 0.45, 1)
+@export var tteok_color: Color = Color(0.96, 0.86, 0.78, 1)
+@export var cheese_color: Color = Color(0.99, 0.78, 0.14, 1)
+@export var egg_white_color: Color = Color(0.98, 0.97, 0.92, 1)
+@export var yolk_color: Color = Color(0.98, 0.70, 0.08, 1)
+
+@export_group("The defeated placeholder")
+## A cracked cheese crust in the pan: this many plates, this thick (real cm), with cracks this wide, each tilted by up to this many degrees.
+@export var crust_color: Color = Color(0.90, 0.68, 0.20, 1)
+@export var crust_piece_count: int = 7
+@export var crust_thickness_cm: float = 0.6
+@export var crack_gap_cm: float = 1.0
+@export var crust_tilt_deg: float = 7.0
+## Loose rice cakes lie on the counter beside the pan (real size: tteok_length_cm and tteok_diameter_cm). The spill runs from this far left of the seam between the counter
+## and the range (on the counter) to this far right of it (on the range's flat top, short of the pan), real cm.
+@export var spill_count: int = 16
+@export var spill_left_of_seam_cm: float = 2.0
+@export var spill_right_of_seam_cm: float = 12.0
+## The trigger over the spill: his feet within this height over the surface (metres) and anywhere along the spill.
+@export var spill_zone_height_m: float = 3.0
+
+@export_group("The delivery card")
+## The black fade before the card, in seconds.
+@export var card_fade_s: float = 0.6
+@export var card_font_size: int = 64
+## Where the game goes after the card ("" = the scene the game boots into: there is no title screen yet).
+@export var delivery_scene_path: String = ""
+
+
+## The rise's length: the cutscene's duration less the heave.
+func rise_s() -> float:
+	return maxf(emerge_cutscene.duration_s - heave_s, 0.1) if emerge_cutscene != null else 3.0

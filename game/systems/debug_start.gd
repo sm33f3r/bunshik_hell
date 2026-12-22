@@ -6,6 +6,8 @@ extends RefCounted
 ##   --screenshot=<out.png>              with --start-at: waits a few frames, saves the main viewport to
 ##                                       the file and quits (needs a real window, not --headless)
 ## e.g. godot --path game -- --start-at=kitchen_front_start --screenshot=user://shot.png
+##   --boss-defeated                     the boss counts as beaten from the start (GameState.boss_defeated)
+##   --play-emerge                       the boss's emerge placeholder plays once in the arena, also from a debug start
 ## They act once per run: loading the map again later (debug key 0) does not start over.
 
 const GameStateScript := preload("res://systems/game_state.gd")
@@ -17,7 +19,11 @@ const START_PREFIX: String = "--start-at="
 const SCREENSHOT_PREFIX: String = "--screenshot="
 const SCREENSHOT_WAIT_FRAMES: int = 30
 
+const BOSS_DEFEATED_ARG: String = "--boss-defeated"
+const PLAY_EMERGE_ARG: String = "--play-emerge"
+
 static var _taken: bool = false
+static var _flags_taken: bool = false
 
 
 ## Every id --start-at accepts, in the layout's order.
@@ -63,6 +69,32 @@ static func take_request(layout: MapLayoutScript) -> Dictionary:
 		return {"id": "", "screenshot": "", "error": ""}
 	_taken = true
 	return parse(OS.get_cmdline_user_args(), layout, OS.is_debug_build())
+
+
+## {"boss_defeated", "play_emerge"} from the user arguments (both false in a release build).
+static func flags(args: PackedStringArray, debug_build: bool) -> Dictionary:
+	var out: Dictionary = {"boss_defeated": false, "play_emerge": false}
+	if not debug_build:
+		return out
+	out["boss_defeated"] = args.has(BOSS_DEFEATED_ARG)
+	out["play_emerge"] = args.has(PLAY_EMERGE_ARG)
+	return out
+
+
+## The flags of this run, once: later calls get none.
+static func take_flags() -> Dictionary:
+	if _flags_taken:
+		return {"boss_defeated": false, "play_emerge": false}
+	_flags_taken = true
+	return flags(OS.get_cmdline_user_args(), OS.is_debug_build())
+
+
+## Sets the session-only state the flags ask for (after `apply`, which resets the state).
+static func apply_flags(state: GameStateScript, given: Dictionary) -> void:
+	if bool(given.get("boss_defeated", false)):
+		state.boss_defeated = true
+	if bool(given.get("play_emerge", false)):
+		state.debug_play_emerge = true
 
 
 ## Resets `state` to a new game whose respawn point is `id` (a known one). `flow` is the set-up MapFlow.

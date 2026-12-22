@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CutsceneDef" format=3]
+
+[ext_resource type="Script" path="res://cutscenes/cutscene_def.gd" id="1_def"]
+
+; Task 3c-iii-b2b-2: the boss's emerge placeholder (hazards/kitchen_arena.gd, data/arena/boss_stand_in.tres). 4 s in all 🟡: 1 s of heaving sauce, then about 3 s of rising.
+; A real cutscene replaces it by this id.
+
+[resource]
+script = ExtResource("1_def")
+id = "boss_emerge"
+duration_s = 4.0
+skip_guard_s = 0.25
+placeholder_label = "[boss emerge cutscene]"

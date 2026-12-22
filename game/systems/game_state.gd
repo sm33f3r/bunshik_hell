@@ -107,6 +107,12 @@ var session_respawn_snapshot: Dictionary = {}
 ## The manager's catch and throw (task 3c-iii-b2a) has played in THIS session: it never plays again, also not after a death in the boss arena. Never saved: after a
 ## quit and Continue he starts at the pre-boss 찜기 and it plays again when he drops through the hole.
 var manager_throw_played: bool = false
+## The boss's emerge placeholder (task 3c-iii-b2b-2) has played in THIS session: never again, also not after a death in the arena. Never saved (like the throw).
+var boss_emerge_played: bool = false
+## The boss is beaten (this session only for now, never saved): the arena shows its defeated placeholder and the spill's trigger zone is armed. 3d sets it; the debug option --boss-defeated sets it at the start.
+var boss_defeated: bool = false
+## DEBUG ONLY (--play-emerge): the emerge plays once in the arena also from a debug start. Never saved.
+var debug_play_emerge: bool = false
 ## True after a --start-at to a debug-only checkpoint (CheckpointDef.debug_only): never written to disk, never persisted.
 var debug_only_start: bool = false
 ## Id of the map he is in ("map01", "test_room"; see MapCatalog). Saved.
@@ -175,6 +181,9 @@ func reset() -> void:
 	debug_only_start = false
 	clear_session_respawn()
 	manager_throw_played = false
+	boss_emerge_played = false
+	boss_defeated = false
+	debug_play_emerge = false
 	reached_checkpoints = []
 	current_map = ""
 	tutorial_done = false
@@ -725,6 +734,9 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	clear_session_respawn() # a loaded game starts at its saved respawn point, never at a session one
 	manager_throw_played = false # (and the throw is a thing of the session: it plays again from the 찜기)
+	boss_emerge_played = false # (so does what follows it; the boss is not beaten in a new session)
+	boss_defeated = false
+	debug_play_emerge = false
 	hearts = clampi(_to_int(data.get("hearts"), START_HEARTS), 0, MAX_HEARTS)
 	sauce = clampi(_to_int(data.get("sauce"), START_SAUCE), 0, MAX_SAUCE)
 	sodium = clampi(_to_int(data.get("sodium"), START_SODIUM), 0, MAX_SODIUM)

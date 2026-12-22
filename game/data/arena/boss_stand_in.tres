@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/boss_stand_in_def.gd" id="1_def"]
+[ext_resource type="Resource" path="res://data/cutscenes/boss_emerge.tres" id="2_emerge"]
+[ext_resource type="Resource" path="res://data/cutscenes/delivery.tres" id="3_delivery"]
+
+; Task 3c-iii-b2b-2: the boss's gray-box stand-in and its placeholder cutscenes (hazards/boss_stand_in_def.gd explains every field). Real sizes (real cm x 17.45 game m per real m):
+; strand 20 x 0.2 cm, rice cake 5 x 1.5 cm, egg half 4 x 5.5 cm (2 cm deep), yolk 2.2 x 2.6 cm. Everything else is a guess until a playtest: the mass rises 45 cm over the pan's rim.
+
+[resource]
+script = ExtResource("1_def")
+emerge_cutscene = ExtResource("2_emerge")
+delivery_cutscene = ExtResource("3_delivery")

@@ -43,6 +43,9 @@ var game_state: GameStateScript
 ## Everything after the prologue (see MapFlow).
 var flow: MapFlowScript
 
+## A node the camera follows instead of him while a scene holds on something (the boss's emerge); null = him.
+var camera_focus: Node3D = null
+
 var _ticks: int = 0
 var _squirm: float = 0.0
 var _squirm_phase: float = 0.0
@@ -112,6 +115,7 @@ func _ready() -> void:
 	elif debug["id"] != "":
 		DebugStartScript.apply(game_state, flow, debug["id"])
 		game_state.current_map = MAP_ID
+	DebugStartScript.apply_flags(game_state, DebugStartScript.take_flags()) # --boss-defeated / --play-emerge (debug builds)
 	director.begin()
 	if director.state == DirectorScript.State.COMPLETE:
 		# Loaded after the prologue was done: no stabbing, the way on is open.
@@ -295,7 +299,7 @@ func _update_camera(delta: float) -> void:
 			camera.basis = camera.basis.slerp(Basis.IDENTITY, blend)
 			_shake(delta)
 		_:
-			camera.set("target", player)
+			camera.set("target", camera_focus if is_instance_valid(camera_focus) else player)
 			camera.basis = camera.basis.slerp(Basis.IDENTITY, blend)
 			camera.h_offset = 0.0
 			camera.v_offset = 0.0

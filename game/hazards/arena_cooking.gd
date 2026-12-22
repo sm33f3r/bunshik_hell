@@ -15,6 +15,9 @@ var spare_lit: bool = true
 ## How many bubbles have popped (a bubble's cycle ended), and the picture's clock (seconds the world has run).
 var pops: int = 0
 var clock_s: float = 0.0
+## The sauce is stirred up (task 3c-iii-b2b-2, the boss's emerge): 0 = as usual, 1 = bubbling `speedup` times as fast with its surface heaving. The bubbles run on their own clock.
+var agitation: float = 0.0
+var bubble_clock_s: float = 0.0
 
 var _flames: Dictionary = {} # burner id -> Array[MeshInstance3D]
 var _flame_base_h: float = 0.0
@@ -26,6 +29,11 @@ var _bubble_x: Array[float] = []
 var _puffs: Array[MeshInstance3D] = []
 var _puff_x: Array[float] = []
 var _sauce_top: float = 0.0
+var _sauce_base_y: float = 0.0
+var _sauce_depth: float = 0.0
+var _speedup: float = 1.0
+var _heave_m: float = 0.0
+var _heave_hz: float = 0.0
 var _plate: MeshInstance3D = null
 
 
@@ -79,6 +87,8 @@ func build(builder: Node) -> void:
 	var base_top: float = float(base.get("top"))
 	var depth_m: float = def.sauce_depth_cm * m_per_cm
 	_sauce_top = base_top + depth_m
+	_sauce_base_y = base_top
+	_sauce_depth = depth_m
 	_sauce = _box("Sauce", Vector3(base_right - base_left, depth_m, depth * 0.96), def.sauce_color, false, Vector3((base_left + base_right) * 0.5, base_top + depth_m * 0.5, 0.0))
 	# Bubbles on its surface, staggered; steam rising from it.
 	var span: float = base_right - base_left
@@ -115,6 +125,17 @@ func set_enabled(on: bool) -> void:
 	enabled = on
 
 
+## Stirs the sauce up (a = 0..1): bubbles pop `speedup` times as fast at a = 1 and the surface swells and sinks by `heave_m` `heave_hz` times a second.
+func set_agitation(a: float, speedup: float = 1.0, heave_m: float = 0.0, heave_hz: float = 0.0) -> void:
+	agitation = clampf(a, 0.0, 1.0)
+	_speedup = speedup
+	_heave_m = heave_m
+	_heave_hz = heave_hz
+	if agitation <= 0.0 and _sauce != null:
+		_sauce.scale.y = 1.0
+		_sauce.position.y = _sauce_base_y + _sauce_depth * 0.5
+
+
 ## The spare burner's glow (flames and light) is on or off; the pan's stays as it is.
 func set_spare_lit(on: bool) -> void:
 	spare_lit = on
@@ -131,6 +152,11 @@ func advance(delta: float) -> void:
 	if def == null:
 		return
 	clock_s += delta
+	bubble_clock_s += delta * (1.0 + agitation * (_speedup - 1.0))
+	if agitation > 0.0 and _sauce != null and _sauce_depth > 0.0:
+		var swell: float = _heave_m * agitation * (0.5 + 0.5 * sin(clock_s * _heave_hz * TAU))
+		_sauce.scale.y = 1.0 + swell / _sauce_depth
+		_sauce.position.y = _sauce_base_y + _sauce_depth * _sauce.scale.y * 0.5
 	_apply_lit()
 	for id: String in _flames:
 		var list: Array = _flames[id]
@@ -163,7 +189,7 @@ func _apply_lit() -> void:
 func _step_bubble(i: int) -> void:
 	var bubble: MeshInstance3D = _bubbles[i]
 	var offset: float = def.bubble_period_s * float(i) / float(_bubbles.size())
-	var t: float = clock_s + offset
+	var t: float = bubble_clock_s + offset
 	var cycle: int = floori(t / def.bubble_period_s)
 	if cycle > _bubble_cycle[i]:
 		pops += cycle - _bubble_cycle[i]

@@ -7,6 +7,10 @@ extends "res://tests/map1_base.gd"
 ## shaft afterwards falls to the floor). A save after the throw still holds the pre-boss 찜기 (a quit and Continue starts there, and the catch plays again); the debug start
 ## in the arena skips the catch. The map is opened on a --start-at state; a teleport only sets a test up (never mid-run). Cleanup: the room, the music and every sound, the
 ## held buttons, the temporary save.
+## Task 3c-iii-b2b-2: after the landing (a real run, not a debug start) the boss's emerge placeholder plays once: input is ignored while the sauce heaves and the stand-in rises (camera
+## on it), then returns; the stand-in stays in the pan, solid (a death rebuilds it there, with no second emerge). --play-emerge plays it from a debug start. With the boss beaten
+## (--boss-defeated) a crust and loose rice cakes replace it, and walking into the spill asks for the cutscene "delivery" once: input locks, a black card shows 3 s, the game leaves for
+## the boot scene; unarmed the zone does nothing.
 
 const DebugStartScript := preload("res://systems/debug_start.gd")
 const HandScript := preload("res://hazards/manager_hand.gd")
@@ -59,7 +63,7 @@ func open_map() -> void:
 
 
 ## The map on a --start-at state (debug-only, so nothing is saved unless `real_run`), the seed fixed.
-func open_at(start_id: String, real_run: bool = false) -> void:
+func open_at(start_id: String, real_run: bool = false, defeated: bool = false) -> void:
 	use_temp_saves()
 	gs = tree.root.get_node("GameState")
 	gs.call("reset")
@@ -67,6 +71,8 @@ func open_at(start_id: String, real_run: bool = false) -> void:
 	await open_map()
 	DebugStartScript.apply(gs, flow, start_id)
 	gs.set("game_seed", SEED)
+	if defeated:
+		DebugStartScript.apply_flags(gs, {"boss_defeated": true}) # what --boss-defeated does after the start
 	room.queue_free()
 	await tree.process_frame
 	await open_map()
@@ -455,6 +461,7 @@ func test_a_save_after_the_throw_still_holds_the_steamer_and_a_load_starts_there
 	quiet_the_loft()
 	check(await walk_into_the_hole(), "the hand catches him")
 	check(await until_phase(HandScript.Phase.DONE, 1500), "the throw plays out")
+	await until(func() -> bool: return not arena().get("emerging"), 600) # (a real run: the boss's emerge follows the landing; see its own tests)
 	await until(func() -> bool: return in_the_boss_arena(), 120)
 	check(in_the_boss_arena(), "he is in the boss arena: " + describe())
 	check_eq(gs.get("checkpoint_id"), PREBOSS_ID, "the saved respawn point did not move")
@@ -603,3 +610,248 @@ func test_a_death_in_the_arena_puts_him_on_the_counter_and_resets_the_tin_the_li
 
 func hand_played_again() -> bool:
 	return hand() != null and hand().get("phase") != HandScript.Phase.IDLE
+
+
+# --- The boss's emerge and the post-defeat trigger (task 3c-iii-b2b-2) ------------------------------------------------
+
+func arena() -> Node:
+	return tree.get_first_node_in_group("kitchen_arena")
+
+
+## Records every cutscene id the arena asks for.
+func record_requests(node: Node) -> Array[String]:
+	var asked: Array[String] = []
+	node.connect("cutscene_requested", func(id: String) -> void: asked.append(id))
+	return asked
+
+
+## Real input: he walks right, jumping whenever he is stopped, until x is at least `to` (or something locks him: the spill's trigger).
+func walk_right_hopping(to: float, max_frames: int = 900) -> bool:
+	var last_x: float = player.global_position.x
+	var still: int = 0
+	var jumped: int = -100
+	Input.action_press("move_right")
+	for i: int in max_frames:
+		await tree.physics_frame
+		if player.global_position.x >= to or player.get("controlled"):
+			Input.action_release("move_right")
+			Input.action_release("jump")
+			return true
+		still = still + 1 if absf(player.global_position.x - last_x) < 0.01 else 0
+		last_x = player.global_position.x
+		if i - jumped == 26:
+			Input.action_release("jump")
+		if still > 6 and player.get("grounded") and i - jumped > 30:
+			Input.action_press("jump")
+			jumped = i
+	Input.action_release("move_right")
+	Input.action_release("jump")
+	return false
+
+
+## Holds every button for `n` frames; returns how far he moved (x) meanwhile.
+func press_everything(n: int) -> float:
+	var x0: float = player.global_position.x
+	for action: String in ["move_left", "jump", "special", "roll", "sauce_attack", "look_down"]:
+		Input.action_press(action)
+	await frames(n)
+	for action: String in ["move_left", "jump", "special", "roll", "sauce_attack", "look_down"]:
+		Input.action_release(action)
+	return player.global_position.x - x0
+
+
+## From the range's start: onto the pan's near rim, then pushing right against the stand-in. Returns how far past the rim's inner edge his centre got (<= 0.05 = blocked).
+func push_against_the_pan() -> float:
+	await put_on("arena_stove", 0.5)
+	if not await hop_route(["arena_pan_wall_l"], 1800, 0.1):
+		return INF
+	Input.action_press("move_right")
+	await frames(90)
+	Input.action_release("move_right")
+	return player.global_position.x - plat("arena_pan_wall_l").right
+
+
+## The real run to the end of the throw: the emerge starts at the landing. Returns the arena node (null if he was not caught).
+func throw_him_into_the_arena() -> Node:
+	await open_at(PREBOSS_START, true)
+	quiet_the_loft()
+	if not await walk_into_the_hole():
+		return null
+	if not await until_phase(HandScript.Phase.DONE, 1500):
+		return null
+	return arena()
+
+
+func test_after_the_landing_the_boss_emerges_once_input_is_ignored_then_returns_and_the_stand_in_stays_in_the_pan_solid() -> void:
+	await open_at(PREBOSS_START, true)
+	quiet_the_loft()
+	check(not gs.get("debug_only_start"), "a real run, not a debug start")
+	var node: Node = arena()
+	check(node != null and node.get("def").boss != null and not node.get("emerging") and node.call("boss") == null, "the arena is out and nothing has risen yet")
+	var asked: Array[String] = record_requests(node)
+	check(await walk_into_the_hole(), "caught: " + describe())
+	check(await until(func() -> bool: return node.get("emerging"), 1500), "the emerge starts: " + describe())
+	var lane: LayoutGeometryScript.Placed = plat("boss_floor")
+	check(hand().get("phase") == HandScript.Phase.DONE and player.global_position.x > lane.left and player.global_position.x < lane.right and absf(feet_y() - plat("arena_counter").top) < 0.2, "right after the landing, on the arena's counter: " + describe())
+	check_eq(asked, ["boss_emerge"] as Array[String], "the cutscene id 'boss_emerge' is asked for, once")
+	check(player.get("controlled") and player.get("held_by") == null, "his input is locked (not by the hand)")
+	check_eq(node.call("label_text"), "[boss emerge cutscene]", "the English placeholder label shows")
+	var boss: Node3D = node.call("boss")
+	check(boss != null and boss.get("rise") < 0.05, "the stand-in is there and has not risen")
+	check(map.get("camera_focus") == boss.call("focus"), "the camera holds on it")
+	var frames_run: int = 0
+	var x0: float = player.global_position.x
+	var feet0: float = feet_y()
+	# The heave: the sauce's bubbles run faster than the clock, then the mass rises.
+	var moved: float = await press_everything(90)
+	frames_run += 90
+	check(absf(moved) < 0.02 and absf(feet_y() - feet0) < 0.02, "every button held: he does not move (%.3f m)" % moved)
+	check(node.call("cooking").agitation > 0.99, "the sauce is at full heave")
+	check(node.call("cooking").bubble_clock_s > node.call("cooking").clock_s + 0.5, "and bubbles faster than usual")
+	check(boss.get("rise") > 0.0 and boss.get("rise") < 1.0, "the mass is rising (%.2f)" % boss.get("rise"))
+	var rise_seen: float = boss.get("rise")
+	await frames(30)
+	frames_run += 30
+	check(boss.get("rise") > rise_seen, "and still rising")
+	check(await until(func() -> bool: return not node.get("emerging"), 600), "the emerge ends")
+	var total: float = float(node.get("def").boss.emerge_cutscene.duration_s)
+	check(absf(float(node.get("emerge_t")) - total) < 0.05, "after %.2f s (the data's %.1f s)" % [node.get("emerge_t"), total])
+	check_eq(asked, ["boss_emerge"] as Array[String], "still asked for once")
+	check(not player.get("controlled") and map.get("camera_focus") == null and node.call("label_text") == "", "input is back, the camera is his again, the label is gone")
+	check(boss.get("rise") == 1.0 and node.call("cooking").agitation == 0.0, "the stand-in is up, the sauce is calm")
+	check(gs.get("boss_emerge_played") and gs.get("manager_throw_played"), "played this session")
+	x0 = player.global_position.x
+	Input.action_press("move_right")
+	await frames(30)
+	Input.action_release("move_right")
+	check(player.global_position.x > x0 + 0.5, "he walks again")
+	var wall_l: LayoutGeometryScript.Placed = plat("arena_pan_wall_l")
+	var wall_r: LayoutGeometryScript.Placed = plat("arena_pan_wall_r")
+	check(boss.call("centre_x") > wall_l.right and boss.call("centre_x") < wall_r.left, "the stand-in is in the pan")
+	check(boss.call("solid").collision_layer == 1, "and solid")
+	var past: float = await push_against_the_pan()
+	check(past <= 0.05, "he cannot walk into the pan: pushing right on the rim he got %.2f m past its edge: %s" % [past, describe()])
+	check(absf(feet_y() - wall_l.top) < 0.15, "he stands on the rim")
+	check_eq(hearts(), 14, "unhurt: it does nothing")
+	await frames(120)
+	check_eq(asked, ["boss_emerge"] as Array[String], "and it never plays again")
+
+
+func test_a_death_after_the_emerge_keeps_the_stand_in_in_the_pan_and_never_plays_it_again() -> void:
+	var node: Node = await throw_him_into_the_arena()
+	check(node != null, "thrown into the arena")
+	if node == null:
+		return
+	check(await until(func() -> bool: return not node.get("emerging"), 600), "the first emerge ends")
+	await die_and_come_back()
+	var again: Node = arena()
+	check(again != node, "the arena was built anew")
+	var asked: Array[String] = record_requests(again)
+	await frames(120)
+	check(not again.get("emerging") and asked.is_empty(), "no replay after the death")
+	check(not player.get("controlled") and on_top_of("arena_counter"), "he is free on the counter: " + describe())
+	var boss: Node3D = again.call("boss")
+	check(boss != null and boss.get("rise") == 1.0 and boss.call("solid").collision_layer == 1, "the stand-in is still in the pan, whole and solid")
+	var x0: float = player.global_position.x
+	Input.action_press("move_right")
+	await frames(20)
+	Input.action_release("move_right")
+	check(player.global_position.x > x0 + 0.3, "his input works at once")
+	var past: float = await push_against_the_pan()
+	check(past <= 0.05, "and it still blocks the pan (%.2f m)" % past)
+	check(hand().get("phase") == HandScript.Phase.IDLE, "no second catch")
+
+
+func test_a_death_during_the_emerge_still_leaves_the_stand_in_and_does_not_replay_it() -> void:
+	var node: Node = await throw_him_into_the_arena()
+	check(node != null and await until(func() -> bool: return node.get("emerging"), 60), "the emerge is running")
+	await frames(40)
+	gs.call("take_damage", 14)
+	check(await until(func() -> bool: return state() == "dead", 30), "he died in the middle of it")
+	check(await until(func() -> bool: return state() != "dead" and hearts() == 14, 240), "and came back")
+	await frames(30)
+	var again: Node = arena()
+	var asked: Array[String] = record_requests(again)
+	await frames(60)
+	check(not again.get("emerging") and asked.is_empty() and not player.get("controlled"), "no replay, input free: " + describe())
+	check(again.call("boss") != null and again.call("boss").get("rise") == 1.0, "the stand-in is in the pan, risen")
+	check(map.get("camera_focus") == null, "the camera is his")
+
+
+func test_a_debug_start_in_the_arena_does_not_play_the_emerge_but_play_emerge_plays_it_once() -> void:
+	await open_at(START_ID)
+	var node: Node = arena()
+	await frames(120)
+	check(not node.get("emerging") and node.call("boss") == null and not gs.get("boss_emerge_played"), "a debug start: nothing emerges")
+	check(not player.get("controlled"), "and he is free")
+	var asked: Array[String] = record_requests(node)
+	gs.set("debug_play_emerge", true) # what --play-emerge sets
+	check(await until(func() -> bool: return node.get("emerging"), 60), "--play-emerge: it plays")
+	var moved: float = await press_everything(60)
+	check(absf(moved) < 0.02 and player.get("controlled"), "input is ignored during it")
+	check(await until(func() -> bool: return not node.get("emerging"), 600), "it ends")
+	check_eq(asked, ["boss_emerge"] as Array[String], "once")
+	check(not player.get("controlled") and node.call("boss").get("rise") == 1.0 and not gs.get("debug_play_emerge"), "input back, the stand-in up, the request used")
+	await die_and_come_back()
+	var again: Node = arena()
+	var asked_again: Array[String] = record_requests(again)
+	await frames(90)
+	check(asked_again.is_empty() and again.call("boss") != null, "a death neither replays it nor removes it")
+
+
+func test_with_the_boss_beaten_a_crust_and_loose_rice_cakes_replace_the_stand_in_and_walking_into_the_spill_asks_for_the_delivery_once_then_the_card_then_the_boot_scene() -> void:
+	await open_at(START_ID, false, true)
+	check(gs.get("boss_defeated"), "the boss is beaten (what --boss-defeated sets)")
+	var node: Node = arena()
+	check(node.call("boss") == null, "no stand-in")
+	var defeated: Node = node.call("defeated")
+	check(defeated.call("showing") and defeated.call("crust").size() == 7 and defeated.call("spill").size() == 16, "the cracked crust and the spilled rice cakes show")
+	var zone: Rect2 = defeated.call("zone")
+	var left_for: Array[String] = []
+	node.set("leave", func(path: String) -> void: left_for.append(path))
+	var asked: Array[String] = record_requests(node)
+	check(await walk_right_hopping(zone.position.x - 0.6), "he walks right up to the spill: " + describe())
+	await frames(20)
+	check(asked.is_empty() and not player.get("controlled"), "outside the zone nothing happens")
+	check(await walk_right_hopping(zone.position.x + 0.4), "and into it: " + describe())
+	await frames(2)
+	check_eq(asked, ["delivery"] as Array[String], "cutscene_requested('delivery') once")
+	check(player.get("controlled"), "his input is locked")
+	var x_in: float = player.global_position.x
+	var moved: float = await press_everything(30)
+	check(absf(moved) < 0.02, "buttons do nothing now (%.3f m)" % moved)
+	var card: Node = node.call("card")
+	check(card != null, "the card is coming")
+	check(await until(func() -> bool: return card.get("phase") == 1, 120), "the screen has faded to black")
+	check(card.call("alpha") == 1.0 and card.call("card_visible") and card.call("card_text") == "[delivery cutscene]", "the English card shows")
+	var shown: int = 0
+	while left_for.is_empty() and shown < 400:
+		await tree.physics_frame
+		shown += 1
+	check(shown >= 176 and shown <= 186, "it stays 3 s: %d frames" % shown)
+	check_eq(left_for.size(), 1, "then it leaves, once")
+	check_eq(left_for[0], String(ProjectSettings.get_setting("application/run/main_scene")), "for the scene the game boots into (there is no title screen yet)")
+	await frames(240)
+	check_eq(asked, ["delivery"] as Array[String], "and the zone never fires again")
+	check_eq(left_for.size(), 1, "nor does the card repeat")
+	check(absf(player.global_position.x - x_in) < 0.05, "he did not move in all that time")
+
+
+func test_without_the_boss_beaten_the_spill_zone_does_nothing() -> void:
+	await open_at(START_ID)
+	check(not gs.get("boss_defeated"), "the boss lives")
+	var node: Node = arena()
+	var defeated: Node = node.call("defeated")
+	check(not defeated.call("showing") and not defeated.call("armed"), "no crust, no spill, and the zone is not armed")
+	var asked: Array[String] = record_requests(node)
+	var zone: Rect2 = defeated.call("zone")
+	check(await walk_right_hopping(zone.position.x + 0.8), "he walks into the spill's place: " + describe())
+	await frames(120)
+	check(player.global_position.x >= zone.position.x, "and stands in it")
+	check(asked.is_empty() and not player.get("controlled") and node.call("card") == null, "nothing is asked for, he is not locked, no card")
+	check_eq(hearts(), 14, "unhurt")
+	var x0: float = player.global_position.x
+	Input.action_press("move_left")
+	await frames(20)
+	Input.action_release("move_left")
+	check(player.global_position.x < x0 - 0.3, "and he walks back")

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://hazards/arena_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://hazards/arena_part_def.gd" id="2_part"]
+[ext_resource type="Resource" path="res://data/arena/boss_stand_in.tres" id="3_boss"]
 
 ; Tasks 3c-iii-b1, b2a and b2b-1: the kitchen's boss arena in gray box (hazards/kitchen_arena.gd, hazards/arena_def.gd). It is a section of its own, "kitchen_boss_arena" (the platforms
 ; are in map01_layout.tres), reached only by the manager's throw (data/arena/manager_throw.tres). A floor of about 47 m 🟡 is shut in on both sides by real objects too high to climb
@@ -238,3 +239,4 @@ steam_count = 5
 steam_rise_m = 4.5
 steam_period_s = 3.5
 steam_puff_m = 0.5
+boss = ExtResource("3_boss")

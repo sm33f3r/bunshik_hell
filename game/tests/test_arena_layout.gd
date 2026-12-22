@@ -24,9 +24,17 @@ const SectionBuilderScript := preload("res://maps/layout/section_builder.gd")
 const CookingScript := preload("res://hazards/arena_cooking.gd")
 const MovementTuningScript := preload("res://player/movement_tuning.gd")
 const EnemyDefScript := preload("res://enemies/enemy_def.gd")
+const BossDefScript := preload("res://hazards/boss_stand_in_def.gd")
+const BossScript := preload("res://hazards/boss_stand_in.gd")
+const DefeatedScript := preload("res://hazards/boss_defeated.gd")
+const CardScript := preload("res://cutscenes/placeholder_card.gd")
 
 const ARENA_DEF_PATH := "res://data/arena/kitchen_arena.tres"
 const THROW_DEF_PATH := "res://data/arena/manager_throw.tres"
+const BOSS_DEF_PATH := "res://data/arena/boss_stand_in.tres"
+## Every file task 3c-iii-b2b-2 added (the test checks that none holds Korean: placeholder text is English only).
+const NEW_FILES: Array[String] = ["res://hazards/boss_stand_in_def.gd", "res://hazards/boss_stand_in.gd", "res://hazards/boss_defeated.gd", "res://cutscenes/placeholder_card.gd",
+	"res://data/arena/boss_stand_in.tres", "res://data/cutscenes/boss_emerge.tres", "res://data/cutscenes/delivery.tres"]
 const TIN_PATH := "res://data/env_specials/gochujang_tin.tres"
 const LID_PATH := "res://data/env_specials/cast_iron_lid.tres"
 ## Game metres per real centimetre at the stated scale (17.45 game m per real m), the tolerance of a size (a fraction).
@@ -37,6 +45,16 @@ const STOVE_IDS: Array[String] = ["arena_step_1", "arena_step_2", "arena_step_3"
 	"arena_spice_step_1", "arena_spice_step_2", "arena_spice_step_3", "arena_spice_shelf", "arena_range_cabinet"]
 
 var _nodes: Array[Object] = []
+
+
+## Stands in for him where only the zone's rectangle is looked at.
+class FakeBody extends Node3D:
+	var held_by: Node = null
+	var controlled: bool = false
+	var body_half_height: float = 0.5
+
+	func state_name() -> String:
+		return "idle"
 
 
 class BuilderStub extends Node:
@@ -765,3 +783,307 @@ func test_a_step_under_the_shelf_a_missing_step_a_low_overhang_or_a_tall_hop_is_
 	section.platforms.append(crate)
 	check("open room" in problems.call(layout), "something in the open room beside the pan is caught: " + str(_problems(layout).slice(0, 2)))
 	check(def.floor_step_ids.size() == 7, "(the real layout is unchanged)")
+
+
+# --- The boss's stand-in and the defeated placeholder (task 3c-iii-b2b-2) ---------------------------------------------
+
+func _boss_def() -> BossDefScript:
+	return load(BOSS_DEF_PATH) as BossDefScript
+
+
+## The arena's piece bound to a session in which the throw's emerge has already played (so the stand-in stands in the pan, risen) or the boss is beaten.
+func _bound_piece(builder: SectionBuilderScript, emerged: bool, defeated: bool = false) -> KitchenArenaScript:
+	var state: GameStateScript = GameStateScript.new()
+	_nodes.append(state)
+	state.boss_emerge_played = emerged
+	state.boss_defeated = defeated
+	builder.game_state = state
+	var piece: KitchenArenaScript = _piece(builder)
+	piece.bind_section(builder, "kitchen_boss_arena", 1)
+	return piece
+
+
+func _aabb(node: MeshInstance3D) -> AABB:
+	return node.global_transform * node.get_aabb()
+
+
+func test_the_stand_in_is_a_pan_filling_mass_of_real_size_pieces_with_two_egg_half_eyes_all_enabled() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var piece: KitchenArenaScript = _bound_piece(builder, true)
+	var boss: BossScript = piece.boss()
+	check(boss != null, "after the emerge the stand-in stands in the pan")
+	if boss == null:
+		return
+	var def: BossDefScript = _boss_def()
+	var arena: ArenaDefScript = _def()
+	check(boss.enabled and boss.has_method("set_enabled"), "it is enabled and answers set_enabled")
+	boss.set_enabled(false)
+	check(not boss.enabled, "off")
+	boss.set_enabled(true)
+	check(boss.rise == 1.0 and boss.get_node("Body").visible, "it has risen and shows")
+	check(boss.get_node("Body").scale.is_equal_approx(Vector3.ONE), "at full size (so the pieces are their real sizes)")
+	var wall_l: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_left_id)
+	var wall_r: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_right_id)
+	var rim: float = maxf(wall_l.top, wall_r.top)
+	_approx(boss.sauce_y() + boss.full_height() - rim, 45.0, "it rises 45 cm over the pan's rim")
+	check(boss.centre_x() > wall_l.right and boss.centre_x() < wall_r.left, "in the pan")
+	# The pieces: many, each its real size (real cm x 17.45).
+	var counts: Dictionary = {"strand": def.strand_count, "tteok": def.tteok_count, "cheese": def.cheese_count, "egg_white": 2, "yolk": 2}
+	for kind: String in counts:
+		check_eq(boss.pieces_of(kind).size(), counts[kind], "%d %s pieces" % [counts[kind], kind])
+	check(boss.pieces().size() >= 150, "built from many pieces (%d)" % boss.pieces().size())
+	for kind: String in ["strand", "tteok"]:
+		for node: MeshInstance3D in boss.pieces_of(kind):
+			var mesh: CapsuleMesh = node.mesh as CapsuleMesh
+			var real: Vector2 = node.get_meta("real_cm")
+			check(mesh != null and absf(mesh.height - real.x * M_PER_CM) <= real.x * M_PER_CM * TOL and absf(mesh.radius * 2.0 - real.y * M_PER_CM) <= real.y * M_PER_CM * TOL,
+				"%s '%s' is %.1f x %.1f cm" % [kind, node.name, real.x, real.y])
+			check(node.scale.is_equal_approx(Vector3.ONE), "and not scaled: '%s'" % node.name)
+	_approx(boss.pieces_of("tteok")[0].mesh.height, 5.0, "a rice cake is 5 cm long")
+	_approx(boss.pieces_of("tteok")[0].mesh.radius * 2.0, 1.5, "and 1.5 cm across")
+	_approx(boss.pieces_of("strand")[0].mesh.height, 20.0, "a strand is 20 cm long")
+	for node: MeshInstance3D in boss.pieces_of("cheese"):
+		var mesh: CapsuleMesh = node.mesh as CapsuleMesh
+		_approx(mesh.height, def.cheese_length_cm, "a cheese drape's length")
+		check(node.scale.z < 1.0, "a cheese drape is flat: '%s'" % node.name)
+	# The eyes: two halves of a boiled egg, 5.5 x 4 cm, cut face out, yolk showing in front of it.
+	var whites: Array[MeshInstance3D] = boss.pieces_of("egg_white")
+	var yolks: Array[MeshInstance3D] = boss.pieces_of("yolk")
+	check_eq(whites.size(), 2, "two eyes")
+	for i: int in whites.size():
+		var white: AABB = _aabb(whites[i])
+		_approx(white.size.x, 4.0, "an egg half is 4 cm wide")
+		_approx(white.size.y, 5.5, "and 5.5 cm tall")
+		_approx(white.size.z, 2.0, "and 2 cm deep (half an egg)")
+		check(whites[i].mesh is SphereMesh, "rounded")
+		var yolk: AABB = _aabb(yolks[i])
+		check(white.grow(0.001).encloses(AABB(Vector3(yolk.position.x, yolk.position.y, white.position.z), Vector3(yolk.size.x, yolk.size.y, 0.01))), "the yolk sits inside the white's face")
+		check(yolk.end.z > white.end.z - 0.01, "and shows in front of it (cut face out)")
+		check(white.end.z > boss.get_node("Body/Head").global_position.z, "in front of the head's middle, facing the camera")
+	check(absf(whites[1].global_position.x - whites[0].global_position.x - def.eye_gap_cm * M_PER_CM) < 0.01, "the eyes %.0f cm apart" % def.eye_gap_cm)
+	check(absf(whites[0].global_position.y - whites[1].global_position.y) < 0.01, "level")
+	# Only rounded shapes, colours from data.
+	for node: Node in boss.get_node("Body").get_children():
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		check(mesh.mesh is SphereMesh or mesh.mesh is CapsuleMesh, "'%s' is rounded" % node.name)
+	check((whites[0].material_override as StandardMaterial3D).albedo_color.is_equal_approx(def.egg_white_color), "the white is the data's colour")
+	check((yolks[0].material_override as StandardMaterial3D).albedo_color.is_equal_approx(def.yolk_color), "the yolk is the data's colour")
+	# The pieces lie on the mass, none out in the air.
+	for node: MeshInstance3D in boss.pieces():
+		var at: Vector3 = node.global_position
+		check(at.y >= boss.sauce_y() - 0.01 and at.y <= boss.sauce_y() + boss.full_height() + 0.3 and absf(at.x - boss.centre_x()) <= (wall_r.right - wall_l.left) * 0.5 + 0.5,
+			"'%s' lies on the mass (%.1f, %.1f)" % [node.name, at.x, at.y])
+
+
+func test_the_stand_in_blocks_the_pan_and_does_nothing_else() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var piece: KitchenArenaScript = _bound_piece(builder, true)
+	var boss: BossScript = piece.boss()
+	var arena: ArenaDefScript = _def()
+	var wall_l: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_left_id)
+	var wall_r: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_right_id)
+	var solid: StaticBody3D = boss.solid()
+	check(solid != null and solid.collision_layer == 1 and solid.collision_mask == 0, "one solid block on the world layer")
+	var shape: BoxShape3D = (solid.get_node("CollisionShape3D") as CollisionShape3D).shape as BoxShape3D
+	check(absf(shape.size.x - (wall_r.left - wall_l.right)) < 0.01, "as wide as the pan's inside (%.2f m)" % shape.size.x)
+	check(absf(solid.position.y - shape.size.y * 0.5 - boss.sauce_y()) < 0.01 and shape.size.y > 7.0, "from the sauce up to the top of the mass (%.1f m)" % shape.size.y)
+	# While it rises the block grows with it, and before it rises it is not there.
+	boss.set_rise(0.0)
+	check(solid.collision_layer == 0, "before the rise there is no block")
+	boss.set_rise(0.5)
+	var half: float = (solid.get_node("CollisionShape3D") as CollisionShape3D).shape.size.y
+	boss.set_rise(1.0)
+	check(half < shape.size.y and solid.collision_layer == 1, "the block grows with the rise")
+	var colliders: int = 0
+	var stack: Array[Node] = [boss]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is Area3D or (node is CollisionObject3D and node != solid):
+			colliders += 1
+		stack.append_array(node.get_children())
+	check_eq(colliders, 0, "no area and no other collider: nothing to hurt him")
+	check(boss.is_in_group("hazards") and not boss.has_method("damage") and not boss.has_method("hurt") and not boss.has_method("attack"), "no damage and no attack")
+	check(boss.get_script().resource_path.ends_with("boss_stand_in.gd"), "(3d adds the attacks to it later)")
+
+
+func test_the_emerge_data_cutscene_ids_rise_time_and_no_korean() -> void:
+	var def: BossDefScript = _boss_def()
+	check_eq(def.emerge_cutscene.id, "boss_emerge", "the emerge's cutscene id is in data")
+	check_eq(def.delivery_cutscene.id, "delivery", "and the delivery's")
+	check_eq(def.emerge_cutscene.placeholder_label, "[boss emerge cutscene]", "the emerge label")
+	check_eq(def.delivery_cutscene.placeholder_label, "[delivery cutscene]", "the delivery card")
+	check_eq(def.delivery_cutscene.duration_s, 3.0, "the card shows for 3 s")
+	check(def.rise_s() >= 2.5 and def.rise_s() <= 3.5, "the rise takes about 3 s: %.1f" % def.rise_s())
+	check_eq(def.delivery_scene_path, "", "the card leaves for the boot scene (there is no title screen)")
+	check(def.get("rise_above_rim_cm") == 45.0 and def.get("egg_face_cm") == Vector2(4.0, 5.5), "45 cm over the rim; the egg half's face 4 x 5.5 cm")
+	check_eq(_def().boss, def, "the arena's data holds it")
+	for path: String in NEW_FILES:
+		var text: String = FileAccess.get_file_as_string(path)
+		check(text != "", "'%s' is there" % path)
+		var korean: int = 0
+		for i: int in text.length():
+			var code: int = text.unicode_at(i)
+			if (code >= 0xAC00 and code <= 0xD7A3) or (code >= 0x1100 and code <= 0x11FF) or (code >= 0x3130 and code <= 0x318F):
+				korean += 1
+		check_eq(korean, 0, "'%s' holds no Korean" % path)
+
+
+func test_boss_defeated_is_session_only_and_the_emerge_and_debug_flags_are_never_saved() -> void:
+	var state: GameStateScript = GameStateScript.new()
+	_nodes.append(state)
+	check_eq(state.boss_defeated, false, "not beaten in a new game")
+	check_eq(state.boss_emerge_played, false, "the emerge has not played")
+	state.boss_defeated = true
+	state.boss_emerge_played = true
+	state.debug_play_emerge = true
+	check(not str(state.to_dict()).contains("boss") and not str(state.to_dict()).contains("emerge"), "none of it is in the save")
+	state.use_jjigi("map01_kitchen_preboss", Vector3(10.0, 20.0, 0.0))
+	check_eq(state.boss_defeated, true, "using a steamer does not clear it")
+	var loaded: GameStateScript = GameStateScript.new()
+	_nodes.append(loaded)
+	loaded.boss_defeated = true
+	loaded.boss_emerge_played = true
+	loaded.debug_play_emerge = true
+	loaded.from_dict(state.to_dict())
+	check(not loaded.boss_defeated and not loaded.boss_emerge_played and not loaded.debug_play_emerge, "a load starts a new session: nothing of it is kept")
+	state.reset()
+	check(not state.boss_defeated and not state.boss_emerge_played and not state.debug_play_emerge, "and a new game clears it")
+
+
+func test_the_debug_args_boss_defeated_and_play_emerge_are_debug_only() -> void:
+	var both: Dictionary = DebugStartScript.flags(PackedStringArray(["--boss-defeated", "--play-emerge"]), true)
+	check_eq(both, {"boss_defeated": true, "play_emerge": true}, "both are read in a debug build")
+	check_eq(DebugStartScript.flags(PackedStringArray(["--play-emerge"]), true), {"boss_defeated": false, "play_emerge": true}, "each alone")
+	check_eq(DebugStartScript.flags(PackedStringArray([]), true), {"boss_defeated": false, "play_emerge": false}, "none given: none")
+	check_eq(DebugStartScript.flags(PackedStringArray(["--boss-defeated", "--play-emerge"]), false), {"boss_defeated": false, "play_emerge": false}, "a release build ignores both")
+	var state: GameStateScript = GameStateScript.new()
+	_nodes.append(state)
+	DebugStartScript.apply_flags(state, both)
+	check(state.boss_defeated and state.debug_play_emerge and not state.boss_emerge_played, "applied after the start: the boss is beaten, the emerge may play")
+	check_eq(DebugStartScript.parse(PackedStringArray(["--boss-defeated"]), _layout(), true), {"id": "", "screenshot": "", "error": ""}, "(the start-at options are untouched by them)")
+
+
+func test_the_defeated_placeholder_replaces_the_stand_in_a_cracked_crust_in_the_pan_and_loose_rice_cakes_beside_it() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var def: BossDefScript = _boss_def()
+	var arena: ArenaDefScript = _def()
+	var piece: KitchenArenaScript = _bound_piece(builder, true, true)
+	check(piece.boss() == null, "the stand-in is gone when the boss is beaten")
+	var defeated: DefeatedScript = piece.defeated()
+	check(defeated != null and defeated.showing() and defeated.enabled, "the defeated placeholder shows and is enabled")
+	check_eq(defeated.crust().size(), def.crust_piece_count, "a crust of %d plates" % def.crust_piece_count)
+	var wall_l: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_left_id)
+	var wall_r: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_right_id)
+	var base: LayoutGeometryScript.Placed = builder.platform(arena.pan_base_id)
+	var plates: Array[MeshInstance3D] = defeated.crust()
+	for i: int in plates.size():
+		var box: AABB = _aabb(plates[i])
+		check(box.position.x >= wall_l.right - 0.1 and box.end.x <= wall_r.left + 0.1 and box.position.y >= base.top and plates[i].visible, "plate %d lies in the pan on the sauce" % i)
+		if i > 0:
+			check(box.position.x - _aabb(plates[i - 1]).end.x > 0.0, "with a crack between it and the one before")
+	check_eq(defeated.spill().size(), def.spill_count, "%d loose rice cakes" % def.spill_count)
+	var stove: LayoutGeometryScript.Placed = builder.platform(arena.stove_platform_id)
+	var zone: Rect2 = defeated.zone()
+	for node: MeshInstance3D in defeated.spill():
+		var mesh: CapsuleMesh = node.mesh as CapsuleMesh
+		_approx(mesh.height, 5.0, "a spilled rice cake is 5 cm long")
+		check(node.global_position.x >= zone.position.x and node.global_position.x <= zone.end.x and node.visible, "'%s' lies on the spill" % node.name)
+		check(absf(node.global_position.y - stove.top) < 1.0, "on the counter's surface")
+	var counter: LayoutGeometryScript.Placed = builder.platform(arena.counter_platform_id)
+	check(zone.position.x <= counter.right and zone.end.x > counter.right and zone.end.x < wall_l.left, "the spill is at the counter's right end, short of the pan")
+	check(zone.position.x > counter.left + def.spill_right_of_seam_cm * M_PER_CM, "and the landing point and both respawns are outside the zone")
+	for along: float in [2.5, 4.0]:
+		check(counter.left + along < zone.position.x, "(%.1f m along the counter is outside)" % along)
+	# Not beaten: nothing of it shows.
+	var fresh: SectionBuilderScript = builder
+	var plain: KitchenArenaScript = _bound_piece(fresh, false, false)
+	check(plain.defeated() != null and not plain.defeated().showing(), "not beaten: the picture is hidden")
+	for node: MeshInstance3D in plain.defeated().spill():
+		check(not node.visible, "'%s' is hidden" % node.name)
+	check(plain.boss() == null, "and the pan has no stand-in before the emerge")
+
+
+func test_the_spill_zone_fires_once_when_armed_and_does_nothing_when_not() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var def: BossDefScript = _boss_def()
+	var piece: KitchenArenaScript = _bound_piece(builder, false, false)
+	var defeated: DefeatedScript = piece.defeated()
+	var body: FakeBody = FakeBody.new()
+	_nodes.append(body)
+	tree.root.add_child(body)
+	defeated.target = body
+	var zone: Rect2 = defeated.zone()
+	body.global_position = Vector3(zone.position.x + zone.size.x * 0.5, zone.position.y + 0.4 + body.body_half_height, 0.0)
+	var fired: Array[int] = [0]
+	defeated.triggered.connect(func() -> void: fired[0] += 1)
+	var asked: Array[String] = []
+	piece.cutscene_requested.connect(func(id: String) -> void: asked.append(id))
+	piece.placeholder_cutscenes = false
+	check(not defeated.armed(), "not armed while the boss lives")
+	defeated._physics_process(0.016)
+	check_eq(fired[0], 0, "unarmed, standing in the spill does nothing")
+	check_eq(asked.size(), 0, "no cutscene asked for")
+	piece._game_state.boss_defeated = true
+	check(defeated.armed(), "armed once the boss is beaten")
+	body.global_position = Vector3(zone.position.x - 3.0, zone.position.y + 0.4 + body.body_half_height, 0.0)
+	defeated._physics_process(0.016)
+	check_eq(fired[0], 0, "armed, but outside the zone: nothing")
+	body.global_position = Vector3(zone.position.x + 0.5, zone.position.y + 3.0 + def.spill_zone_height_m, 0.0)
+	defeated._physics_process(0.016)
+	check_eq(fired[0], 0, "far above it: nothing")
+	body.global_position = Vector3(zone.position.x + 0.5, zone.position.y + 0.4 + body.body_half_height, 0.0)
+	defeated._physics_process(0.016)
+	defeated._physics_process(0.016)
+	check_eq(fired[0], 1, "inside it, once")
+	check(not defeated.armed(), "and it is spent")
+	check_eq(asked, ["delivery"] as Array[String], "the arena asked for the cutscene id 'delivery', once (no placeholder when a real cutscene takes it)")
+	check(piece.card() == null, "and plays no placeholder then")
+
+
+func test_the_card_fades_shows_its_english_label_for_three_seconds_and_hands_over_the_boot_scene() -> void:
+	await tree.process_frame
+	var def: BossDefScript = _boss_def()
+	var card: CardScript = CardScript.new()
+	_nodes.append(card)
+	tree.root.add_child(card)
+	var left_for: Array[String] = []
+	card.start(def.delivery_cutscene, def.card_fade_s, def.card_font_size, "res://x.tscn", func(path: String) -> void: left_for.append(path))
+	check(not card.card_visible() and card.alpha() == 0.0, "clear at first")
+	var frames_n: int = 0
+	var fade_frames: int = 0
+	var card_frames: int = 0
+	while card.phase != CardScript.Phase.DONE and frames_n < 1000:
+		card._physics_process(1.0 / 60.0)
+		frames_n += 1
+		if card.phase == CardScript.Phase.FADE:
+			fade_frames += 1
+		elif card.phase == CardScript.Phase.CARD:
+			card_frames += 1
+			check(card.alpha() == 1.0 and card.card_visible() and card.card_text() == "[delivery cutscene]", "black with the English card")
+	check(absf(float(fade_frames) / 60.0 - def.card_fade_s) < 0.05, "the fade takes %.2f s" % def.card_fade_s)
+	check(absf(float(card_frames) / 60.0 - 3.0) < 0.05, "the card shows for 3 s: %.2f" % (float(card_frames) / 60.0))
+	check_eq(left_for, ["res://x.tscn"] as Array[String], "then it hands over the scene, once")
+	check(not card.card_visible(), "and the card goes")
+	check_eq(String(ProjectSettings.get_setting("application/run/main_scene")), "res://maps/ep01/map01_bunsikjip/map01.tscn", "(the scene the game boots into: there is no title screen)")
+
+
+func test_the_sauce_bubbles_faster_and_heaves_when_stirred_up_and_is_calm_again_after() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var cooking: CookingScript = _piece(builder).cooking()
+	for i: int in 400:
+		cooking.advance(0.05)
+	var calm: int = cooking.pops
+	check(cooking.agitation == 0.0, "calm at first")
+	cooking.set_agitation(1.0, 4.0, 0.26, 2.5)
+	var sauce: MeshInstance3D = cooking.get_node("Sauce") as MeshInstance3D
+	var top_min: float = INF
+	var top_max: float = -INF
+	for i: int in 400:
+		cooking.advance(0.05)
+		var top: float = sauce.position.y + (sauce.mesh as BoxMesh).size.y * sauce.scale.y * 0.5
+		top_min = minf(top_min, top)
+		top_max = maxf(top_max, top)
+	check(cooking.pops - calm >= calm * 3, "stirred up it pops about 4 times as often: %d pops in 20 s against %d" % [cooking.pops - calm, calm])
+	check(top_max - top_min > 0.15, "and the surface heaves (%.2f m)" % (top_max - top_min))
+	cooking.set_agitation(0.0)
+	check(is_equal_approx(sauce.scale.y, 1.0), "calm again: the surface is flat")

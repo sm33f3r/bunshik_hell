@@ -8,6 +8,7 @@ extends Resource
 ## empty markers named `env_attack_slot_*` in the layout.
 
 const PartDefScript := preload("res://hazards/arena_part_def.gd")
+const BossDefScript := preload("res://hazards/boss_stand_in_def.gd")
 
 ## Game metres per real metre (the world scale): his 5.5 cm length is 0.96 m.
 const GAME_M_PER_REAL_M: float = 17.45
@@ -72,6 +73,10 @@ const SIZE_TOLERANCE: float = 0.01
 @export var tin_fixture_id: String = "arena_tin"
 @export var lid_fixture_id: String = "arena_lid"
 @export var blocked_flag: String = "burner_blocked"
+
+@export_group("The boss's stand-in (task 3c-iii-b2b-2)")
+## The gray-box boss that rises out of the pan after the throw, the defeated placeholder and the two placeholder cutscenes (data/arena/boss_stand_in.tres). null = none.
+@export var boss: BossDefScript
 
 @export_group("Respawn")
 ## The session-only respawn point where he lands (a checkpoint with session_only), and the debug-only start (which skips the catch and throw). Both stand on the counter.
