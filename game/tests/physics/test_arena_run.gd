@@ -11,6 +11,9 @@ extends "res://tests/map1_base.gd"
 ## on it), then returns; the stand-in stays in the pan, solid (a death rebuilds it there, with no second emerge). --play-emerge plays it from a debug start. With the boss beaten
 ## (--boss-defeated) a crust and loose rice cakes replace it, and walking into the spill asks for the cutscene "delivery" once: input locks, a black card shows 3 s, the game leaves for
 ## the boot scene; unarmed the zone does nothing.
+## Task 3c-iii-b2b-3: the counter and the range span the arena from wall to wall (no floor, no floor steps); the cast-iron lid covers the pan until the emerge (--play-emerge, or a real run), is pushed
+## up and slides off onto the counter during it, and lies there (a debug start, a death) as an ordinary heavy object; with the stand-in risen, a roll into it from a rim takes him inside (hidden,
+## untouchable, only the roll input works, the camera on the pan) and the roll input again takes him out on the side he points to (neutral: the side he came from): the only way to the shelf.
 
 const DebugStartScript := preload("res://systems/debug_start.gd")
 const HandScript := preload("res://hazards/manager_hand.gd")
@@ -63,7 +66,7 @@ func open_map() -> void:
 
 
 ## The map on a --start-at state (debug-only, so nothing is saved unless `real_run`), the seed fixed.
-func open_at(start_id: String, real_run: bool = false, defeated: bool = false) -> void:
+func open_at(start_id: String, real_run: bool = false, defeated: bool = false, emerged: bool = false, play_emerge: bool = false) -> void:
 	use_temp_saves()
 	gs = tree.root.get_node("GameState")
 	gs.call("reset")
@@ -73,6 +76,10 @@ func open_at(start_id: String, real_run: bool = false, defeated: bool = false) -
 	gs.set("game_seed", SEED)
 	if defeated:
 		DebugStartScript.apply_flags(gs, {"boss_defeated": true}) # what --boss-defeated does after the start
+	if play_emerge:
+		DebugStartScript.apply_flags(gs, {"play_emerge": true}) # what --play-emerge does after the start
+	if emerged:
+		gs.set("boss_emerge_played", true) # as after a real run's emerge: the stand-in stands risen in the pan
 	room.queue_free()
 	await tree.process_frame
 	await open_map()
@@ -524,9 +531,8 @@ func test_no_walking_route_leads_into_or_out_of_the_boss_arena() -> void:
 
 # --- The fight set ----------------------------------------------------------------------------------------------
 
-func test_from_the_counter_he_climbs_the_pan_rim_and_the_shelf_pushes_the_tin_onto_the_spare_burner_drops_to_the_floor_climbs_back_and_pushes_the_lid() -> void:
+func test_from_the_counter_he_climbs_the_pan_rim_and_the_shelf_pushes_the_tin_onto_the_spare_burner_walks_back_to_the_counter_and_pushes_the_lid() -> void:
 	await open_at(START_ID)
-	var floor_lane: LayoutGeometryScript.Placed = plat("boss_floor")
 	check(on_top_of("arena_counter") and gs.get("debug_only_start"), "he starts on the counter (a debug-only start): " + describe())
 	check_eq(gs.get("session_respawn_id"), "arena_respawn", "standing on the counter moved the session respawn")
 	check(cooking().pan_lit and cooking().spare_lit, "both burners glow")
@@ -557,18 +563,14 @@ func test_from_the_counter_he_climbs_the_pan_rim_and_the_shelf_pushes_the_tin_on
 	await frames(30)
 	check_eq(landings[0], 1, "a second push cannot happen")
 	check(gs.call("has_flag", "burner_blocked") and not cooking().spare_lit, "the flag stays set and the glow stays out")
-	# Down to the floor: left off the shelf, over the pan (rims are a hop), off the counter, down the seven steps.
-	check(await climb_route(["arena_pan_wall_r", "arena_pan_wall_l", "boss_floor"], 3000, true), "he drops down to the arena floor: " + describe())
-	check(on_top_of("boss_floor") and absf(feet_y() - floor_lane.top) < 0.15, "standing on the floor")
-	# ... and climbs back up the temporary steps to the counter.
-	var steps: Array[String] = ["arena_floor_step_1", "arena_floor_step_2", "arena_floor_step_3", "arena_floor_step_4", "arena_floor_step_5", "arena_floor_step_6", "arena_floor_step_7", "arena_counter"]
-	check(await hop_route(steps, 3000), "up the seven steps onto the counter: " + describe())
-	check(on_top_of("arena_counter"), "on the counter again")
+	# Back: left off the shelf, over the pan (rims are a hop), along the range to the counter. There is no floor below it.
+	check(await climb_route(["arena_pan_wall_r", "arena_pan_wall_l", "arena_counter"], 3000, true), "he walks back to the counter: " + describe())
+	check(on_top_of("arena_counter") and absf(feet_y() - plat("arena_counter").top) < 0.15, "standing on the counter")
 	# The lid.
 	var lid: HeavyObjectScript = heavy("arena_lid")
 	var counter: LayoutGeometryScript.Placed = plat("arena_counter")
 	check(absf(lid.global_position.y - counter.top) < 0.05, "the lid lies on the counter")
-	check(absf(lid.size_m.x - 30.0 * 0.1745) < 0.05, "30 cm across: %.2f m" % lid.size_m.x)
+	check(absf(lid.size_m.x - 62.0 * 0.1745) < 0.05, "62 cm across: %.2f m" % lid.size_m.x)
 	check(await walk_to(lid.global_position.x - 2.0, 0.3), "he walks up to it: " + describe())
 	check(lid.in_range_of(player.global_position), "in reach")
 	await tap("special")
@@ -855,3 +857,248 @@ func test_without_the_boss_beaten_the_spill_zone_does_nothing() -> void:
 	await frames(20)
 	Input.action_release("move_left")
 	check(player.global_position.x < x0 - 0.3, "and he walks back")
+
+
+# --- The lid on the boss and rolling through it (task 3c-iii-b2b-3) -------------------------------------------------
+
+## The boss's stand-in is risen in the pan (the emerge has played): a debug start on the counter.
+func open_risen() -> void:
+	await open_at(START_ID, false, false, true)
+
+
+func inside_node() -> Node:
+	var node: Node = arena()
+	return node.call("inside") if node != null else null
+
+
+func is_inside() -> bool:
+	var node: Node = inside_node()
+	return node != null and bool(node.get("inside"))
+
+
+## Real input: on the range's top beside the pan (left: before the near rim; right: past the far rim), then onto the rim by hopping.
+func stand_on_rim(left: bool) -> bool:
+	if left:
+		await put_on("arena_stove", 0.5)
+		return await hop_route(["arena_pan_wall_l"], 1800, 0.1)
+	await put_on("arena_stove", 14.5)
+	return await climb_route(["arena_pan_wall_r"], 1800, true)
+
+
+## Real input: a roll toward the mass (the move key held, the roll button tapped).
+func roll_toward(dir: float) -> void:
+	var key: String = "move_right" if dir > 0.0 else "move_left"
+	Input.action_press(key)
+	await tap("roll")
+	Input.action_release(key)
+
+
+func test_with_play_emerge_the_lid_starts_on_the_pan_ends_on_the_counter_after_the_emerge_and_can_then_be_pushed() -> void:
+	await open_at(START_ID, false, false, false, true)
+	var node: Node = arena()
+	var lid: HeavyObjectScript = heavy("arena_lid")
+	var wall_l: LayoutGeometryScript.Placed = plat("arena_pan_wall_l")
+	var wall_r: LayoutGeometryScript.Placed = plat("arena_pan_wall_r")
+	var counter: LayoutGeometryScript.Placed = plat("arena_counter")
+	var pan_x: float = (wall_l.left + wall_r.right) * 0.5
+	check(node.get("emerging") or lid.is_solid(), "the emerge is on its way: " + describe())
+	check(lid.is_solid() and lid.phase == HeavyObjectScript.Phase.SPENT, "the lid is solid (a cover, not a thing to push)")
+	check(absf(lid.global_position.x - pan_x) < 0.02 and absf(lid.global_position.y - maxf(wall_l.top, wall_r.top)) < 0.02, "and rests on the pan's walls, centred (x %.2f of %.2f, y %.2f)" % [lid.global_position.x, pan_x, lid.global_position.y])
+	check(lid.size_m.x >= wall_r.right - wall_l.left, "wide enough to cover the pan")
+	var home_x: float = counter.left + 10.4
+	check(await until(func() -> bool: return not lid.is_solid() and lid.global_position.x < pan_x - 0.5, 400), "the rising mass pushes it off: " + describe())
+	check(lid.global_position.y > maxf(wall_l.top, wall_r.top) - 0.05, "up and over the rim, not through it (y %.2f)" % lid.global_position.y)
+	check(await until(func() -> bool: return not node.get("emerging"), 600), "the emerge ends")
+	check(lid.phase == HeavyObjectScript.Phase.READY and not lid.is_solid(), "the lid is an ordinary heavy object again")
+	check(absf(lid.global_position.x - home_x) < 0.05 and absf(lid.global_position.y - counter.top) < 0.02, "on the counter, %.1f m from its left end (x %.2f of %.2f)" % [lid.global_position.x - counter.left, lid.global_position.x, home_x])
+	check(lid.global_position.x + lid.size_m.x * 0.5 < wall_l.left, "left of the pan (%.2f m clear)" % (wall_l.left - lid.global_position.x - lid.size_m.x * 0.5))
+	var zone: Rect2 = node.call("defeated").call("zone")
+	check(lid.global_position.x + lid.size_m.x * 0.5 < zone.position.x, "and clear of the spill zone (%.2f m before it)" % (zone.position.x - lid.global_position.x - lid.size_m.x * 0.5))
+	check(not player.get("controlled") and lid.is_solid() == false, "he is free: " + describe())
+	# And it can be pushed.
+	check(await walk_to(lid.global_position.x - 2.0, 0.3), "he walks to it: " + describe())
+	check(lid.in_range_of(player.global_position), "in reach")
+	await tap("special")
+	check(await until(func() -> bool: return lid.phase == HeavyObjectScript.Phase.SPENT, 120), "the lid is pushed")
+	await frames(10)
+	check(absf(lid.global_position.y - counter.top) < 0.05 and (lid.is_solid() or lid.holding != null), "it lands where it lies, on the counter, solid")
+	check_eq(hearts(), 14, "unhurt")
+
+
+func test_a_debug_start_without_the_emerge_starts_the_lid_on_the_counter_and_a_death_keeps_it_there() -> void:
+	await open_at(START_ID)
+	var lid: HeavyObjectScript = heavy("arena_lid")
+	var counter: LayoutGeometryScript.Placed = plat("arena_counter")
+	var wall_l: LayoutGeometryScript.Placed = plat("arena_pan_wall_l")
+	var home_x: float = counter.left + 10.4
+	check(not arena().get("emerging") and not lid.is_solid() and lid.phase == HeavyObjectScript.Phase.READY, "no emerge, the lid is an ordinary object")
+	check(absf(lid.global_position.x - home_x) < 0.05 and absf(lid.global_position.y - counter.top) < 0.02, "it lies on the counter at its after-emerge spot (x %.2f of %.2f)" % [lid.global_position.x, home_x])
+	check(lid.global_position.x + lid.size_m.x * 0.5 < wall_l.left, "left of the pan")
+	await die_and_come_back()
+	var again: HeavyObjectScript = heavy("arena_lid")
+	check(again.phase == HeavyObjectScript.Phase.READY and not again.is_solid() and absf(again.global_position.x - home_x) < 0.05, "a death keeps it there")
+
+
+func test_after_a_real_runs_emerge_the_lid_is_on_the_pan_at_the_start_and_on_the_counter_after_a_death() -> void:
+	var node: Node = await throw_him_into_the_arena()
+	check(node != null and await until(func() -> bool: return node.get("emerging"), 60), "the emerge starts at the landing")
+	var lid: HeavyObjectScript = heavy("arena_lid")
+	var wall_l: LayoutGeometryScript.Placed = plat("arena_pan_wall_l")
+	var wall_r: LayoutGeometryScript.Placed = plat("arena_pan_wall_r")
+	check(lid.is_solid() and absf(lid.global_position.x - (wall_l.left + wall_r.right) * 0.5) < 0.02, "the lid covers the pan as the boss rises")
+	check(await until(func() -> bool: return not node.get("emerging"), 600), "the emerge ends")
+	var home_x: float = plat("arena_counter").left + 10.4
+	check(absf(lid.global_position.x - home_x) < 0.05 and not lid.is_solid() and lid.phase == HeavyObjectScript.Phase.READY, "the lid lies on the counter")
+	await die_and_come_back()
+	var again: HeavyObjectScript = heavy("arena_lid")
+	check(absf(again.global_position.x - home_x) < 0.05 and not again.is_solid(), "after a death it is still there, not on the pan (x %.2f)" % again.global_position.x)
+
+
+func test_rolling_into_the_stand_in_from_the_left_takes_him_inside_untouchable_and_rolling_out_to_the_right_lands_him_on_the_range_side() -> void:
+	await open_risen()
+	var node: Node = arena()
+	var boss: Node3D = node.call("boss")
+	var wall_l: LayoutGeometryScript.Placed = plat("arena_pan_wall_l")
+	var wall_r: LayoutGeometryScript.Placed = plat("arena_pan_wall_r")
+	var step_one: LayoutGeometryScript.Placed = plat("arena_shelf_step_1")
+	check(boss != null and boss.get("rise") == 1.0 and inside_node() != null and not is_inside(), "the stand-in stands risen, nobody inside")
+	check(await stand_on_rim(true), "he stands on the near rim: " + describe())
+	check(not is_inside(), "walking onto the rim does not take him in")
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "a roll into the mass takes him inside: " + describe())
+	check(not player.visible, "he is hidden")
+	check(player.get("controlled") and player.get("held_by") == inside_node(), "held by it")
+	check(map.get("camera_focus") == boss.call("focus"), "the camera stays on the pan")
+	check(absf(player.global_position.x - boss.call("centre_x")) < 0.05, "he is in the pan (x %.2f of %.2f)" % [player.global_position.x, boss.call("centre_x")])
+	# Nothing hurts him.
+	check(not player.call("hurt", 2, player.global_position.x + 1.0) and not player.call("burn", 1) and not player.call("smoosh", 2, 1.0), "hurt, burn and smoosh are refused")
+	check_eq(hearts(), 14, "no damage")
+	# Every button but the roll does nothing.
+	var at: Vector3 = player.global_position
+	for action: String in ["move_left", "jump", "special", "sauce_attack", "look_down", "look_up"]:
+		Input.action_press(action)
+	await frames(60)
+	for action: String in ["move_left", "jump", "special", "sauce_attack", "look_down", "look_up"]:
+		Input.action_release(action)
+	check(player.global_position.distance_to(at) < 0.01 and is_inside() and not player.visible, "buttons do nothing (still inside, still hidden)")
+	check_eq(hearts(), 14, "still unhurt")
+	# The roll again, the stick right: out on the right, on the range's top.
+	Input.action_press("move_right")
+	await tap("roll")
+	check(await until(func() -> bool: return not is_inside(), 30), "the roll button takes him out")
+	Input.action_release("move_right")
+	check(player.visible and player.get("held_by") == null and not player.get("controlled"), "visible, free")
+	check(map.get("camera_focus") == null, "the camera is his again")
+	check(await until(func() -> bool: return on_top_of("arena_stove") and state() != "roll", 90), "he lands on the range's top: " + describe())
+	check(player.global_position.x > wall_r.right and player.global_position.x < step_one.left, "right of the pan, clear of the mass (x %.2f, the pan ends %.2f)" % [player.global_position.x, wall_r.right])
+	check(player.global_position.x - wall_r.right > 0.3, "%.2f m from the pan" % (player.global_position.x - wall_r.right))
+	check_eq(hearts(), 14, "unhurt from start to end")
+	# It does nothing to enter again by walking: the way back is a roll from the far rim.
+	check(not is_inside() and wall_l.left < player.global_position.x, "(and he is not inside)")
+
+
+func test_rolling_in_from_the_right_and_out_with_no_direction_puts_him_back_on_the_right_and_a_stick_to_the_left_sends_him_left() -> void:
+	await open_risen()
+	var wall_l: LayoutGeometryScript.Placed = plat("arena_pan_wall_l")
+	var wall_r: LayoutGeometryScript.Placed = plat("arena_pan_wall_r")
+	check(await stand_on_rim(false), "he stands on the far rim: " + describe())
+	await roll_toward(-1.0)
+	check(await until(is_inside, 60), "a roll into the mass from the right takes him inside: " + describe())
+	check_eq(inside_node().get("side"), 1.0, "he came in from the right")
+	await frames(20)
+	await tap("roll") # no direction
+	check(await until(func() -> bool: return not is_inside(), 30), "the roll button takes him out")
+	check(await until(func() -> bool: return on_top_of("arena_stove") and state() != "roll", 90), "on the range's top: " + describe())
+	check(player.global_position.x > wall_r.right, "neutral: back on the side he came from, the right (x %.2f, the pan ends %.2f)" % [player.global_position.x, wall_r.right])
+	# Again: in from the right, out with the stick to the LEFT: on the left of the pan.
+	check(await climb_route(["arena_pan_wall_r"], 1800, true), "back onto the far rim")
+	await roll_toward(-1.0)
+	check(await until(is_inside, 60), "inside again")
+	await frames(10)
+	Input.action_press("move_left")
+	await tap("roll")
+	Input.action_release("move_left")
+	check(await until(func() -> bool: return not is_inside(), 30), "out again")
+	check(await until(func() -> bool: return (on_top_of("arena_stove") or on_top_of("arena_counter")) and state() != "roll", 90), "on the range's top or the counter (he rolls on to the left): " + describe())
+	check(player.global_position.x < wall_l.left, "the stick to the left: out on the left of the pan (x %.2f, the pan starts %.2f)" % [player.global_position.x, wall_l.left])
+	check_eq(hearts(), 14, "unhurt")
+
+
+func test_walking_or_a_roll_not_from_a_rim_into_the_stand_in_does_not_take_him_in() -> void:
+	await open_risen()
+	var wall_l: LayoutGeometryScript.Placed = plat("arena_pan_wall_l")
+	var past: float = await push_against_the_pan()
+	check(past <= 0.05 and not is_inside() and player.visible, "walking into the mass from the rim only blocks (%.2f m past the edge)" % past)
+	check(player.get("held_by") == null and not player.get("controlled"), "he is free")
+	# A roll along the range's top into the pan's wall (not from a rim): the wall stops him.
+	await put_on("arena_stove", 0.5)
+	await roll_toward(1.0)
+	await frames(60)
+	check(not is_inside() and player.visible and player.global_position.x < wall_l.left, "a roll from the range's top is stopped by the pan's wall, nobody inside (x %.2f, the wall %.2f)" % [player.global_position.x, wall_l.left])
+	# A roll away from the mass on the rim does nothing either.
+	check(await hop_route(["arena_pan_wall_l"], 1800, 0.1), "back on the rim: " + describe())
+	await roll_toward(-1.0)
+	await frames(30)
+	check(not is_inside(), "a roll away from it is nothing")
+	# No second way: the shelf is not a walk from here.
+	check_eq(hearts(), 14, "unhurt")
+
+
+func test_rolling_through_the_boss_is_the_only_way_to_the_shelf_and_the_tin_falls_on_the_spare_burner_once() -> void:
+	await open_risen()
+	var shelf: LayoutGeometryScript.Placed = plat("arena_shelf")
+	var burner: LayoutGeometryScript.Placed = plat("arena_burner_spare")
+	var wall_r: LayoutGeometryScript.Placed = plat("arena_pan_wall_r")
+	# Walking does not get him past the pan.
+	var past: float = await push_against_the_pan()
+	check(past <= 0.05, "walking on from the near rim is blocked: %.2f m" % past)
+	check(not on_top_of("arena_shelf") and player.global_position.x < wall_r.left, "he is on this side of the boss (x %.2f)" % player.global_position.x)
+	# A roll through: in from the left rim, out to the right.
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "a roll takes him in: " + describe())
+	await frames(15)
+	Input.action_press("move_right")
+	await tap("roll")
+	check(await until(func() -> bool: return not is_inside(), 30), "and out")
+	Input.action_release("move_right")
+	check(await until(func() -> bool: return on_top_of("arena_stove") and state() != "roll", 90), "on the range's top, right of the pan: " + describe())
+	check(player.global_position.x > wall_r.right, "past the boss (x %.2f)" % player.global_position.x)
+	check(await hop_route(["arena_shelf_step_1", "arena_shelf_step_2", "arena_shelf_step_3", "arena_shelf_step_4", "arena_shelf"], 1800, 0.1), "up the shelf's steps onto the shelf: " + describe())
+	check(absf(feet_y() - shelf.top) < 0.15, "on the shelf")
+	var tin: HeavyObjectScript = heavy("arena_tin")
+	var landings: Array[int] = [0]
+	tin.landed.connect(func(_pinned: Node3D) -> void: landings[0] += 1)
+	check(not gs.call("has_flag", "burner_blocked") and cooking().spare_lit, "no burner_blocked yet")
+	check(await walk_to(tin.global_position.x - 1.0, 0.3), "he walks to the tin: " + describe())
+	await tap("special")
+	check(await until(func() -> bool: return tin.phase == HeavyObjectScript.Phase.SPENT, 240), "the tin falls")
+	check(tin.global_position.x > burner.left and tin.global_position.x < burner.right and absf(tin.global_position.y - burner.top) < 0.05, "it lies on the spare burner")
+	check(gs.call("has_flag", "burner_blocked") and not cooking().spare_lit, "burner_blocked is set, the glow is out")
+	check_eq(landings[0], 1, "once")
+	await tap("special")
+	await frames(30)
+	check_eq(landings[0], 1, "and not twice")
+	check_eq(hearts(), 14, "unhurt")
+
+
+func test_an_arena_death_while_inside_respawns_him_on_the_counter_not_inside() -> void:
+	await open_risen()
+	var respawn_at: Vector3 = LayoutGeometryScript.checkpoint_position(flow.placed, flow.layout.find_checkpoint("arena_respawn"))
+	check(await stand_on_rim(true), "on the near rim: " + describe())
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "inside: " + describe())
+	var first: Node = arena()
+	gs.call("take_damage", 14)
+	check(await until(func() -> bool: return state() == "dead", 30), "he dies inside")
+	check(await until(func() -> bool: return state() != "dead" and hearts() == 14, 300), "and comes back: " + describe())
+	await frames(30)
+	var again: Node = arena()
+	check(again != first, "the arena was built anew")
+	check(player.visible and player.get("held_by") == null and not player.get("controlled"), "visible, free, not held")
+	check(on_top_of("arena_counter") and absf(player.global_position.x - respawn_at.x) < 1.5, "on the counter at the arena's point, not inside (x %.2f, the point %.2f): %s" % [player.global_position.x, respawn_at.x, describe()])
+	check(not is_inside() and inside_node() != null, "the new life's stand-in has nobody inside")
+	check(map.get("camera_focus") == null, "the camera is his")
+	# He can go in again from the new life.
+	check(await stand_on_rim(true), "back on the rim: " + describe())
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "and can roll through again")

@@ -1,8 +1,8 @@
 extends Resource
 ## The kitchen's boss arena in gray box (tasks 3c-iii-b1, b2a and b2b-1), as data: a floor of its own section ("kitchen_boss_arena"), shut in by real objects (a tall
 ## cabinet on each side) and the kitchen's back wall, reached only by the manager's throw (ManagerThrowDef): there is no walking route in or out. On the floor stand the
-## fight set: a stainless counter and a gas range side by side at a real height of 85 cm 🔍 (about 14.8 m), seven temporary steps up to the counter, a pan on the range's
-## first burner, a spare burner under a spice shelf, a lid and a tin. The real size of every part is 🔍 real centimetres times the world scale (game m = real m x 17.45);
+## fight set: a stainless counter and a gas range side by side at a real height of 85 cm 🔍 (about 14.8 m) that SPAN THE ARENA FROM WALL TO WALL (b2b-3: no floor steps and nothing
+## reachable below their top: their top is the arena's floor), a pan on the range's first burner, a spare burner under a spice shelf, a lid (the pan's cover until the boss emerges) and a tin. The real size of every part is 🔍 real centimetres times the world scale (game m = real m x 17.45);
 ## every other number is 🟡 until a playtest.
 ## Data: data/arena/kitchen_arena.tres. The platforms themselves are in map01_layout.tres. The fight itself (the boss, its attacks) is 3d: the slots it will use are
 ## empty markers named `env_attack_slot_*` in the layout.
@@ -35,12 +35,11 @@ const SIZE_TOLERANCE: float = 0.01
 @export var parts: Array[PartDefScript] = []
 
 @export_group("The fight level")
-## The counter (where he lands) and the gas range (the stove) beside it, the temporary steps from the floor up to the counter, the two burners (raised grates), the pan on the
+## The counter (where he lands) and the gas range (the stove) beside it, the two burners (raised grates), the pan on the
 ## first one (its two walls and its base), the spice shelf over the spare burner (the room under it is shut: the steps are solid and the slit above the last one is lower than a body)
 ## and the temporary steps up to the shelf's top.
 @export var counter_platform_id: String = "arena_counter"
 @export var stove_platform_id: String = "arena_stove"
-@export var floor_step_ids: Array[String] = []
 @export var burner_pan_id: String = "arena_burner_pan"
 @export var burner_spare_id: String = "arena_burner_spare"
 @export var pan_wall_left_id: String = "arena_pan_wall_l"
@@ -52,8 +51,8 @@ const SIZE_TOLERANCE: float = 0.01
 @export var counter_height_cm: float = 85.0
 @export var pan_width_cm: float = 60.0
 @export var pan_wall_cm: float = 8.0
-## Together the counter and the range are about this long (cm 🟡, a real kitchen's 220) and may differ by `run_tolerance_cm`.
-@export var run_length_cm: float = 220.0
+## Together the counter and the range are about this long (cm 🟡): the whole floor, wall to wall (the cabinet to the refrigerator); they may differ by `run_tolerance_cm`.
+@export var run_length_cm: float = 269.0
 @export var run_tolerance_cm: float = 6.0
 ## The shelf's top is about this far over the range top (cm 🔍) and may differ by `shelf_tolerance_cm`.
 @export var shelf_height_cm: float = 35.0
@@ -73,6 +72,14 @@ const SIZE_TOLERANCE: float = 0.01
 @export var tin_fixture_id: String = "arena_tin"
 @export var lid_fixture_id: String = "arena_lid"
 @export var blocked_flag: String = "burner_blocked"
+
+@export_group("The lid on the boss (task 3c-iii-b2b-3)")
+## Until the emerge the lid is the pan's cover: it rests on the tops of these two platforms (the pan's walls), centred between them, solid and not yet a pushable object. The mass
+## pushes it up in the emerge and it slides off to its AFTER-EMERGE spot, which is the lid fixture's own place in the layout (this platform, this far from its left end, metres 🟡);
+## it starts there whenever the emerge has already played or is skipped (a debug start), and a death puts it there. The layout check keeps the two in step.
+@export var lid_on_pan_ids: Array[String] = ["arena_pan_wall_l", "arena_pan_wall_r"]
+@export var lid_after_platform_id: String = "arena_counter"
+@export var lid_after_along_m: float = 10.4
 
 @export_group("The boss's stand-in (task 3c-iii-b2b-2)")
 ## The gray-box boss that rises out of the pan after the throw, the defeated placeholder and the two placeholder cutscenes (data/arena/boss_stand_in.tres). null = none.

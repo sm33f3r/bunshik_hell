@@ -26,6 +26,27 @@ const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
 @export var rise_start_height: float = 0.04
 @export var rise_start_width: float = 0.8
 
+@export_group("The lid pushed off (task 3c-iii-b2b-3)")
+## While the mass rises (u = 0..1 of the rise) the lid it lifts goes from the pan to its spot on the counter: it starts to move at `lid_push_from_u` and has arrived at `lid_push_to_u`.
+## On the way it is lifted `lid_lift_cm` (real cm) over a straight line between the two and tipped by up to `lid_tilt_deg` (toward the side it slides to). Nothing but a picture:
+## the lid is not solid while it moves.
+@export var lid_push_from_u: float = 0.15
+@export var lid_push_to_u: float = 0.75
+@export var lid_lift_cm: float = 14.0
+@export var lid_tilt_deg: float = 16.0
+
+@export_group("Rolling through it (task 3c-iii-b2b-3)")
+## A roll into the mass (the roll input) from one of the pan's rims takes him inside: he is within `enter_reach_m` of the mass's side face (the side of his body, metres) and his
+## feet are within `enter_rim_window_m` of the rim's top. Inside he is hidden, untouchable, and only the roll input does anything: it takes him out on the side the stick or
+## the move keys point to (a push stronger than `exit_deadzone`), else the side he came in from, on the range's top beside the pan: `exit_gap_m` clear of the pan's outer wall,
+## rolling on (`exit_rolls`). `body_half_width_m` is the half width of his body lying down (metres).
+@export var enter_reach_m: float = 0.35
+@export var enter_rim_window_m: float = 0.3
+@export var exit_gap_m: float = 0.3
+@export var exit_deadzone: float = 0.3
+@export var exit_rolls: bool = true
+@export var body_half_width_m: float = 0.48
+
 @export_group("The mass (a huge sagging slug that fills the pan)")
 ## Its top is this far over the pan's rim (real cm).
 @export var rise_above_rim_cm: float = 45.0

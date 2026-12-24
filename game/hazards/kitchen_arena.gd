@@ -6,6 +6,9 @@ extends Node3D
 ## locked, the sauce heaves, a gray-box stand-in rises out of the pan (BossStandIn) with the camera holding on it, then input returns and it stays, solid, in the pan (a death
 ## rebuilds it there). With GameState.boss_defeated the stand-in is replaced by the defeated placeholder (BossDefeated), whose zone over the spill, armed only then, asks for the
 ## cutscene "delivery" once: `cutscene_requested("delivery")`; the placeholder locks input, fades to black, shows a card and leaves for the scene the game boots into.
+## Task 3c-iii-b2b-3: the cast-iron lid is the pan's cover until the emerge (solid, resting on the pan's two walls); the rising mass pushes it up and it slides off onto the counter, to its place
+## in the layout (the lid fixture's home), where it is the ordinary pushable heavy object. It starts there whenever the emerge has already played or is skipped, and a death keeps it there.
+## With the stand-in risen, a roll into it takes him inside and out again (BossInside: rolling through it).
 
 const DefScript := preload("res://hazards/arena_def.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
@@ -13,6 +16,7 @@ const CookingScript := preload("res://hazards/arena_cooking.gd")
 const BossScript := preload("res://hazards/boss_stand_in.gd")
 const DefeatedScript := preload("res://hazards/boss_defeated.gd")
 const CardScript := preload("res://cutscenes/placeholder_card.gd")
+const InsideScript := preload("res://hazards/boss_inside.gd")
 
 ## A cutscene is asked for by its data id ("boss_emerge", "delivery"). A real cutscene listens for this and sets `placeholder_cutscenes` false.
 signal cutscene_requested(cutscene_id: String)
@@ -39,6 +43,10 @@ var _tin: Node = null
 var _cooking: CookingScript = null
 var _builder: Node = null
 var _boss: BossScript = null
+var _inside: InsideScript = null
+var _lid: Node3D = null
+## The lid is the pan's cover (solid on it, or on its way off it) and has not yet arrived on the counter.
+var _lid_covering: bool = false
 var _defeated: DefeatedScript = null
 var _hand: Node = null
 var _card: CardScript = null
@@ -78,6 +86,9 @@ func bind_section(builder: Node, _section_id: String, _life: int) -> void:
 		_cooking.build(builder)
 	_builder = builder
 	_build_boss()
+	_find_lid()
+	if _emerge_pending():
+		_cover_lid()
 
 
 ## The picture of the cooking (null before the section is bound).
@@ -103,6 +114,8 @@ func set_enabled(on: bool) -> void:
 		_boss.set_enabled(on)
 	if _defeated != null:
 		_defeated.set_enabled(on)
+	if _inside != null:
+		_inside.set_enabled(on)
 	if _card != null:
 		_card.set_physics_process(on)
 
@@ -157,6 +170,7 @@ func _build_boss() -> void:
 
 
 func _clear_boss() -> void:
+	_free_inside()
 	if _boss != null:
 		_boss.queue_free()
 		_boss = null
@@ -175,6 +189,95 @@ func _make_stand_in() -> void:
 	if not _boss.build(_builder, def, def.boss):
 		_boss.queue_free()
 		_boss = null
+		return
+	_inside = InsideScript.new()
+	_inside.name = "Inside"
+	_inside.enabled = enabled
+	add_child(_inside)
+	if not _inside.build(_builder, def, def.boss, _boss):
+		_free_inside()
+
+
+func _free_inside() -> void:
+	if _inside != null:
+		_inside.queue_free()
+		_inside = null
+
+
+## The stand-in is rolled through (null before it has risen or once the boss is beaten).
+func inside() -> InsideScript:
+	return _inside
+
+
+# --- The lid (task 3c-iii-b2b-3) --------------------------------------------------------------------------------
+
+## The emerge is still to come in this life: the lid is the pan's cover.
+func _emerge_pending() -> bool:
+	return _game_state != null and def != null and def.boss != null and not _is_defeated() and not _game_state.boss_emerge_played \
+		and (not _game_state.debug_only_start or _game_state.debug_play_emerge)
+
+
+func _find_lid() -> void:
+	_lid = null
+	_lid_covering = false
+	var fixtures: Dictionary = _builder.get("fixture_nodes")
+	var node: Node3D = fixtures.get(def.lid_fixture_id) as Node3D
+	if node != null and node.has_method("set_cover"):
+		_lid = node
+
+
+func lid() -> Node3D:
+	return _lid
+
+
+## Where the lid rests on the pan: centred between the two walls it rests on, on their tops (its z is its home's).
+func lid_pan_position() -> Vector3:
+	var left: float = INF
+	var right: float = -INF
+	var top: float = -INF
+	for id: String in def.lid_on_pan_ids:
+		var wall: Object = _builder.call("platform", id)
+		if wall == null:
+			continue
+		left = minf(left, float(wall.get("left")))
+		right = maxf(right, float(wall.get("right")))
+		top = maxf(top, float(wall.get("top")))
+	var home: Vector3 = _lid.call("home_position")
+	return Vector3((left + right) * 0.5, top, home.z)
+
+
+## The lid goes on the pan (once; not when it has been pushed already).
+func _cover_lid() -> void:
+	if not is_instance_valid(_lid) or _lid_covering or int(_lid.get("phase")) != 0 or bool(_lid.get("used")) or def.lid_on_pan_ids.is_empty():
+		return
+	_lid_covering = true
+	_lid.call("set_cover", lid_pan_position())
+
+
+## The rising mass (u = 0..1) pushes the lid up and off the pan.
+func _step_lid(u: float) -> void:
+	if not _lid_covering or not is_instance_valid(_lid):
+		return
+	var boss_def: Object = def.boss
+	var s: float = clampf(inverse_lerp(boss_def.lid_push_from_u, boss_def.lid_push_to_u, u), 0.0, 1.0)
+	if s <= 0.0:
+		return
+	if s >= 1.0:
+		_end_lid()
+		return
+	var from: Vector3 = lid_pan_position()
+	var to: Vector3 = _lid.call("home_position")
+	var e: float = s * s * (3.0 - 2.0 * s)
+	var at: Vector3 = from.lerp(to, e)
+	at.y += boss_def.lid_lift_cm * float(_builder.get("m_per_cm")) * sin(PI * s)
+	_lid.call("slide_to", at, deg_to_rad(boss_def.lid_tilt_deg) * sin(PI * s) * signf(to.x - from.x))
+
+
+## It has slid off: it lies at its place on the counter, an ordinary heavy object again.
+func _end_lid() -> void:
+	if _lid_covering and is_instance_valid(_lid):
+		_lid.call("reset")
+	_lid_covering = false
 
 
 func _is_defeated() -> bool:
@@ -241,6 +344,7 @@ func _start_emerge() -> void:
 	if _boss == null:
 		return
 	_boss.set_rise(0.0)
+	_cover_lid()
 	emerging = true
 	emerge_t = 0.0
 	body.call("set_controlled", true)
@@ -263,8 +367,10 @@ func _step_emerge(delta: float) -> void:
 	var m: float = float(_builder.get("m_per_cm"))
 	if _cooking != null:
 		_cooking.set_agitation(clampf(emerge_t / maxf(heave, 0.01), 0.0, 1.0), boss_def.bubble_speedup, boss_def.heave_cm * m, boss_def.heave_hz)
+	var u: float = (emerge_t - heave) / maxf(total - heave, 0.01)
 	if _boss != null:
-		_boss.set_rise((emerge_t - heave) / maxf(total - heave, 0.01))
+		_boss.set_rise(u)
+	_step_lid(u)
 	if emerge_t >= total:
 		_finish_emerge()
 
@@ -273,6 +379,7 @@ func _finish_emerge() -> void:
 	emerging = false
 	if _boss != null:
 		_boss.set_rise(1.0)
+	_end_lid()
 	if _cooking != null:
 		_cooking.set_agitation(0.0)
 	_show_label(false)
@@ -344,6 +451,7 @@ func _flow_signal(signal_name: String, args: Array) -> void:
 
 ## The boss is beaten while the arena stands: the stand-in goes and the defeated picture shows.
 func _show_defeat_now() -> void:
+	_free_inside()
 	if _boss != null:
 		_boss.queue_free()
 		_boss = null

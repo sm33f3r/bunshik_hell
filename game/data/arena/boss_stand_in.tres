@@ -6,8 +6,19 @@
 
 ; Task 3c-iii-b2b-2: the boss's gray-box stand-in and its placeholder cutscenes (hazards/boss_stand_in_def.gd explains every field). Real sizes (real cm x 17.45 game m per real m):
 ; strand 20 x 0.2 cm, rice cake 5 x 1.5 cm, egg half 4 x 5.5 cm (2 cm deep), yolk 2.2 x 2.6 cm. Everything else is a guess until a playtest: the mass rises 45 cm over the pan's rim.
+; Task 3c-iii-b2b-3 (all 🟡 guesses until a playtest): the lid is pushed off the pan while the mass rises (lid_*), and a roll into the mass takes him inside (enter_*, exit_*).
 
 [resource]
 script = ExtResource("1_def")
 emerge_cutscene = ExtResource("2_emerge")
 delivery_cutscene = ExtResource("3_delivery")
+lid_push_from_u = 0.15
+lid_push_to_u = 0.75
+lid_lift_cm = 14.0
+lid_tilt_deg = 16.0
+enter_reach_m = 0.35
+enter_rim_window_m = 0.3
+exit_gap_m = 0.3
+exit_deadzone = 0.3
+exit_rolls = true
+body_half_width_m = 0.48

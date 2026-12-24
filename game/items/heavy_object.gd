@@ -79,6 +79,28 @@ func is_passing(body: PhysicsBody3D) -> bool:
 	return _passing.has(body)
 
 
+## Where it lies at the start of a life (its place in the layout).
+func home_position() -> Vector3:
+	return _home.origin
+
+
+## The arena's lid as the pan's cover (task 3c-iii-b2b-3): it rests at `at`, solid and standable, and is no usable object until it is reset (the emerge slides it off).
+func set_cover(at: Vector3) -> void:
+	global_position = at
+	if _visual != null:
+		_visual.rotation = Vector3.ZERO
+	phase = Phase.SPENT
+	_make_solid()
+
+
+## ... and while the mass pushes it off: drawn at `at`, tipped by `tilt` (radians about the lane's depth axis), not solid.
+func slide_to(at: Vector3, tilt: float) -> void:
+	_clear_solid()
+	global_position = at
+	if _visual != null:
+		_visual.rotation = Vector3(0.0, 0.0, tilt)
+
+
 func reset() -> void:
 	_clear_solid()
 	holding = null

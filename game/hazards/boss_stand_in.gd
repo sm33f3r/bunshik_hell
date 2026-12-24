@@ -91,6 +91,11 @@ func centre_x() -> float:
 	return _centre_x
 
 
+## The pan's inner width: the width of the solid block (the sides he rolls into are `centre_x() +- inner_width() / 2`).
+func inner_width() -> float:
+	return _inner_width
+
+
 func sauce_y() -> float:
 	return _base_y
 

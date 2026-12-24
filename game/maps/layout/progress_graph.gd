@@ -1711,12 +1711,13 @@ static func arena_def_problems(def: Resource, layout: MapLayoutScript, placed: A
 	return out
 
 
-## The fight set of the boss arena (task 3c-iii-b2b-1): the counter and the gas range at a real 85 cm 🔍 and about 220 cm 🟡 together, the temporary steps from the floor,
-## the two burners, the pan (60 cm 🔍, wall 8 cm 🔍) on the first, the spice shelf 35 cm 🔍 over the range with its steps beside it (the last one a normal hop below the top and never
-## under it), the tin on the shelf over the spare burner, the lid on the counter, the empty slots for 3d, and NO TRAP: from the floor everything is a hop up (the shelf, the pan's
-## rim and the counter), from everything a hop or a drop leads back to the counter, nothing hangs over anything with less than a body's headroom, and no hop leads out of the arena.
+## The fight set of the boss arena (task 3c-iii-b2b-1, b2b-3): the counter and the gas range at a real 85 cm 🔍 spanning the floor from wall to wall (no floor steps, nothing reachable below the
+## counter's top), the two burners, the pan (60 cm 🔍, wall 8 cm 🔍) on the first, the spice shelf 35 cm 🔍 over the range with its steps beside it (the last one a normal hop below the top and never
+## under it), the tin on the shelf over the spare burner, the lid (the pan's cover, then on the counter), the empty slots for 3d, the ROLL THROUGH the boss (arena_roll_through_problems),
+## and NO TRAP: from the counter everything is a hop (the shelf, the pan's rims), from everything a hop or a drop leads back to the counter, nothing hangs over anything with less than a
+## body's headroom, no surface lies below the counter's top and no hop leads out of the arena.
 static func arena_fight_problems(def: Resource, layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
-		lane: LayoutGeometryScript.Placed, floor_part: LayoutGeometryScript.Placed) -> Array[String]:
+		lane: LayoutGeometryScript.Placed, _floor_part: LayoutGeometryScript.Placed) -> Array[String]:
 	var out: Array[String] = []
 	var m: float = reach.m_per_cm
 	var headroom: float = layout.headroom_m
@@ -1734,7 +1735,7 @@ static func arena_fight_problems(def: Resource, layout: MapLayoutScript, placed:
 			out.append("arena: no platform '%s' (the fight set)" % pair[1])
 	if not out.is_empty():
 		return out
-	# The counter and the range: a real 85 cm tall, side by side, about 220 cm together, spanning most of the floor, against the right wall.
+	# The counter and the range: a real 85 cm tall, side by side, together the whole floor from wall to wall (b2b-3).
 	var want_h: float = float(def.counter_height_cm) * m
 	for p: LayoutGeometryScript.Placed in [counter, stove]:
 		if absf((p.top - lane.top) - want_h) > want_h * ArenaDefScript.SIZE_TOLERANCE + LayoutGeometryScript.EPS:
@@ -1744,22 +1745,16 @@ static func arena_fight_problems(def: Resource, layout: MapLayoutScript, placed:
 	var run: float = (stove.right - counter.left) / m
 	if absf(run - float(def.run_length_cm)) > float(def.run_tolerance_cm):
 		out.append("arena: the counter and the range are %.1f cm long together, not about %.0f cm" % [run, def.run_length_cm])
-	if (stove.right - counter.left) < lane.length() * 0.75:
-		out.append("arena: the counter and the range span only %.0f%% of the floor" % ((stove.right - counter.left) / lane.length() * 100.0))
-	# The temporary steps from the floor: every one a hop, flagged, ending on the counter.
-	var step_prev: LayoutGeometryScript.Placed = floor_part
-	for id: String in def.floor_step_ids:
-		var step: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, id)
-		if step == null:
-			out.append("arena: no step '%s'" % id)
+	if counter.left > lane.left + 0.05 or stove.right < lane.right - 0.05:
+		out.append("arena: the counter and the range do not span the floor from wall to wall (%.2f to %.2f m of %.2f to %.2f m): there is a gap at a wall" % [counter.left, stove.right, lane.left, lane.right])
+	# No floor and no surface below the counter's top that he can reach: the counter's and the range's top are the arena's floor.
+	for p: LayoutGeometryScript.Placed in placed:
+		if p.section_id != stove.section_id or p.def.kind == "floor":
 			continue
-		if not step.def.temporary_step:
-			out.append("arena: the step '%s' is not flagged temporary_step" % id)
-		if not LayoutGeometryScript.can_hop(step_prev, step, reach):
-			out.append("arena: no hop from '%s' up to the step '%s'" % [step_prev.def.id, id])
-		step_prev = step
-	if def.floor_step_ids.is_empty() or not LayoutGeometryScript.can_hop(step_prev, counter, reach):
-		out.append("arena: no hop from the last step up to the counter")
+		if p.top < counter.top - LayoutGeometryScript.EPS:
+			out.append("arena: '%s' is a surface %.2f m below the counter's top" % [p.def.id, counter.top - p.top])
+		if p.def.id.begins_with("arena_floor_step"):
+			out.append("arena: '%s' is a floor step: the counter and the range are the floor" % p.def.id)
 	# The burners and the pan on the first: standable, the pan's width and wall real, resting on the grate.
 	for burner: LayoutGeometryScript.Placed in [burner_pan, burner_spare]:
 		if burner.left < stove.left - LayoutGeometryScript.EPS or burner.right > stove.right + LayoutGeometryScript.EPS or burner.top <= stove.top:
@@ -1789,7 +1784,7 @@ static func arena_fight_problems(def: Resource, layout: MapLayoutScript, placed:
 			continue
 		var in_left: bool = p.right > counter.left and p.left < wall_l.left and p.top > counter.top - LayoutGeometryScript.EPS
 		var in_right: bool = p.right > wall_r.right and p.left < (step_one.left if step_one != null else shelf.left) and p.top > stove.top - LayoutGeometryScript.EPS
-		if (in_left or in_right) and not def.wall_platform_ids.has(p.def.id) and not def.floor_step_ids.has(p.def.id):
+		if (in_left or in_right) and not def.wall_platform_ids.has(p.def.id):
 			out.append("arena: '%s' stands in the open room beside the pan" % p.def.id)
 	# The spice shelf: 35 cm 🔍 over the range top, over the spare burner, with its steps beside it, the last a normal hop below the top and never under it.
 	var shelf_h: float = (shelf.top - stove.top) / m
@@ -1831,12 +1826,7 @@ static func arena_fight_problems(def: Resource, layout: MapLayoutScript, placed:
 		var tx: float = LayoutGeometryScript.item_x(placed, tin, layout)
 		if tx < burner_spare.left or tx > burner_spare.right or String(tin.drop_platform_id) != burner_spare.def.id:
 			out.append("arena: the tin is not over the spare burner it drops on")
-	if lid == null or String(lid.platform_id) != counter.def.id:
-		out.append("arena: the lid is not on the counter")
-	else:
-		var lx: float = LayoutGeometryScript.item_x(placed, lid, layout)
-		if lx < counter.left or lx > counter.right or lx < counter.right - 2.0 * (float(lid.width_cm) * m) - 3.0 or String(lid.drop_platform_id) != counter.def.id:
-			out.append("arena: the lid is not on the counter near the pan")
+	out.append_array(arena_lid_problems(def, layout, placed, reach, lid, counter, stove, wall_l, wall_r))
 	# Empty slots for 3d: between slot_min and slot_max markers, each on a part of the arena, nothing placed at them.
 	var slots: Array[Resource] = []
 	var section: MapSectionScript = null
@@ -1863,13 +1853,13 @@ static func arena_fight_problems(def: Resource, layout: MapLayoutScript, placed:
 		for entry: Resource in section.spawns:
 			if String(entry.platform_id) == String(marker.platform_id) and absf(LayoutGeometryScript.item_x(placed, entry, layout) - at) < 0.5:
 				out.append("arena: something stands at the empty slot '%s'" % marker.id)
-	# No trap: from the floor the shelf, the pan's rim and the counter are all reachable by hops; from every standable part a hop leads on to the counter; nothing leads out.
-	var from_floor: Array[String] = []
-	for p: LayoutGeometryScript.Placed in hop_reach(floor_part, placed, reach):
-		from_floor.append(p.def.id)
-	for id: String in [shelf.def.id, wall_l.def.id, wall_r.def.id, counter.def.id]:
-		if not from_floor.has(id):
-			out.append("arena: from the floor he cannot climb to '%s'" % id)
+	# No trap: from the counter the shelf and the pan's rims are all reachable by hops (the pan walkable: a debug start has no boss in it); from every standable part a hop leads on to the counter; nothing leads out.
+	var from_counter: Array[String] = []
+	for p: LayoutGeometryScript.Placed in hop_reach(counter, placed, reach):
+		from_counter.append(p.def.id)
+	for id: String in [shelf.def.id, wall_l.def.id, wall_r.def.id]:
+		if not from_counter.has(id):
+			out.append("arena: from the counter he cannot climb to '%s'" % id)
 	for id: String in def.standable_ids():
 		var member: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, id)
 		if member == null:
@@ -1897,6 +1887,95 @@ static func arena_fight_problems(def: Resource, layout: MapLayoutScript, placed:
 				continue # a block that runs up into it: not a place under it
 			if underside - q.top < headroom:
 				out.append("arena: only %.2f m between '%s' and '%s' under it (%.2f m needed): a trap" % [underside - q.top, q.def.id, hanging.def.id, headroom])
+	out.append_array(arena_roll_through_problems(def, placed, reach, counter, stove, burner_pan, wall_l, base, wall_r, shelf, burner_spare, step_one))
+	return out
+
+
+## The lid (task 3c-iii-b2b-3): wide enough to cover the pan it rests on (the tops of `lid_on_pan_ids`), and its place after the emerge (the fixture on the layout; `lid_after_*` say the same) on
+## the counter, left of the pan, clear of the spill zone, of his landing and of the debug start, a pushable heavy object that lands where it lies.
+static func arena_lid_problems(def: Resource, layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript, lid: Resource,
+		counter: LayoutGeometryScript.Placed, stove: LayoutGeometryScript.Placed, wall_l: LayoutGeometryScript.Placed, wall_r: LayoutGeometryScript.Placed) -> Array[String]:
+	var out: Array[String] = []
+	var m: float = reach.m_per_cm
+	if lid == null or String(lid.platform_id) != counter.def.id or String(def.lid_after_platform_id) != counter.def.id:
+		out.append("arena: the lid is not on the counter after the emerge")
+		return out
+	var width: float = float(lid.width_cm) * m
+	var lx: float = LayoutGeometryScript.item_x(placed, lid, layout)
+	if String(lid.drop_platform_id) != counter.def.id:
+		out.append("arena: the lid does not land on the counter")
+	if absf(lx - (counter.left + float(def.lid_after_along_m))) > 0.05:
+		out.append("arena: the lid's place on the counter (%.2f m along) is not the data's lid_after_along_m (%.2f m)" % [lx - counter.left, def.lid_after_along_m])
+	if lx - width * 0.5 < counter.left or lx + width * 0.5 > wall_l.left - LayoutGeometryScript.EPS or lx + width * 0.5 > counter.right + LayoutGeometryScript.EPS:
+		out.append("arena: the lid (%.2f to %.2f m) is not on the counter left of the pan (the counter %.2f to %.2f m)" % [lx - width * 0.5, lx + width * 0.5, counter.left, counter.right])
+	if def.lid_on_pan_ids.size() != 2 or String(def.lid_on_pan_ids[0]) != wall_l.def.id or String(def.lid_on_pan_ids[1]) != wall_r.def.id:
+		out.append("arena: the lid rests on the pan's two walls (lid_on_pan_ids)")
+	elif width < wall_r.right - wall_l.left - LayoutGeometryScript.EPS:
+		out.append("arena: the lid is %.2f m across, the pan %.2f m: it does not cover it" % [width, wall_r.right - wall_l.left])
+	var boss: Resource = def.boss
+	if boss != null:
+		var zone_left: float = stove.left - float(boss.spill_left_of_seam_cm) * m
+		if lx + width * 0.5 > zone_left:
+			out.append("arena: the lid reaches into the spill zone (it ends at %.2f m, the zone starts at %.2f m)" % [lx + width * 0.5, zone_left])
+	for cp_id: String in [def.respawn_id, def.debug_start_id]:
+		var cp: Resource = layout.find_checkpoint(String(cp_id))
+		if cp == null:
+			continue
+		var cx: float = LayoutGeometryScript.checkpoint_position(placed, cp).x
+		var half_body: float = float(boss.body_half_width_m) if boss != null else 0.48
+		if cx + half_body > lx - width * 0.5 and cx - half_body < lx + width * 0.5:
+			out.append("arena: the lid lies on the checkpoint '%s' (x %.2f m)" % [cp_id, cx])
+	return out
+
+
+## Rolling through the boss (task 3c-iii-b2b-3): with the stand-in in the pan nobody can walk past it (the pan's base and burner are no places to walk, and the mass is taller than a jump
+## over the rim), so from the counter the far side of the range (the shelf, the spare burner, the tin) is reachable ONLY by the "roll through" edge: a roll into the mass from one rim
+## takes him inside, and a roll out puts him on the range's top beside the pan on either side (in front of the shelf's steps, short of the lid). The edge is checked: both rims are
+## a hop from their side, wide enough to stand on, the exits land on the range's top, and everything past the boss is reached from the far side and leads back through the same edge.
+static func arena_roll_through_problems(def: Resource, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript, counter: LayoutGeometryScript.Placed,
+		stove: LayoutGeometryScript.Placed, burner_pan: LayoutGeometryScript.Placed, wall_l: LayoutGeometryScript.Placed, base: LayoutGeometryScript.Placed,
+		wall_r: LayoutGeometryScript.Placed, shelf: LayoutGeometryScript.Placed, burner_spare: LayoutGeometryScript.Placed, step_one: LayoutGeometryScript.Placed) -> Array[String]:
+	var out: Array[String] = []
+	var boss: Resource = def.boss
+	if boss == null:
+		out.append("arena: no boss data: the roll through has none")
+		return out
+	var m: float = reach.m_per_cm
+	if float(boss.rise_above_rim_cm) * m <= reach.jump_height:
+		out.append("arena: the boss rises %.2f m over the rim, a jump is %.2f m: it could be hopped over" % [float(boss.rise_above_rim_cm) * m, reach.jump_height])
+	var half: float = float(boss.body_half_width_m)
+	for wall: LayoutGeometryScript.Placed in [wall_l, wall_r]:
+		if wall.length() < half * 2.0 + LayoutGeometryScript.EPS:
+			out.append("arena: the rim '%s' is %.2f m wide, he is %.2f m: no room to roll in from it" % [wall.def.id, wall.length(), half * 2.0])
+	# The range's top is two places with the mass in the pan: left of the grate and right of it (the grate, the base and the mass between are no ground).
+	var stove_left: LayoutGeometryScript.Placed = lane_part(stove, stove.left, burner_pan.left)
+	var stove_right: LayoutGeometryScript.Placed = lane_part(stove, burner_pan.right, stove.right)
+	var skip: Array[String] = [stove.def.id, base.def.id, burner_pan.def.id]
+	var extra: Array[LayoutGeometryScript.Placed] = [stove_left, stove_right]
+	var left_ids: Array[String] = []
+	for p: LayoutGeometryScript.Placed in hop_reach(counter, placed, reach, skip, extra):
+		left_ids.append(p.def.id if p != stove_left and p != stove_right else ("stove_left" if p == stove_left else "stove_right"))
+	var right_ids: Array[String] = []
+	for p: LayoutGeometryScript.Placed in hop_reach(wall_r, placed, reach, skip, extra):
+		right_ids.append(p.def.id if p != stove_left and p != stove_right else ("stove_left" if p == stove_left else "stove_right"))
+	if not left_ids.has(wall_l.def.id) or not left_ids.has("stove_left"):
+		out.append("arena: from the counter no hop leads to the near rim '%s' (the roll through starts there)" % wall_l.def.id)
+	for id: String in [wall_r.def.id, "stove_right", shelf.def.id, burner_spare.def.id]:
+		if left_ids.has(id):
+			out.append("arena: with the boss in the pan '%s' is a walk or a hop from the counter: the roll through is not the only way past it" % id)
+	for id: String in ["stove_right", shelf.def.id, burner_spare.def.id]:
+		if not right_ids.has(id):
+			out.append("arena: from the far rim '%s' no hop leads to '%s'" % [wall_r.def.id, id])
+	if right_ids.has(wall_l.def.id) or right_ids.has(counter.def.id):
+		out.append("arena: from the far rim the near side is a hop away: the roll through is not the only way back")
+	# The exits: on the range's top beside the pan, clear of its outer wall, in front of the shelf's steps.
+	var exit_left: float = wall_l.left - float(boss.exit_gap_m) - half
+	var exit_right: float = wall_r.right + float(boss.exit_gap_m) + half
+	if exit_left - half < stove_left.left or exit_left + half > stove_left.right:
+		out.append("arena: the exit left of the pan (x %.2f m) is not on the range's top (%.2f to %.2f m)" % [exit_left, stove_left.left, stove_left.right])
+	var right_limit: float = step_one.left if step_one != null else shelf.left
+	if exit_right + half > right_limit or exit_right - half < stove_right.left:
+		out.append("arena: the exit right of the pan (x %.2f m) is not on the range's top before '%s' (%.2f m)" % [exit_right, step_one.def.id if step_one != null else shelf.def.id, right_limit])
 	return out
 
 
