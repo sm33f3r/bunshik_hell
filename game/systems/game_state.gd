@@ -113,6 +113,8 @@ var boss_emerge_played: bool = false
 var boss_defeated: bool = false
 ## DEBUG ONLY (--play-emerge): the emerge plays once in the arena also from a debug start. Never saved.
 var debug_play_emerge: bool = false
+## DEBUG ONLY (--boss-teeth=N): the boss fight starts with N teeth instead of all of them (-1 = not given). Never saved.
+var debug_boss_teeth: int = -1
 ## True after a --start-at to a debug-only checkpoint (CheckpointDef.debug_only): never written to disk, never persisted.
 var debug_only_start: bool = false
 ## Id of the map he is in ("map01", "test_room"; see MapCatalog). Saved.
@@ -184,6 +186,7 @@ func reset() -> void:
 	boss_emerge_played = false
 	boss_defeated = false
 	debug_play_emerge = false
+	debug_boss_teeth = -1
 	reached_checkpoints = []
 	current_map = ""
 	tutorial_done = false
@@ -737,6 +740,7 @@ func from_dict(data: Dictionary) -> void:
 	boss_emerge_played = false # (so does what follows it; the boss is not beaten in a new session)
 	boss_defeated = false
 	debug_play_emerge = false
+	debug_boss_teeth = -1
 	hearts = clampi(_to_int(data.get("hearts"), START_HEARTS), 0, MAX_HEARTS)
 	sauce = clampi(_to_int(data.get("sauce"), START_SAUCE), 0, MAX_SAUCE)
 	sodium = clampi(_to_int(data.get("sodium"), START_SODIUM), 0, MAX_SODIUM)

@@ -135,7 +135,7 @@ func test_each_phase_has_its_pose_in_the_data() -> void:
 	for pose_id: String in ThrowDefScript.POSE_IDS:
 		check(def.pose(pose_id) != null, "the data has a '%s' pose" % pose_id)
 	check_eq(def.poses.size(), ThrowDefScript.POSE_IDS.size(), "one pose for each, no strays")
-	for phase: String in ["enter", "lift", "hold", "windup", "swing", "follow", "retreat"]:
+	for phase: String in ["cup", "enter", "lift", "hold", "windup", "swing", "follow", "retreat"]:
 		check(ThrowDefScript.PHASE_POSES.has(phase), "phase '%s' blends between two poses" % phase)
 		for pose_id: String in ThrowDefScript.PHASE_POSES[phase]:
 			check(def.pose(pose_id) != null, "phase '%s' uses the '%s' pose, which exists" % [phase, pose_id])
@@ -158,15 +158,15 @@ func test_the_poses_say_what_the_throw_needs() -> void:
 		check(def.pose(pose_id).finger_deg.x < 20.0, "'%s': the fingers are open" % pose_id)
 	for pose_id: String in ["catch", "lift", "hold", "windup"]:
 		check(def.pose(pose_id).finger_deg.x > 60.0 and def.pose(pose_id).finger_deg.y > 60.0, "'%s': the fingers are curled into a fist" % pose_id)
-	check(def.pose("catch").finger_start >= 0.5 and swing.finger_start >= 0.5, "the fingers snap shut at the catch and open at the release")
+	check(def.pose("catch").finger_start > 0.0 and swing.finger_start >= 0.5, "the fingers close after the contact and snap open at the release")
 
 
 func test_the_fingers_snap_shut_at_the_end_of_the_reach_and_open_at_the_end_of_the_swing() -> void:
 	var arm: ArmScript = _arm()
 	var def: ThrowDefScript = _def()
-	arm.apply(def.pose("reach"), def.pose("catch"), 0.5)
-	check(arm.curl_deg() < 15.0, "half way into the catch the hand is still open: %.0f" % arm.curl_deg())
-	arm.apply(def.pose("reach"), def.pose("catch"), 1.0)
+	arm.apply(def.pose("cup"), def.pose("catch"), 0.2)
+	check(arm.curl_deg() < def.pose("cup").finger_deg.y * def.finger_curl_scale[1] + 1.0, "early in the contact the fingers have not begun to close: %.0f" % arm.curl_deg())
+	arm.apply(def.pose("cup"), def.pose("catch"), 1.0)
 	check(absf(arm.curl_deg() - def.pose("catch").finger_deg.x * def.finger_curl_scale[1]) < 0.01, "closed at the catch: %.0f" % arm.curl_deg())
 	arm.apply(def.pose("windup"), def.pose("swing"), 0.5)
 	check(arm.curl_deg() > 60.0, "half way through the swing the fist is still closed: %.0f" % arm.curl_deg())
@@ -182,7 +182,7 @@ func test_the_grip_point_is_where_the_joints_put_it() -> void:
 	var def: ThrowDefScript = _def()
 	var grip: Vector3 = Vector3(def.grip_cm.x * M_PER_CM, def.grip_cm.y * M_PER_CM, 0.0)
 	var wrist: Node3D = arm.get_node("Shoulder/Elbow/Wrist") as Node3D
-	for pair: Array in [["reach", "catch", 1.0], ["lift", "hold", 0.5], ["hold", "windup", 1.0], ["windup", "swing", 1.0], ["swing", "follow", 0.4]]:
+	for pair: Array in [["cup", "catch", 1.0], ["lift", "hold", 0.5], ["hold", "windup", 1.0], ["windup", "swing", 1.0], ["swing", "follow", 0.4]]:
 		arm.apply(def.pose(pair[0]), def.pose(pair[1]), pair[2])
 		var chain: Transform3D = arm.shoulder.transform * arm.elbow.transform * wrist.transform
 		var by_nodes: Vector3 = chain * grip
@@ -239,9 +239,9 @@ func test_the_line_is_in_the_data_exactly_as_approved() -> void:
 	check(FileAccess.get_file_as_string(THROW_DEF_PATH).contains('line_text = "' + approved + '"'), "and it is written that way in the .tres")
 	check_eq(def.line_audio_path, "res://audio/voice/manager_ya_ige_mwonya.ogg", "the voice file's path is in the data")
 	check(ResourceLoader.exists(def.line_audio_path), "and the file is there")
-	check(absf(def.line_delay_s - 1.0) < 0.0001, "it starts 1.0 s after the catch moment 🟡")
+	check(absf(def.line_delay_s - 1.0) < 0.0001, "it starts 1.0 s after the contact 🟡")
 	check(absf(def.subtitle_min_s - 1.5) < 0.0001, "the subtitle shows 1.5 s at least 🟡")
-	check(def.catch_moment_s() > 0.0 and def.catch_moment_s() < def.enter_s, "the catch moment is while the fingers close: %.3f s of %.2f s" % [def.catch_moment_s(), def.enter_s])
+	check_eq(def.catch_moment_s(), 0.0, "the catch moment is the contact, the start of the enter phase")
 	var hand: Node = HandScript.new()
 	_nodes.append(hand)
 	hand.set("def", def)
@@ -286,3 +286,39 @@ func test_the_hold_lasts_until_the_line_has_finished_or_its_data_time_and_a_miss
 	check_eq(quiet.call("_hold_length"), missing.hold_s, "the hold is the data time")
 	check_eq(quiet.call("line_audio_s"), 0.0, "and the voice is no time at all")
 	check(absf(float(quiet.call("_subtitle_end_t")) - (missing.line_delay_s + missing.subtitle_min_s)) < 0.0001, "the subtitle runs its minimum")
+
+
+# --- The cup (b2a-catch) -----------------------------------------------------------------------------------------
+
+func test_the_cup_pose_is_palm_up_with_slightly_curled_fingers_and_a_thumb_out_and_its_values_are_in_the_data() -> void:
+	var def: ThrowDefScript = _def()
+	var cup: Resource = def.pose("cup")
+	check(cup != null, "the data has a 'cup' pose")
+	check(absf(cup.shoulder_deg + cup.elbow_deg + cup.wrist_deg) <= 5.0, "palm up: the hand's total angle is level, %.0f degrees" % (cup.shoulder_deg + cup.elbow_deg + cup.wrist_deg))
+	check(cup.finger_deg.x > 5.0 and cup.finger_deg.x < 45.0 and cup.finger_deg.y < 45.0 and cup.finger_deg.z < 45.0, "the fingers are slightly curled: %s" % str(cup.finger_deg))
+	check(cup.thumb_deg.x < def.pose("catch").thumb_deg.x - 20.0, "the thumb is out, not closed like the catch's")
+	var arm: ArmScript = _arm()
+	arm.apply(def.pose("cup"), def.pose("cup"), 1.0)
+	check(arm.curl_deg() > 5.0 and arm.curl_deg() < 45.0, "the arm in the cup: the fingers are curled %.0f degrees" % arm.curl_deg())
+	check(def.cup_in_s > 0.0 and def.cup_track_speed_m_s > 0.0 and def.dip_m > 0.0, "the cup's times, tracking speed and dip are in the data")
+	check(absf(def.dip_m - 2.0) < 0.01 and absf(def.dip_down_s + def.dip_up_s - def.enter_s) < 0.001, "the dip is 2 m and the contact phase is its way down and up: %.2f s" % def.enter_s)
+	check(absf(def.dip_up_s - 0.25) < 0.01, "back up over about 0.25 s")
+	var source: String = FileAccess.get_file_as_string("res://hazards/manager_hand.gd")
+	check(not source.contains("dip_m ="), "no cup number is written in the hand's code")
+
+
+func test_no_grab_on_a_height_trigger_alone_contact_is_only_his_feet_on_the_palm() -> void:
+	var def: ThrowDefScript = _def()
+	var hand: Node3D = HandScript.new()
+	_nodes.append(hand)
+	hand.set("def", def)
+	hand.set("_catch_y", def.catch_height_m)
+	var palm: float = def.catch_height_m
+	var dt: float = 1.0 / 60.0
+	check(not hand.call("contact_due", palm + 10.0, -10.0, dt, false), "10 m over the palm, falling: no contact")
+	check(not hand.call("contact_due", palm + 10.0, 0.0, dt, false), "at the top of a jump over the palm: no contact")
+	check(not hand.call("contact_due", palm + 0.6, -28.0, dt, false), "a fast fall that will not reach the palm this tick (0.47 m of 0.6 m): no contact")
+	check(hand.call("contact_due", palm + 0.4, -28.0, dt, false), "a fall that crosses the palm this tick is a contact (no frame goes through it)")
+	check(hand.call("contact_due", palm, 0.0, dt, false), "his centre on the grip point: contact")
+	check(hand.call("contact_due", palm - 5.0, 0.0, dt, true), "standing under the palm's height (no soft lock): contact")
+	check(not hand.call("contact_due", palm + 5.0, 0.0, dt, true), "standing high over it (a ledge): no contact")

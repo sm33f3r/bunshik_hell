@@ -1,0 +1,339 @@
+extends Node3D
+## The cheese-rabokki boss's fight core (task 3d-1; data: BossStandInDef, "The mouth", "The eyes follow him", "Being absorbed"). No attacks yet. It owns the boss's health, which is the number of captive
+## rice-cake teeth left in the mouth (the stand-in draws them; there is no health bar), and the three things around it:
+## - Hits. A ROLL from a pan rim into the mass takes him inside (BossInside) and knocks one tooth loose in the same action; a SLAM beside the mass's face (from outside) or a slam inside knocks one
+##   loose. Stomping and plain contact do nothing. After a hit the mouth cannot be hurt for `hit_invulnerable_s` and flashes. A tooth that is out flies in a lob to the counter or the range's top, on
+##   the side he hit from, and lies there (not solid). At 0 teeth GameState.boss_defeated is set; KitchenArena swaps in the defeated picture (no cutscene here).
+## - The eyes: both yolks shift toward him (toward the spot inside the pan while he is inside).
+## - Absorbing: inside the boss the meter fills in `absorb_fill_s` and drains `absorb_drain_mult` times as fast once he is out. Shown as a ghost of him through the mass, sinking and going red. Full: he
+##   melts into the blob for `absorb_melt_s`, then dies. A death rebuilds the arena, and with it this node: 24 teeth (or --boss-teeth), the meter at 0, no loose teeth.
+## It stands in world coordinates, like the cooking. KitchenArena makes it with the stand-in and frees it with the section.
+
+signal tooth_knocked(left: int, source: String)
+signal absorbed
+
+const DefScript := preload("res://hazards/boss_stand_in_def.gd")
+const ArenaDefScript := preload("res://hazards/arena_def.gd")
+const BossScript := preload("res://hazards/boss_stand_in.gd")
+const InsideScript := preload("res://hazards/boss_inside.gd")
+const PrologueSetScript := preload("res://prologue/prologue_set.gd")
+
+var def: DefScript
+var enabled: bool = true
+## The teeth still in the mouth: the boss's health.
+var teeth: int = 0
+## Seconds the mouth is still invulnerable.
+var invulnerable_left: float = 0.0
+## 0..1; full = absorbed.
+var absorb: float = 0.0
+## He is melting (the meter was full): the seconds it has run.
+var melting: bool = false
+var melt_t: float = 0.0
+
+var _arena: ArenaDefScript
+var _boss: BossScript
+var _inside: InsideScript
+var _game_state: Object = null
+var _wall_l: Object = null
+var _wall_r: Object = null
+var _stove: Object = null
+var _counter: Object = null
+var _step_one: Object = null
+var _m: float = 0.1745
+var _knocked: int = 0
+var _flying: Array[Dictionary] = []
+var _landed: Array[MeshInstance3D] = []
+var _ghost: MeshInstance3D = null
+var _ghost_mat: StandardMaterial3D = null
+var _player: Node3D = null
+var _killed: bool = false
+
+
+## Built with the stand-in. Returns false when the arena's parts are not there.
+func build(builder: Node, arena_def: ArenaDefScript, boss_def: DefScript, boss: BossScript, inside_node: InsideScript, game_state: Object) -> bool:
+	def = boss_def
+	_arena = arena_def
+	_boss = boss
+	_inside = inside_node
+	_game_state = game_state
+	if def == null or _arena == null or _boss == null or not builder.has_method("platform"):
+		return false
+	_wall_l = builder.call("platform", _arena.pan_wall_left_id)
+	_wall_r = builder.call("platform", _arena.pan_wall_right_id)
+	_stove = builder.call("platform", _arena.stove_platform_id)
+	_counter = builder.call("platform", _arena.counter_platform_id)
+	if not _arena.shelf_step_ids.is_empty():
+		_step_one = builder.call("platform", _arena.shelf_step_ids[0])
+	if _wall_l == null or _wall_r == null or _stove == null or _counter == null:
+		return false
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	add_to_group("hazards")
+	add_to_group("boss_fight")
+	_m = float(builder.get("m_per_cm"))
+	teeth = def.teeth_total
+	var debug_teeth: int = int(game_state.get("debug_boss_teeth")) if game_state != null else -1
+	if debug_teeth >= 1:
+		teeth = mini(debug_teeth, def.teeth_total) # --boss-teeth=N (debug builds): the fight starts with N
+	_boss.set_teeth_left(teeth)
+	_build_ghost()
+	if _inside != null:
+		_inside.entered.connect(_on_entered)
+		_inside.slammed.connect(_on_slammed_inside)
+	return true
+
+
+func set_enabled(on: bool) -> void:
+	enabled = on
+
+
+# --- Reading it (tests, the arena) --------------------------------------------------------------------------
+
+## The teeth that lie on the counter or the range (landed) and those still in the air.
+func loose_teeth() -> Array[MeshInstance3D]:
+	return _landed
+
+
+func flying_teeth() -> int:
+	return _flying.size()
+
+
+func is_invulnerable() -> bool:
+	return invulnerable_left > 0.0
+
+
+func is_beaten() -> bool:
+	return _game_state != null and bool(_game_state.get("boss_defeated"))
+
+
+## The ghost of him inside (null before it is built).
+func ghost() -> MeshInstance3D:
+	return _ghost
+
+
+# --- Hits ---------------------------------------------------------------------------------------------------
+
+## A hit on the mouth (`source`: "roll_in", "slam_inside", "slam"), from the side `from_side` (-1 = left, +1 = right). False when it does nothing (invulnerable, beaten, not risen, off).
+func hit(source: String, from_side: float) -> bool:
+	if not enabled or is_beaten() or invulnerable_left > 0.0 or teeth <= 0 or not is_instance_valid(_boss) or _boss.rise < 0.999:
+		return false
+	var count: int = mini(maxi(def.teeth_per_hit, 1), teeth)
+	for i: int in count:
+		var at: Vector3 = _boss.knock_tooth()
+		if at != Vector3.INF:
+			_launch(at, from_side)
+	teeth -= count
+	invulnerable_left = def.hit_invulnerable_s
+	_boss.set_flash(true)
+	tooth_knocked.emit(teeth, source)
+	if teeth <= 0:
+		_game_state.set("boss_defeated", true) # KitchenArena swaps in the defeated picture; the spill's trigger is armed
+	return true
+
+
+func _on_entered(side: float) -> void:
+	hit("roll_in", side)
+
+
+func _on_slammed_inside() -> void:
+	if is_instance_valid(_inside):
+		hit("slam_inside", _inside.side)
+
+
+## A slam beside the mass's face from outside (he is on a rim, within reach of the face).
+func _on_player_slammed() -> void:
+	if not enabled or not is_instance_valid(_boss) or _boss.rise < 0.999 or (is_instance_valid(_inside) and _inside.inside) or not is_instance_valid(_player):
+		return
+	var half: float = _boss.inner_width() * 0.5
+	var x: float = _player.global_position.x
+	var side: float = 0.0
+	var gap: float = INF
+	var rim: Object = null
+	if x < _boss.centre_x() - half:
+		side = -1.0
+		gap = (_boss.centre_x() - half) - (x + def.body_half_width_m)
+		rim = _wall_l
+	elif x > _boss.centre_x() + half:
+		side = 1.0
+		gap = (x - def.body_half_width_m) - (_boss.centre_x() + half)
+		rim = _wall_r
+	if rim == null or gap > def.enter_reach_m:
+		return
+	var feet: float = _player.global_position.y - float(_player.get("body_half_height"))
+	if absf(feet - float(rim.get("top"))) > def.enter_rim_window_m:
+		return
+	hit("slam", side)
+
+
+# --- The flight of a loose tooth ---------------------------------------------------------------------------
+
+## Out of the mouth at `from`: a lob toward the side `side` onto the counter or the range's top.
+func _launch(from: Vector3, side: float) -> void:
+	var slot: int = _knocked % maxi(def.landing_slots, 1)
+	_knocked += 1
+	var radius: float = def.tteok_diameter_cm * _m * 0.5
+	var land_x: float
+	if side < 0.0:
+		land_x = float(_wall_l.get("left")) - def.landing_gap_m - float(slot) * def.landing_spacing_m
+	else:
+		land_x = float(_wall_r.get("right")) + def.landing_gap_m + float(slot) * def.landing_spacing_m
+		if _step_one != null:
+			land_x = minf(land_x, float(_step_one.get("left")) - radius)
+	var surface: float = float(_stove.get("top")) if land_x >= float(_stove.get("left")) else float(_counter.get("top"))
+	var land: Vector3 = Vector3(land_x, surface + radius, from.z)
+	var dx: float = land.x - from.x
+	var dy: float = land.y - from.y
+	var g: float = def.tooth_gravity_m_s2
+	var s: float = def.launch_speed_m_s
+	var disc: float = s * s * s * s - g * (g * dx * dx + 2.0 * dy * s * s)
+	var angle: float = PI * 0.25
+	if disc >= 0.0 and absf(dx) > 0.001:
+		angle = atan((s * s + sqrt(disc)) / (g * absf(dx))) # the lob (the high arc: it clears the pan's wall)
+	var vel: Vector3 = Vector3(signf(dx) * s * cos(angle), s * sin(angle), 0.0)
+	var flight: float = (vel.y + sqrt(maxf(vel.y * vel.y - 2.0 * g * dy, 0.0))) / g
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	mesh.name = "LooseTooth_%d" % _knocked
+	var capsule: CapsuleMesh = CapsuleMesh.new()
+	capsule.radius = radius
+	capsule.height = def.tteok_length_cm * _m
+	capsule.radial_segments = 10
+	capsule.rings = 4
+	mesh.mesh = capsule
+	mesh.material_override = PrologueSetScript.material(def.tteok_color)
+	mesh.set_meta("kind", "loose_tooth")
+	mesh.set_meta("real_cm", Vector2(def.tteok_length_cm, def.tteok_diameter_cm))
+	add_child(mesh)
+	mesh.global_position = from
+	_flying.append({"node": mesh, "from": from, "vel": vel, "t": 0.0, "T": maxf(flight, 0.05), "land": land, "dir": -signf(dx)})
+
+
+func _step_flight(delta: float) -> void:
+	var still: Array[Dictionary] = []
+	for shot: Dictionary in _flying:
+		var node: MeshInstance3D = shot["node"]
+		if not is_instance_valid(node):
+			continue
+		var t: float = float(shot["t"]) + delta
+		shot["t"] = t
+		var from: Vector3 = shot["from"]
+		var vel: Vector3 = shot["vel"]
+		if t >= float(shot["T"]):
+			node.global_position = shot["land"]
+			node.rotation = Vector3(0.0, 0.0, PI * 0.5) # lying on its side
+			_landed.append(node)
+			continue
+		node.global_position = from + vel * t + Vector3(0.0, -0.5 * def.tooth_gravity_m_s2 * t * t, 0.0)
+		node.rotation.z = float(shot["dir"]) * def.tooth_spin_rad_s * t
+		still.append(shot)
+	_flying = still
+
+
+# --- Each frame ---------------------------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if not enabled or def == null:
+		return
+	_watch_player()
+	_step_flight(delta)
+	if invulnerable_left > 0.0:
+		invulnerable_left = maxf(invulnerable_left - delta, 0.0)
+		if invulnerable_left <= 0.0 and is_instance_valid(_boss):
+			_boss.set_flash(false)
+	if not is_instance_valid(_boss):
+		_update_ghost(false)
+		return
+	_aim_eyes(delta)
+	_step_absorb(delta)
+	_update_ghost(is_instance_valid(_inside) and _inside.inside and is_instance_valid(_player))
+
+
+func _watch_player() -> void:
+	if is_instance_valid(_player):
+		return
+	_player = get_tree().get_first_node_in_group("player") as Node3D if is_inside_tree() else null
+	if _player != null and _player.has_signal("slammed") and not _player.is_connected("slammed", _on_player_slammed):
+		_player.connect("slammed", _on_player_slammed)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_player) and _player.is_connected("slammed", _on_player_slammed):
+		_player.disconnect("slammed", _on_player_slammed)
+
+
+func _aim_eyes(delta: float) -> void:
+	var target: Vector3 = Vector3(_boss.centre_x(), _boss.sauce_y() + 1.0, 0.0)
+	if is_instance_valid(_inside) and _inside.inside and is_instance_valid(_player):
+		target = _inside.inside_spot(_player) # (the spot inside the pan, whatever his hop)
+	elif is_instance_valid(_player):
+		target = _player.global_position
+	_boss.aim_eyes(target, delta)
+
+
+func _inside_now() -> bool:
+	return is_instance_valid(_inside) and _inside.inside
+
+
+func _step_absorb(delta: float) -> void:
+	if is_beaten() or _killed:
+		return
+	if melting:
+		melt_t += delta
+		if melt_t >= def.absorb_melt_s:
+			_die()
+		return
+	if _inside_now():
+		absorb = minf(absorb + delta / maxf(def.absorb_fill_s, 0.01), 1.0)
+		if absorb >= 1.0:
+			melting = true
+			melt_t = 0.0
+			_inside.locked = true
+			_inside.hide_on_death = true
+			absorbed.emit()
+	else:
+		absorb = maxf(absorb - delta * def.absorb_drain_mult / maxf(def.absorb_fill_s, 0.01), 0.0)
+
+
+## The blob has him: he dies (the arena is rebuilt for his next life).
+func _die() -> void:
+	_killed = true
+	if is_instance_valid(_player):
+		_player.call("kill")
+
+
+# --- The ghost of him inside (gray box) ------------------------------------------------------------------
+
+func _build_ghost() -> void:
+	_ghost = MeshInstance3D.new()
+	_ghost.name = "InsideGhost"
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 20
+	sphere.rings = 10
+	_ghost.mesh = sphere
+	_ghost_mat = StandardMaterial3D.new()
+	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_mat.no_depth_test = true # seen through the mass
+	_ghost_mat.albedo_color = def.ghost_color
+	_ghost.material_override = _ghost_mat
+	_ghost.visible = false
+	add_child(_ghost)
+
+
+func _update_ghost(show: bool) -> void:
+	if _ghost == null:
+		return
+	_ghost.visible = show
+	if not show:
+		return
+	var half_h: float = float(_player.get("body_half_height"))
+	var sink: float = def.absorb_sink_m * absorb
+	var scale_f: float = 1.0
+	if melting:
+		var u: float = clampf(melt_t / maxf(def.absorb_melt_s, 0.01), 0.0, 1.0)
+		sink += def.melt_sink_m * u
+		scale_f = lerpf(1.0, def.melt_end_scale, u)
+	_ghost.global_position = _player.global_position + Vector3(0.0, -sink, 0.0)
+	_ghost.scale = Vector3(half_h * 1.2, half_h, half_h) * scale_f
+	_ghost_mat.albedo_color = def.ghost_color.lerp(def.absorb_tint, absorb)

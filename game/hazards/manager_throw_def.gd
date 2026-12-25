@@ -8,9 +8,9 @@ const ClutterDefScript := preload("res://hazards/manager_throw_clutter_def.gd")
 const PoseDefScript := preload("res://hazards/manager_pose_def.gd")
 
 ## The pose ids the arm needs, and the pose it blends from and into during each phase (a pose is the arm at the END of its phase; reach is the start of the catch).
-const POSE_IDS: Array[String] = ["reach", "catch", "lift", "hold", "windup", "swing", "follow", "retreat"]
+const POSE_IDS: Array[String] = ["reach", "cup", "catch", "lift", "hold", "windup", "swing", "follow", "retreat"]
 const PHASE_POSES: Dictionary = {
-	"enter": ["reach", "catch"], "lift": ["catch", "lift"], "hold": ["lift", "hold"], "windup": ["hold", "windup"],
+	"cup": ["reach", "cup"], "enter": ["cup", "catch"], "lift": ["catch", "lift"], "hold": ["lift", "hold"], "windup": ["hold", "windup"],
 	"swing": ["windup", "swing"], "follow": ["swing", "follow"], "retreat": ["follow", "retreat"],
 }
 
@@ -22,7 +22,18 @@ const PHASE_POSES: Dictionary = {
 @export var catch_height_m: float = 18.0
 ## The hand comes in from this far to the left of him and takes this long to reach him (seconds 🟡).
 @export var enter_from_m: float = 30.0
-@export var enter_s: float = 0.3
+## The contact (the "enter" phase): the fingers close and the hand dips with the impact; its length (seconds 🟡) is the dip's way down and its way back up.
+@export var enter_s: float = 0.31
+
+@export_group("The cup (the hand first, then the fall)")
+## The hand begins its entry when he falls through the hole and reaches the palm's waiting point (the catch height) before him; it comes in from `enter_from_m` to his left in `cup_in_s`
+## (seconds 🟡), palm up, and may follow his x at most `cup_track_speed_m_s` (metres per second 🟡; he walks at 5.5). Contact = his feet meet the palm.
+@export var cup_in_s: float = 0.35
+@export var cup_track_speed_m_s: float = 12.0
+## At contact the hand dips `dip_m` (metres 🟡) in `dip_down_s`, then back up in `dip_up_s` (seconds 🟡); together they are `enter_s`.
+@export var dip_m: float = 2.0
+@export var dip_down_s: float = 0.06
+@export var dip_up_s: float = 0.25
 
 @export_group("The hand and arm (real sizes 🔍, centimetres)")
 ## A fat old man's arm, a chain of joints: shoulder (off the picture) -> upper arm -> elbow -> forearm -> wrist -> hand. Real sizes 🔍 times 17.45 game m per real m:
@@ -128,10 +139,10 @@ func pose(pose_id: String) -> PoseDefScript:
 	return null
 
 
-## The moment the fingers close on him, seconds into the catch phase.
+## The catch moment, seconds into the "enter" phase.
+## It is now the contact itself (his feet meet the palm): 0 s into the "enter" phase.
 func catch_moment_s() -> float:
-	var catch_pose: PoseDefScript = pose("catch")
-	return enter_s * (catch_pose.finger_start if catch_pose != null else 1.0)
+	return 0.0
 
 
 ## The whole catch and throw, seconds from the catch to the cut, with the shortest hold (a longer line stretches it).

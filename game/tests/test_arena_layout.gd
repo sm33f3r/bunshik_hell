@@ -33,7 +33,7 @@ const ARENA_DEF_PATH := "res://data/arena/kitchen_arena.tres"
 const THROW_DEF_PATH := "res://data/arena/manager_throw.tres"
 const BOSS_DEF_PATH := "res://data/arena/boss_stand_in.tres"
 ## Every file task 3c-iii-b2b-2 added (the test checks that none holds Korean: placeholder text is English only).
-const NEW_FILES: Array[String] = ["res://hazards/boss_inside.gd", "res://hazards/boss_stand_in_def.gd", "res://hazards/boss_stand_in.gd", "res://hazards/boss_defeated.gd", "res://cutscenes/placeholder_card.gd",
+const NEW_FILES: Array[String] = ["res://hazards/boss_inside.gd", "res://hazards/boss_fight.gd", "res://hazards/boss_stand_in_def.gd", "res://hazards/boss_stand_in.gd", "res://hazards/boss_defeated.gd", "res://cutscenes/placeholder_card.gd",
 	"res://data/arena/boss_stand_in.tres", "res://data/cutscenes/boss_emerge.tres", "res://data/cutscenes/delivery.tres"]
 const TIN_PATH := "res://data/env_specials/gochujang_tin.tres"
 const LID_PATH := "res://data/env_specials/cast_iron_lid.tres"
@@ -861,19 +861,20 @@ func test_the_stand_in_is_a_pan_filling_mass_of_real_size_pieces_with_two_egg_ha
 	_approx(boss.sauce_y() + boss.full_height() - rim, 45.0, "it rises 45 cm over the pan's rim")
 	check(boss.centre_x() > wall_l.right and boss.centre_x() < wall_r.left, "in the pan")
 	# The pieces: many, each its real size (real cm x 17.45).
-	var counts: Dictionary = {"strand": def.strand_count, "tteok": def.tteok_count, "cheese": def.cheese_count, "egg_white": 2, "yolk": 2}
+	var counts: Dictionary = {"strand": def.strand_count, "tooth": def.teeth_total, "cheese": def.cheese_count, "egg_white": 2, "yolk": 2}
 	for kind: String in counts:
 		check_eq(boss.pieces_of(kind).size(), counts[kind], "%d %s pieces" % [counts[kind], kind])
 	check(boss.pieces().size() >= 150, "built from many pieces (%d)" % boss.pieces().size())
-	for kind: String in ["strand", "tteok"]:
+	for kind: String in ["strand", "tooth"]:
 		for node: MeshInstance3D in boss.pieces_of(kind):
 			var mesh: CapsuleMesh = node.mesh as CapsuleMesh
 			var real: Vector2 = node.get_meta("real_cm")
 			check(mesh != null and absf(mesh.height - real.x * M_PER_CM) <= real.x * M_PER_CM * TOL and absf(mesh.radius * 2.0 - real.y * M_PER_CM) <= real.y * M_PER_CM * TOL,
 				"%s '%s' is %.1f x %.1f cm" % [kind, node.name, real.x, real.y])
 			check(node.scale.is_equal_approx(Vector3.ONE), "and not scaled: '%s'" % node.name)
-	_approx(boss.pieces_of("tteok")[0].mesh.height, 5.0, "a rice cake is 5 cm long")
-	_approx(boss.pieces_of("tteok")[0].mesh.radius * 2.0, 1.5, "and 1.5 cm across")
+	_approx(boss.pieces_of("tooth")[0].mesh.height, 5.0, "a rice cake (a tooth) is 5 cm long")
+	_approx(boss.pieces_of("tooth")[0].mesh.radius * 2.0, 1.5, "and 1.5 cm across")
+	check_eq(boss.pieces_of("tteok").size(), 0, "no loose rice cakes lie on the mass (they could be mistaken for teeth)")
 	_approx(boss.pieces_of("strand")[0].mesh.height, 20.0, "a strand is 20 cm long")
 	for node: MeshInstance3D in boss.pieces_of("cheese"):
 		var mesh: CapsuleMesh = node.mesh as CapsuleMesh
@@ -985,10 +986,10 @@ func test_boss_defeated_is_session_only_and_the_emerge_and_debug_flags_are_never
 
 func test_the_debug_args_boss_defeated_and_play_emerge_are_debug_only() -> void:
 	var both: Dictionary = DebugStartScript.flags(PackedStringArray(["--boss-defeated", "--play-emerge"]), true)
-	check_eq(both, {"boss_defeated": true, "play_emerge": true}, "both are read in a debug build")
-	check_eq(DebugStartScript.flags(PackedStringArray(["--play-emerge"]), true), {"boss_defeated": false, "play_emerge": true}, "each alone")
-	check_eq(DebugStartScript.flags(PackedStringArray([]), true), {"boss_defeated": false, "play_emerge": false}, "none given: none")
-	check_eq(DebugStartScript.flags(PackedStringArray(["--boss-defeated", "--play-emerge"]), false), {"boss_defeated": false, "play_emerge": false}, "a release build ignores both")
+	check_eq(both, {"boss_defeated": true, "play_emerge": true, "boss_teeth": -1}, "both are read in a debug build")
+	check_eq(DebugStartScript.flags(PackedStringArray(["--play-emerge"]), true), {"boss_defeated": false, "play_emerge": true, "boss_teeth": -1}, "each alone")
+	check_eq(DebugStartScript.flags(PackedStringArray([]), true), {"boss_defeated": false, "play_emerge": false, "boss_teeth": -1}, "none given: none")
+	check_eq(DebugStartScript.flags(PackedStringArray(["--boss-defeated", "--play-emerge"]), false), {"boss_defeated": false, "play_emerge": false, "boss_teeth": -1}, "a release build ignores both")
 	var state: GameStateScript = GameStateScript.new()
 	_nodes.append(state)
 	DebugStartScript.apply_flags(state, both)
@@ -1235,3 +1236,211 @@ func test_the_roll_through_is_the_only_way_past_the_boss_in_the_progress_graph()
 		_plat(placed, def.pan_wall_left_id), _plat(placed, def.pan_base_id), _plat(placed, def.pan_wall_right_id), _plat(placed, def.shelf_platform_id),
 		_plat(placed, def.burner_spare_id), _plat(placed, def.shelf_step_ids[0]))
 	check(edge.is_empty(), "with the mass in the pan the far side is reached only by the roll through (and the edge is sound): " + str(edge))
+
+
+# --- The boss's core: 24 teeth, the eyes, absorbing (task 3d-1) ------------------------------------------------------
+
+func _fight_of(piece: KitchenArenaScript) -> Node3D:
+	return piece.fight()
+
+
+func test_the_mouth_is_24_captive_rice_cake_teeth_in_two_rows_of_12_one_size_real_size_below_the_eyes_and_there_is_no_health_bar() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var piece: KitchenArenaScript = _bound_piece(builder, true)
+	var boss: BossScript = piece.boss()
+	var def: BossDefScript = _boss_def()
+	check(boss != null and piece.fight() != null, "the stand-in and the fight's core stand together")
+	if boss == null or piece.fight() == null:
+		return
+	check_eq(def.teeth_total, 24, "24 teeth in data")
+	check_eq(def.teeth_per_hit, 1, "one per hit")
+	check_eq(boss.teeth().size(), 24, "24 teeth are built")
+	check_eq(boss.teeth_left(), 24, "all in")
+	check_eq(piece.fight().teeth, 24, "the boss's health is the number of teeth")
+	var upper: Array[MeshInstance3D] = []
+	var lower: Array[MeshInstance3D] = []
+	for tooth: MeshInstance3D in boss.pieces_of("tooth"):
+		(upper if String(tooth.get_meta("row")) == "upper" else lower).append(tooth)
+	check_eq(upper.size(), 12, "12 in the upper row")
+	check_eq(lower.size(), 12, "12 in the lower row")
+	var mesh: CapsuleMesh = boss.teeth()[0].mesh as CapsuleMesh
+	for tooth: MeshInstance3D in boss.teeth():
+		var m: CapsuleMesh = tooth.mesh as CapsuleMesh
+		check(m != null and m.height == mesh.height and m.radius == mesh.radius and tooth.scale.is_equal_approx(Vector3.ONE), "'%s' is one size, unscaled" % tooth.name)
+	_approx(mesh.height, 5.0, "a tooth is 5 cm long (real)")
+	_approx(mesh.radius * 2.0, 1.5, "and 1.5 cm across (real)")
+	# Standing on end, side by side, the upper row over the lower, below the eyes, on the camera's side.
+	var whites: Array[MeshInstance3D] = boss.pieces_of("egg_white")
+	for i: int in 12:
+		check(absf(upper[i].position.x - lower[i].position.x) < 0.001 and upper[i].position.y > lower[i].position.y, "tooth %d: the upper over the lower" % i)
+		check(i == 0 or upper[i].position.x > upper[i - 1].position.x, "in a row, left to right")
+		check(upper[i].basis.is_equal_approx(Basis.IDENTITY), "standing on end")
+		check(upper[i].global_position.y < whites[0].global_position.y and lower[i].global_position.y < whites[0].global_position.y, "below the eyes")
+		check(upper[i].global_position.z > boss.get_node("Body/Head").global_position.z, "on the camera-facing side")
+	var pitch: float = upper[1].position.x - upper[0].position.x
+	check(pitch >= mesh.radius * 2.0 - 0.001, "the teeth do not overlap")
+	_approx(pitch, def.tooth_pitch_cm, "the teeth stand a pitch apart")
+	# All the other rice cakes of the mass are gone; the mouth is a dark patch of rounded shape.
+	var count: int = 0
+	for node: Node in boss.get_node("Body").get_children():
+		if String((node as MeshInstance3D).get_meta("kind", "")) == "tteok":
+			count += 1
+	check_eq(count, 0, "no loose rice cake on the mass")
+	check(boss.get_node("Body/Mouth") != null and (boss.get_node("Body/Mouth") as MeshInstance3D).mesh is SphereMesh, "a dark mouth behind the teeth")
+	# No health bar anywhere: no Control, no range, nothing named for health, in the arena's tree.
+	var stack: Array[Node] = [piece]
+	var bars: int = 0
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is ProgressBar or node is TextureProgressBar or (node is Range) or String(node.name).to_lower().contains("health") or String(node.name).to_lower().contains("bar"):
+			bars += 1
+		stack.append_array(node.get_children())
+	check_eq(bars, 0, "no health bar node")
+
+
+func test_the_fight_values_are_all_in_data_and_no_korean() -> void:
+	var def: BossDefScript = _boss_def()
+	for key: String in ["teeth_total", "teeth_per_hit", "hit_invulnerable_s", "launch_speed_m_s", "tooth_gravity_m_s2", "absorb_fill_s", "absorb_drain_mult", "absorb_melt_s", "yolk_shift_cm", "tooth_pitch_cm", "mouth_gap_cm"]:
+		check(def.get(key) != null, "'%s' is a field of the data" % key)
+	check_eq(def.hit_invulnerable_s, 0.6, "0.6 s of invulnerability")
+	check_eq(def.absorb_fill_s, 3.0, "3.0 s to be absorbed")
+	check_eq(def.absorb_drain_mult, 2.0, "drained twice as fast")
+
+
+func test_a_hit_knocks_one_tooth_out_then_the_mouth_is_invulnerable_for_06_s_and_the_tooth_lies_on_the_counter_or_range() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var piece: KitchenArenaScript = _bound_piece(builder, true)
+	var boss: BossScript = piece.boss()
+	var fight: Node3D = piece.fight()
+	var def: BossDefScript = _boss_def()
+	var arena: ArenaDefScript = _def()
+	var counter: LayoutGeometryScript.Placed = builder.platform(arena.counter_platform_id)
+	var stove: LayoutGeometryScript.Placed = builder.platform(arena.stove_platform_id)
+	var wall_l: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_left_id)
+	var wall_r: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_right_id)
+	check(fight.hit("slam", -1.0), "a hit lands")
+	check_eq(fight.teeth, 23, "23 teeth")
+	check_eq(boss.teeth_left(), 23, "and one gap in the mouth")
+	check(fight.is_invulnerable() and boss.is_flashing(), "invulnerable and flashing")
+	check(not fight.hit("slam", -1.0), "a second hit at once does nothing")
+	check_eq(fight.teeth, 23, "still 23")
+	fight._physics_process(0.5)
+	check(fight.is_invulnerable() and not fight.hit("slam", -1.0), "0.5 s on: still invulnerable")
+	fight._physics_process(0.11)
+	check(not fight.is_invulnerable() and not boss.is_flashing(), "after 0.6 s: vulnerable again, no flash")
+	check(fight.hit("slam", 1.0), "and the next hit lands")
+	check_eq(fight.teeth, 22, "22 teeth")
+	# Both teeth fly out, to opposite sides, and lie on the counter / the range's top, not solid.
+	for i: int in 40:
+		fight._physics_process(0.05)
+	var loose: Array[MeshInstance3D] = fight.loose_teeth()
+	check_eq(loose.size(), 2, "two teeth lie out")
+	check_eq(fight.flying_teeth(), 0, "none in the air")
+	if loose.size() == 2:
+		check(loose[0].global_position.x < wall_l.left and loose[0].global_position.x > counter.left, "the first lies on the counter or the range, left of the pan (x %.2f)" % loose[0].global_position.x)
+		check(loose[1].global_position.x > wall_r.right and loose[1].global_position.x < stove.right, "the second on the range's top, right of the pan (x %.2f)" % loose[1].global_position.x)
+		for tooth: MeshInstance3D in loose:
+			_approx(tooth.global_position.y - stove.top, def.tteok_diameter_cm * 0.5, "it lies on the surface")
+			check(tooth.get_child_count() == 0 and tooth.get_class() == "MeshInstance3D", "not solid: a picture with no collider")
+			check_eq(tooth.get_meta("real_cm"), Vector2(5.0, 1.5), "a 5 x 1.5 cm rice cake")
+	check(counter.top == stove.top, "(the counter and the range are level)")
+
+
+func test_the_lob_reaches_every_landing_slot_over_the_pan_wall_and_the_last_tooth_beats_the_boss() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var piece: KitchenArenaScript = _bound_piece(builder, true)
+	var fight: Node3D = piece.fight()
+	var boss: BossScript = piece.boss()
+	var def: BossDefScript = _boss_def()
+	var arena: ArenaDefScript = _def()
+	var wall_l: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_left_id)
+	var wall_r: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_right_id)
+	var step: LayoutGeometryScript.Placed = builder.platform(arena.shelf_step_ids[0])
+	check(not piece._game_state.boss_defeated, "not beaten at the start")
+	# Every tooth, alternately from each side: each has its own place, none in the pan or past the first step, none still in the air at the end.
+	var seen_x: Array[float] = []
+	for i: int in 24:
+		check(fight.hit("slam", -1.0 if i % 2 == 0 else 1.0), "hit %d lands" % i)
+		fight._physics_process(def.hit_invulnerable_s + 0.01)
+	check_eq(fight.teeth, 0, "no teeth left")
+	check_eq(boss.teeth_left(), 0, "the mouth is empty")
+	check(piece._game_state.boss_defeated, "boss_defeated is set at 0 teeth")
+	for i: int in 60:
+		fight._physics_process(0.05)
+	check_eq(fight.loose_teeth().size(), 24, "24 teeth lie out")
+	for tooth: MeshInstance3D in fight.loose_teeth():
+		var x: float = tooth.global_position.x
+		check((x < wall_l.left - 0.3) or (x > wall_r.right + 0.3 and x < step.left), "'%s' lies outside the pan and short of the first step (x %.2f)" % [tooth.name, x])
+		seen_x.append(x)
+	check(not fight.hit("slam", -1.0), "nothing more to hit")
+	check(def.launch_speed_m_s > 0.0 and def.tooth_gravity_m_s2 > 0.0, "(launch speed and gravity are data)")
+
+
+func test_a_new_life_starts_the_fight_over_24_teeth_nothing_loose_and_boss_teeth_sets_the_start() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var piece: KitchenArenaScript = _bound_piece(builder, true)
+	var fight: Node3D = piece.fight()
+	fight.hit("slam", -1.0)
+	for i: int in 40:
+		fight._physics_process(0.05)
+	check_eq(fight.teeth, 23, "one tooth out")
+	check_eq(fight.loose_teeth().size(), 1, "and loose")
+	# A death builds the arena anew: the section is bound again with the same state.
+	var again: SectionBuilderScript = await _built_arena()
+	var fresh: KitchenArenaScript = _bound_piece(again, true)
+	check_eq(fresh.fight().teeth, 24, "a new life: 24 teeth")
+	check_eq(fresh.fight().loose_teeth().size(), 0, "no loose tooth")
+	check_eq(fresh.fight().absorb, 0.0, "the meter at 0")
+	check_eq(fresh.boss().teeth_left(), 24, "and the mouth is full")
+	# --boss-teeth=N
+	var third: SectionBuilderScript = await _built_arena()
+	var state: GameStateScript = GameStateScript.new()
+	_nodes.append(state)
+	state.boss_emerge_played = true
+	DebugStartScript.apply_flags(state, DebugStartScript.flags(PackedStringArray(["--boss-teeth=7"]), true))
+	check_eq(state.debug_boss_teeth, 7, "--boss-teeth=7 is read in a debug build")
+	third.game_state = state
+	var piece3: KitchenArenaScript = _piece(third)
+	piece3.bind_section(third, "kitchen_boss_arena", 1)
+	check_eq(piece3.fight().teeth, 7, "the fight starts with 7 teeth")
+	check_eq(piece3.boss().teeth_left(), 7, "and the mouth shows 7")
+	check_eq(DebugStartScript.flags(PackedStringArray(["--boss-teeth=7"]), false)["boss_teeth"], -1, "a release build ignores it")
+	check_eq(DebugStartScript.flags(PackedStringArray(["--boss-teeth=abc"]), true)["boss_teeth"], -1, "a bad number is ignored")
+	check_eq(DebugStartScript.flags(PackedStringArray(["--boss-teeth=0"]), true)["boss_teeth"], -1, "so is 0")
+	state.reset()
+	check_eq(state.debug_boss_teeth, -1, "a new game clears it")
+	check(not str(state.to_dict()).contains("teeth"), "it is never saved")
+
+
+func test_the_eyes_shift_toward_a_point_and_the_absorb_meter_fills_in_3_s_and_drains_twice_as_fast() -> void:
+	var builder: SectionBuilderScript = await _built_arena()
+	var piece: KitchenArenaScript = _bound_piece(builder, true)
+	var boss: BossScript = piece.boss()
+	var fight: Node3D = piece.fight()
+	var def: BossDefScript = _boss_def()
+	var eye: Vector3 = boss.pieces_of("yolk")[0].global_position
+	for i: int in 60:
+		boss.aim_eyes(eye + Vector3(-20.0, 0.0, 0.0), 0.05)
+	for offset: Vector2 in boss.yolk_offsets():
+		check(offset.x < -0.5 * def.yolk_shift_cm * M_PER_CM and absf(offset.y) < 0.01, "both yolks look left (%.3f)" % offset.x)
+		check(offset.length() <= def.yolk_shift_cm * M_PER_CM + 0.001, "and stay inside the white")
+	for i: int in 60:
+		boss.aim_eyes(eye + Vector3(20.0, 5.0, 0.0), 0.05)
+	for offset: Vector2 in boss.yolk_offsets():
+		check(offset.x > 0.0 and offset.y > 0.0, "and now right and up")
+	# The meter, on its own clock: nobody inside, so it stays 0.
+	fight._physics_process(1.0)
+	check_eq(fight.absorb, 0.0, "nobody inside: 0")
+	var inside: Node = piece.inside()
+	inside.inside = true # (the real roll-in is in the physics suite)
+	fight._physics_process(1.5)
+	check(absf(fight.absorb - 0.5) < 0.001 and not fight.melting, "1.5 s inside: half full")
+	inside.inside = false
+	fight._physics_process(0.5)
+	check(absf(fight.absorb - 0.0) < 0.2 and fight.absorb < 0.5, "out: it drains twice as fast (%.2f)" % fight.absorb)
+	fight._physics_process(0.5)
+	check_eq(fight.absorb, 0.0, "to 0 in 0.75 s from half")
+	inside.inside = true
+	fight._physics_process(3.0)
+	check(fight.absorb == 1.0 and fight.melting and inside.locked and inside.hide_on_death, "3 s inside: full, he melts, the roll is locked")
+	inside.inside = false

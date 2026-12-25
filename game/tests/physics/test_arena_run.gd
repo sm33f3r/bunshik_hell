@@ -66,7 +66,7 @@ func open_map() -> void:
 
 
 ## The map on a --start-at state (debug-only, so nothing is saved unless `real_run`), the seed fixed.
-func open_at(start_id: String, real_run: bool = false, defeated: bool = false, emerged: bool = false, play_emerge: bool = false) -> void:
+func open_at(start_id: String, real_run: bool = false, defeated: bool = false, emerged: bool = false, play_emerge: bool = false, boss_teeth: int = -1) -> void:
 	use_temp_saves()
 	gs = tree.root.get_node("GameState")
 	gs.call("reset")
@@ -78,6 +78,8 @@ func open_at(start_id: String, real_run: bool = false, defeated: bool = false, e
 		DebugStartScript.apply_flags(gs, {"boss_defeated": true}) # what --boss-defeated does after the start
 	if play_emerge:
 		DebugStartScript.apply_flags(gs, {"play_emerge": true}) # what --play-emerge does after the start
+	if boss_teeth >= 1:
+		DebugStartScript.apply_flags(gs, {"boss_teeth": boss_teeth}) # what --boss-teeth=N does after the start
 	if emerged:
 		gs.set("boss_emerge_played", true) # as after a real run's emerge: the stand-in stands risen in the pan
 	room.queue_free()
@@ -112,14 +114,14 @@ func quiet_the_loft() -> void:
 			fryer.right_hand.set_enabled(false)
 
 
-## Real input: from the loft's last board he walks right off it, into the hole, until the hand has him. Returns whether it caught him.
+## Real input: from the loft's last board he walks right off it, into the hole, until the hand has him (the contact: the hand's cup phase is not a catch). Returns whether it caught him.
 func walk_into_the_hole() -> bool:
 	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
 	await put_on("k4_loft", loft.length() - 3.0)
 	if not on_top_of("k4_loft"):
 		return false
 	Input.action_press("move_right")
-	var caught: bool = await until(func() -> bool: return hand().get("phase") != HandScript.Phase.IDLE, 300)
+	var caught: bool = await until(func() -> bool: return hand().get("phase") != HandScript.Phase.IDLE and hand().get("phase") != HandScript.Phase.CUP, 300)
 	Input.action_release("move_right")
 	return caught
 
@@ -285,6 +287,111 @@ func test_walking_into_the_hole_he_is_caught_ignores_input_while_lifted_held_and
 	await tap("jump")
 	await frames(10)
 	check(feet_y() > feet0 + 0.3, "and jumps")
+
+
+func grip_of_hand() -> Vector2:
+	var arm: Node3D = hand().call("arm")
+	var grip: Vector2 = arm.call("grip_offset")
+	return Vector2(arm.global_position.x + grip.x, arm.global_position.y + grip.y)
+
+
+## The top of the palm (the ellipsoid's top, the arm's palm being level in the cup).
+func palm_top() -> float:
+	var palm: MeshInstance3D = hand().get_node("Hand/Shoulder/Elbow/Wrist/Palm") as MeshInstance3D
+	return palm.global_position.y + palm.scale.y
+
+
+func test_he_falls_into_the_cupped_hand_it_is_in_place_before_him_and_he_falls_freely_until_his_feet_meet_the_palm() -> void:
+	await open_at(PREBOSS_START)
+	quiet_the_loft()
+	var def: Resource = hand().get("def")
+	var loft: LayoutGeometryScript.Placed = plat("k4_loft")
+	var frame: float = 1.0 / float(Engine.physics_ticks_per_second)
+	await put_on("k4_loft", loft.length() - 3.0)
+	check(on_top_of("k4_loft"), "he stands on the loft's last board")
+	check_eq(hand().get("phase"), HandScript.Phase.IDLE, "the hand has not moved while he stands there")
+	var cup_curl: float = float(def.call("pose", "cup").finger_deg.x) * float(def.finger_curl_scale[1])
+	var catch_curl: float = float(def.call("pose", "catch").finger_deg.x) * float(def.finger_curl_scale[1])
+	Input.action_press("move_right")
+	var falling: bool = false
+	var last_speed: float = 0.0
+	var speed_ok: bool = true
+	var worst: String = ""
+	var no_lock_before: bool = true
+	var cup_frames: int = 0
+	var cup_time_before_contact: float = 0.0
+	var max_curl_before: float = 0.0
+	var palm_up_before: bool = true
+	var hand_under_him: bool = true
+	var started_with_him_falling: bool = false
+	var contact_frame: int = -1
+	var feet_gap: float = 999.0
+	var gap_text: String = ""
+	var frame_no: int = 0
+	var shown_frame: int = -1
+	var min_dip: float = 0.0
+	var curl_at_end_of_enter: float = -1.0
+	var dip_end_gap: float = 999.0
+	for i: int in 900:
+		await tree.physics_frame
+		frame_no += 1
+		var phase: int = hand().get("phase")
+		if phase == HandScript.Phase.CUP:
+			cup_frames += 1
+			if cup_frames == 1:
+				started_with_him_falling = not bool(player.get("grounded")) and float(player.velocity.y) <= 0.0
+			if bool(player.get("controlled")) or player.get("held_by") != null:
+				no_lock_before = false
+			var arm: Node3D = hand().call("arm")
+			max_curl_before = maxf(max_curl_before, float(arm.call("curl_deg")))
+			if cup_frames * frame > float(def.cup_in_s) + 0.05:
+				if absf(float(arm.get("shoulder_deg")) + float(arm.get("elbow_deg")) + float(arm.get("wrist_deg"))) > 5.0:
+					palm_up_before = false
+				if absf(grip_of_hand().x - player.global_position.x) > 0.5 or absf(grip_of_hand().y - float(hand().call("catch_y"))) > 0.05:
+					hand_under_him = false
+			cup_time_before_contact = float(hand().get("phase_t"))
+		if phase == HandScript.Phase.CUP or (phase == HandScript.Phase.ENTER and contact_frame < 0):
+			var below_edge: bool = feet_y() < plat("k4_loft").top - 1.0
+			if below_edge and not player.get("grounded"):
+				var speed: float = -float(player.velocity.y)
+				if not falling:
+					falling = true
+				elif phase == HandScript.Phase.CUP and speed < last_speed - 0.0001:
+					speed_ok = false
+					worst = "frame %d: %.3f after %.3f" % [frame_no, speed, last_speed]
+				if phase == HandScript.Phase.CUP and speed < 3.0:
+					speed_ok = false
+					worst = "frame %d: speed only %.3f" % [frame_no, speed]
+				last_speed = speed
+		if phase == HandScript.Phase.ENTER and contact_frame < 0:
+			contact_frame = frame_no
+			feet_gap = absf(feet_y() - palm_top())
+			gap_text = "feet %.3f, palm top %.3f, centre %.3f, grip %s" % [feet_y(), palm_top(), player.global_position.y, str(grip_of_hand())]
+			check(bool(player.get("controlled")) and player.get("held_by") == hand(), "contact: input locks and the hand holds him")
+		if contact_frame >= 0 and phase == HandScript.Phase.ENTER:
+			min_dip = minf(min_dip, grip_of_hand().y - float(hand().call("catch_y")))
+			curl_at_end_of_enter = float((hand().call("arm") as Node3D).call("curl_deg"))
+		if contact_frame >= 0 and shown_frame < 0 and hand().call("subtitle_visible"):
+			shown_frame = frame_no
+		if phase == HandScript.Phase.DONE:
+			break
+	Input.action_release("move_right")
+	await frames(30)
+	check(started_with_him_falling, "the hand starts its entry while he is falling through the hole")
+	check(falling and cup_frames > 0, "he fell and the hand waited (%d frames)" % cup_frames)
+	check(speed_ok, "his downward speed never drops while he falls and is never near zero, up to the fall's cap: " + worst)
+	check(no_lock_before, "no input lock and no hold before contact")
+	check(cup_frames * frame >= float(def.cup_in_s), "the hand had the whole of its way in before contact: %.2f s of cupping (%.2f s way in)" % [cup_frames * frame, def.cup_in_s])
+	check(palm_up_before and hand_under_him, "palm up and under his fall line, in place before contact (the last %s)" % str(grip_of_hand()))
+	check(max_curl_before <= cup_curl + 1.0, "the fingers stay slightly curled until contact: %.0f of the cup's %.0f degrees" % [max_curl_before, cup_curl])
+	check(contact_frame > 0, "he made contact with the palm")
+	check(feet_gap <= 0.2, "at contact his feet are at the palm's top: %.2f m (%s)" % [feet_gap, gap_text])
+	check(min_dip < -float(def.dip_m) * 0.8 and min_dip > -float(def.dip_m) * 1.2, "the hand dips with the impact: %.2f m (data %.1f m)" % [min_dip, def.dip_m])
+	check(curl_at_end_of_enter >= catch_curl - 5.0 and curl_at_end_of_enter > max_curl_before + 20.0, "the fingers close after contact: %.0f degrees" % curl_at_end_of_enter)
+	check(shown_frame > 0 and absf(float(shown_frame - contact_frame) * frame - float(def.line_delay_s)) <= frame * 3.0, "the line comes %.2f s after contact (data %.1f s)" % [float(shown_frame - contact_frame) * frame, def.line_delay_s])
+	check_eq(hand().get("phase"), HandScript.Phase.DONE, "the throw and the landing play out as before")
+	check(in_the_boss_arena() and on_top_of("arena_counter"), "he lands on the arena's counter: " + describe())
+	check(gs.get("manager_throw_played") and player.get("held_by") == null, "played, and he is let go")
 
 
 func test_the_hold_holds_him_still_and_the_hand_has_a_fist_of_about_ten_centimetres() -> void:
@@ -975,10 +1082,10 @@ func test_rolling_into_the_stand_in_from_the_left_takes_him_inside_untouchable_a
 	check_eq(hearts(), 14, "no damage")
 	# Every button but the roll does nothing.
 	var at: Vector3 = player.global_position
-	for action: String in ["move_left", "jump", "special", "sauce_attack", "look_down", "look_up"]:
-		Input.action_press(action)
+	for action: String in ["move_left", "special", "sauce_attack", "look_down", "look_up"]:
+		Input.action_press(action) # (jump is a hop inside since task 3d-1: its own test)
 	await frames(60)
-	for action: String in ["move_left", "jump", "special", "sauce_attack", "look_down", "look_up"]:
+	for action: String in ["move_left", "special", "sauce_attack", "look_down", "look_up"]:
 		Input.action_release(action)
 	check(player.global_position.distance_to(at) < 0.01 and is_inside() and not player.visible, "buttons do nothing (still inside, still hidden)")
 	check_eq(hearts(), 14, "still unhurt")
@@ -1102,3 +1209,224 @@ func test_an_arena_death_while_inside_respawns_him_on_the_counter_not_inside() -
 	check(await stand_on_rim(true), "back on the rim: " + describe())
 	await roll_toward(1.0)
 	check(await until(is_inside, 60), "and can roll through again")
+
+
+# --- The boss's core: the teeth, the eyes, being absorbed, the defeat (task 3d-1) ---------------------------------------------
+
+func fight_node() -> Node:
+	var node: Node = arena()
+	return node.call("fight") if node != null else null
+
+
+func teeth_left() -> int:
+	var node: Node = fight_node()
+	return int(node.get("teeth")) if node != null else -1
+
+
+## Real input: from the counter onto the pan's near (left) rim, hopping.
+func on_near_rim() -> bool:
+	return await hop_route(["arena_pan_wall_l"], 1800, 0.1)
+
+
+## Real input: the jump button tapped, then (after `wait` frames) the roll button: a hop inside or beside the mass, and the slam out of it.
+func hop_and_slam(wait: int = 8) -> void:
+	await tap("jump")
+	await frames(wait)
+	await tap("roll")
+
+
+func loose_count() -> int:
+	return (fight_node().call("loose_teeth") as Array).size() if fight_node() != null else -1
+
+
+func yolk_dx() -> Array[float]:
+	var out: Array[float] = []
+	for offset: Vector2 in arena().call("boss").call("yolk_offsets"):
+		out.append(offset.x)
+	return out
+
+
+func yolk_dy() -> Array[float]:
+	var out: Array[float] = []
+	for offset: Vector2 in arena().call("boss").call("yolk_offsets"):
+		out.append(offset.y)
+	return out
+
+
+func test_a_roll_from_the_rim_knocks_one_tooth_loose_and_takes_him_inside_a_second_roll_within_06_s_takes_him_out_and_knocks_nothing() -> void:
+	await open_risen()
+	var wall_l: LayoutGeometryScript.Placed = plat("arena_pan_wall_l")
+	check_eq(teeth_left(), 24, "24 teeth to start")
+	check_eq(arena().call("boss").call("teeth_left"), 24, "and the mouth shows 24")
+	check(await on_near_rim(), "he stands on the near rim: " + describe())
+	check_eq(teeth_left(), 24, "walking onto the rim knocks nothing")
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "the roll takes him inside: " + describe())
+	check_eq(teeth_left(), 23, "and knocks one tooth loose in the same action")
+	check(fight_node().call("is_invulnerable"), "the mouth is invulnerable for a moment")
+	check(await until(func() -> bool: return loose_count() == 1 and fight_node().call("flying_teeth") == 0, 120), "the tooth lands")
+	var tooth: MeshInstance3D = (fight_node().call("loose_teeth") as Array)[0]
+	var stove: LayoutGeometryScript.Placed = plat("arena_stove")
+	check(tooth.global_position.x < wall_l.left and absf(tooth.global_position.y - stove.top) < 0.3, "it lies on the counter or the range, left of the pan (x %.2f, y %.2f over %.2f)" % [tooth.global_position.x, tooth.global_position.y, stove.top])
+	# The second roll, inside the 0.6 s: out, and still 23.
+	await tap("roll")
+	check(await until(func() -> bool: return not is_inside(), 30), "a second roll takes him out")
+	check_eq(teeth_left(), 23, "still 23")
+	check_eq(loose_count(), 1, "still one loose tooth")
+	check_eq(hearts(), 14, "unhurt")
+
+
+func test_a_slam_inside_after_the_invulnerable_moment_knocks_another_loose_and_one_inside_it_knocks_nothing() -> void:
+	await open_risen()
+	check(await on_near_rim(), "on the near rim: " + describe())
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "inside: " + describe())
+	check_eq(teeth_left(), 23, "23 after the roll in")
+	# A hop and a slam straight away (inside the 0.6 s): nothing.
+	var frame: int = Engine.get_physics_frames()
+	await hop_and_slam(6)
+	check(await until(func() -> bool: return not inside_node().get("airborne"), 90), "he lands from the slam: " + describe())
+	check(float(Engine.get_physics_frames() - frame) / 60.0 < 0.6, "(all inside 0.6 s of the roll in)")
+	check_eq(teeth_left(), 23, "a slam in the invulnerable moment does nothing")
+	check(is_inside(), "he is still inside (a slam is not the roll)")
+	# After it: the slam knocks the next one.
+	check(await until(func() -> bool: return not fight_node().call("is_invulnerable"), 60), "the mouth is vulnerable again")
+	await hop_and_slam(6)
+	check(await until(func() -> bool: return teeth_left() == 22, 90), "a slam inside after 0.6 s: 22 teeth: " + str(teeth_left()))
+	check(await until(func() -> bool: return loose_count() == 2 and fight_node().call("flying_teeth") == 0, 120), "two teeth lie out")
+	check_eq(hearts(), 14, "unhurt")
+
+
+func test_a_slam_beside_the_mass_from_a_rim_knocks_one_loose_but_a_stomp_or_walking_into_it_does_nothing() -> void:
+	await open_risen()
+	check(await on_near_rim(), "on the near rim: " + describe())
+	# Plain contact: pushed against the mass for 1.5 s.
+	Input.action_press("move_right")
+	await frames(90)
+	check_eq(teeth_left(), 24, "walking into it does nothing")
+	check(not is_inside(), "and does not take him in")
+	# A stomp against its face (down in the air).
+	Input.action_press("jump")
+	await frames(14)
+	Input.action_release("jump")
+	await tap("look_down")
+	check(await until(func() -> bool: return player.get("grounded"), 90), "he lands: " + describe())
+	check_eq(teeth_left(), 24, "a stomp does nothing")
+	# A slam from the same place.
+	await tap("jump")
+	await frames(10)
+	await tap("roll")
+	Input.action_release("move_right")
+	check(await until(func() -> bool: return teeth_left() == 23, 90), "a slam beside the mouth: 23 teeth: " + describe())
+	check(not is_inside(), "(a slam from outside does not take him in)")
+	check(await until(func() -> bool: return loose_count() == 1, 120), "a loose tooth lies out")
+	check_eq(hearts(), 14, "unhurt")
+
+
+func test_inside_the_boss_he_is_absorbed_in_3_s_melts_for_1_s_dies_and_the_next_life_starts_the_fight_over() -> void:
+	await open_risen()
+	var respawn_at: Vector3 = LayoutGeometryScript.checkpoint_position(flow.placed, flow.layout.find_checkpoint("arena_respawn"))
+	check(await on_near_rim(), "on the near rim: " + describe())
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "inside: " + describe())
+	var first_fight: Node = fight_node()
+	var start: int = Engine.get_physics_frames()
+	var ghost: MeshInstance3D = first_fight.call("ghost")
+	await frames(30)
+	check(ghost.visible, "he is shown on the inside as a ghost")
+	var y_early: float = ghost.global_position.y - player.global_position.y
+	var half_meter: float = float(first_fight.get("absorb"))
+	check(half_meter > 0.1 and half_meter < 0.25, "after 0.5 s the meter is about a sixth (%.2f)" % half_meter)
+	check(await until(func() -> bool: return float(first_fight.get("absorb")) >= 1.0, 300), "the meter fills: " + describe())
+	var fill_s: float = float(Engine.get_physics_frames() - start) / 60.0
+	check(absf(fill_s - 3.0) < 0.25, "about 3.0 s after the roll in (%.2f s)" % fill_s)
+	check(ghost.global_position.y - player.global_position.y < y_early - 0.2, "he sank deeper as it filled")
+	check(ghost.material_override.albedo_color.r > 0.8 and ghost.material_override.albedo_color.g < 0.2, "and went red")
+	check(first_fight.get("melting"), "full: he melts")
+	var melt_start: int = Engine.get_physics_frames()
+	var width: float = ghost.scale.x
+	await frames(30)
+	check(ghost.scale.x < width * 0.7, "and shrinks into the blob")
+	check(await until(func() -> bool: return state() == "dead", 120), "then he dies: " + describe())
+	var melt_s: float = float(Engine.get_physics_frames() - melt_start) / 60.0
+	check(absf(melt_s - 1.0) < 0.2, "about 1 s after it was full (%.2f s)" % melt_s)
+	check(not player.visible, "(and he stays out of sight)")
+	check(await until(func() -> bool: return state() != "dead" and hearts() == 14, 400), "he comes back: " + describe())
+	await frames(30)
+	check(fight_node() != first_fight, "the arena, and the fight, were built anew")
+	check_eq(teeth_left(), 24, "24 teeth")
+	check_eq(loose_count(), 0, "no loose teeth")
+	check_eq(float(fight_node().get("absorb")), 0.0, "the meter is 0")
+	check(player.visible and player.get("held_by") == null and not player.get("controlled"), "he is visible and free")
+	check(on_top_of("arena_counter") and absf(player.global_position.x - respawn_at.x) < 1.5, "on the counter at the arena's point (x %.2f of %.2f): %s" % [player.global_position.x, respawn_at.x, describe()])
+	check(not gs.get("boss_defeated"), "not beaten")
+
+
+func test_out_after_2_s_the_meter_drains_to_0_at_twice_the_speed_and_he_does_not_die() -> void:
+	await open_risen()
+	check(await on_near_rim(), "on the near rim: " + describe())
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "inside: " + describe())
+	var node: Node = fight_node()
+	await frames(118) # 2 s after the roll in
+	var at_exit: float = float(node.get("absorb"))
+	check(at_exit > 0.6 and at_exit < 0.72, "two thirds full after 2 s (%.2f)" % at_exit)
+	await tap("roll")
+	check(await until(func() -> bool: return not is_inside(), 30), "out")
+	var t0: int = Engine.get_physics_frames()
+	check(await until(func() -> bool: return float(node.get("absorb")) <= 0.0, 240), "the meter drains to 0")
+	var drain_s: float = float(Engine.get_physics_frames() - t0) / 60.0
+	check(drain_s > 0.8 and drain_s < 1.2, "in about 1 s, twice as fast as it filled (%.2f s)" % drain_s)
+	await frames(90)
+	check(state() != "dead" and hearts() == 14, "he did not die: " + describe())
+	check(not node.get("melting"), "and never melted")
+
+
+func test_with_boss_teeth_1_the_last_tooth_beats_the_boss_the_crust_replaces_the_stand_in_and_the_spill_trigger_is_armed() -> void:
+	await open_at(START_ID, false, false, true, false, 1)
+	check_eq(gs.get("debug_boss_teeth"), 1, "--boss-teeth=1")
+	check_eq(teeth_left(), 1, "the fight starts with one tooth")
+	check_eq(arena().call("boss").call("teeth_left"), 1, "and the mouth shows one")
+	check(not gs.get("boss_defeated") and not arena().call("defeated").call("showing"), "not beaten yet")
+	check(await on_near_rim(), "on the near rim: " + describe())
+	await roll_toward(1.0)
+	check(await until(func() -> bool: return bool(gs.get("boss_defeated")), 90), "the last tooth: boss_defeated is set: " + describe())
+	check_eq(teeth_left(), 0, "no teeth")
+	check(await until(func() -> bool: return arena().call("defeated").call("showing") and arena().call("boss") == null, 60), "the crust and the spill replace the stand-in")
+	check(arena().call("inside") == null and not is_inside_any(), "nobody is inside any more")
+	check(arena().call("defeated").call("armed"), "the spill's trigger is armed")
+	check(player.visible and player.get("held_by") == null and not player.get("controlled"), "he is free: " + describe())
+	check(arena().call("fight") != null and loose_count() >= 0, "(the loose tooth stays on the counter)")
+	check(await until(func() -> bool: return loose_count() == 1, 120), "it lies on the counter")
+	check_eq(hearts(), 14, "unhurt")
+
+
+func is_inside_any() -> bool:
+	var node: Node = inside_node()
+	return node != null and bool(node.get("inside"))
+
+
+func test_both_yolks_look_toward_him_on_either_side_of_the_pan_and_toward_the_spot_inside_it_while_he_is_inside() -> void:
+	await open_risen()
+	check(await on_near_rim(), "on the near rim: " + describe())
+	await frames(60)
+	var dx: Array[float] = yolk_dx()
+	check(dx.size() == 2 and dx[0] < -0.03 and dx[1] < -0.03, "both yolks look left when he is on the left rim: %s" % str(dx))
+	# Roll in: toward the spot inside the pan (the left eye sees it to its right, the right eye to its left, both below).
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "inside: " + describe())
+	await frames(40)
+	dx = yolk_dx()
+	var dy: Array[float] = yolk_dy()
+	check(dx[0] > 0.03 and dx[1] < 0.0, "inside: the left yolk looks right and the right yolk left, toward the spot in the pan: %s" % str(dx))
+	check(dy[0] < 0.0 and dy[1] < 0.0, "and both look down")
+	# Out to the right: both look right.
+	await frames(30)
+	Input.action_press("move_right")
+	await tap("roll")
+	check(await until(func() -> bool: return not is_inside(), 30), "out to the right")
+	Input.action_release("move_right")
+	check(await until(func() -> bool: return on_top_of("arena_stove") and state() != "roll", 90), "on the range's top, right of the pan: " + describe())
+	await frames(60)
+	dx = yolk_dx()
+	check(dx[0] > 0.03 and dx[1] > 0.03, "both yolks look right when he is on the right: %s" % str(dx))

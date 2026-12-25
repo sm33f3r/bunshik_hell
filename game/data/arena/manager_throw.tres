@@ -12,7 +12,9 @@
 ; The catch: he is caught 18 m over the catching floor (the fall from the loft is 30 m); the open hand comes in from 30 m to his left in 0.3 s (the fingers snap shut in its last quarter),
 ; lifts him 8 m in 0.9 s, holds him at least 1.5 s, or until his line has finished (the wrist tips +-10 degrees twice), winds up 0.5 s (6 m back, 3 m up) and swings 0.2 s (the fingers open in its last fifth). The throw:
 ; 130 m across in 2.0 s, 6 m over its straight line, ending 14 m under the release height. Then the picture cuts to the boss arena (b2b-1): he lands on the counter, 2.5 m from its left end 🟡 and more than 8 m from the pan, coming down the last 4 m.
-; The line: the voice file starts 1.0 s after the fingers close (the catch pose's finger_start of the enter phase) and its subtitle shows from then until the audio ends (at least 1.5 s); the hold lasts until the audio ends.
+; The cup (b2a-catch): the hand comes in when he falls through the hole, palm up (the cup pose, fingers slightly curled, thumb out), 18 m over the floor (catch_height_m is where his feet meet the palm) in 0.35 s, following his x at 12 m/s at most;
+; he falls under normal gravity, nothing locks. Contact (his feet meet the palm): input locks, the hand dips 2 m in 0.06 s and rises in 0.25 s (enter_s 0.31), the fingers close from 30% of it. The catch moment is the contact.
+; The line: the voice file starts 1.0 s after the contact (catch moment) and its subtitle shows from then until the audio ends (at least 1.5 s); the hold lasts until the audio ends.
 ; Poses (degrees, front view, counter-clockwise positive, 0 = pointing right; the shoulder is the upper arm's direction, elbow/wrist/fingers are bends): reach (open hand, wrist cocked up),
 ; catch (fist closed), lift (elbow bent, fist toward the face), hold (fist close), windup (elbow 115 = bent back past 90, wrist cocked back, shoulder rotated back), swing (shoulder and
 ; elbow snapped forward, wrist flicked, fingers open at release), follow (arm extended past the release), retreat (withdrawn). Each is the pose at the END of its phase.
@@ -27,6 +29,16 @@ finger_deg = Vector3(8, 6, 3)
 thumb_deg = Vector2(10, 6)
 finger_start = 0.0
 
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("3_pose")
+id = "cup"
+shoulder_deg = -10
+elbow_deg = 10
+wrist_deg = 0
+finger_deg = Vector3(22, 28, 16)
+thumb_deg = Vector2(-6, 0)
+finger_start = 0.0
+
 [sub_resource type="Resource" id="p2"]
 script = ExtResource("3_pose")
 id = "catch"
@@ -35,7 +47,7 @@ elbow_deg = 14
 wrist_deg = 28
 finger_deg = Vector3(82, 98, 68)
 thumb_deg = Vector2(38, 46)
-finger_start = 0.75
+finger_start = 0.3
 
 [sub_resource type="Resource" id="p3"]
 script = ExtResource("3_pose")
@@ -463,7 +475,12 @@ floor_platform_id = "k4_floor"
 loft_platform_id = "k4_loft"
 catch_height_m = 18.0
 enter_from_m = 30.0
-enter_s = 0.3
+enter_s = 0.31
+cup_in_s = 0.35
+cup_track_speed_m_s = 12.0
+dip_m = 2.0
+dip_down_s = 0.06
+dip_up_s = 0.25
 upper_arm_cm = 30.0
 upper_arm_width_cm = 14.0
 forearm_length_cm = 27.0
@@ -487,7 +504,7 @@ finger_darken = 0.06
 sleeve_color = Color(0.28, 0.3, 0.36, 1)
 hold_wrist_tip_deg = 10.0
 follow_s = 0.15
-poses = Array[ExtResource("3_pose")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8")])
+poses = Array[ExtResource("3_pose")]([SubResource("p1"), SubResource("p9"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8")])
 lift_m = 8.0
 lift_s = 0.9
 hold_s = 1.5

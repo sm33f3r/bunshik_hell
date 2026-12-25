@@ -7,6 +7,7 @@ extends RefCounted
 ##                                       the file and quits (needs a real window, not --headless)
 ## e.g. godot --path game -- --start-at=kitchen_front_start --screenshot=user://shot.png
 ##   --boss-defeated                     the boss counts as beaten from the start (GameState.boss_defeated)
+##   --boss-teeth=N                      the boss fight starts with N teeth (1..24) instead of 24 (GameState.debug_boss_teeth)
 ##   --play-emerge                       the boss's emerge placeholder plays once in the arena, also from a debug start
 ## They act once per run: loading the map again later (debug key 0) does not start over.
 
@@ -21,6 +22,7 @@ const SCREENSHOT_WAIT_FRAMES: int = 30
 
 const BOSS_DEFEATED_ARG: String = "--boss-defeated"
 const PLAY_EMERGE_ARG: String = "--play-emerge"
+const BOSS_TEETH_PREFIX: String = "--boss-teeth="
 
 static var _taken: bool = false
 static var _flags_taken: bool = false
@@ -71,20 +73,25 @@ static func take_request(layout: MapLayoutScript) -> Dictionary:
 	return parse(OS.get_cmdline_user_args(), layout, OS.is_debug_build())
 
 
-## {"boss_defeated", "play_emerge"} from the user arguments (both false in a release build).
+## {"boss_defeated", "play_emerge", "boss_teeth"} from the user arguments (false, false, -1 in a release build or when not given; a --boss-teeth that is not a whole number of 1 or more is ignored).
 static func flags(args: PackedStringArray, debug_build: bool) -> Dictionary:
-	var out: Dictionary = {"boss_defeated": false, "play_emerge": false}
+	var out: Dictionary = {"boss_defeated": false, "play_emerge": false, "boss_teeth": -1}
 	if not debug_build:
 		return out
 	out["boss_defeated"] = args.has(BOSS_DEFEATED_ARG)
 	out["play_emerge"] = args.has(PLAY_EMERGE_ARG)
+	for arg: String in args:
+		if arg.begins_with(BOSS_TEETH_PREFIX):
+			var text: String = arg.trim_prefix(BOSS_TEETH_PREFIX)
+			if text.is_valid_int() and text.to_int() >= 1:
+				out["boss_teeth"] = text.to_int()
 	return out
 
 
 ## The flags of this run, once: later calls get none.
 static func take_flags() -> Dictionary:
 	if _flags_taken:
-		return {"boss_defeated": false, "play_emerge": false}
+		return {"boss_defeated": false, "play_emerge": false, "boss_teeth": -1}
 	_flags_taken = true
 	return flags(OS.get_cmdline_user_args(), OS.is_debug_build())
 
@@ -95,6 +102,8 @@ static func apply_flags(state: GameStateScript, given: Dictionary) -> void:
 		state.boss_defeated = true
 	if bool(given.get("play_emerge", false)):
 		state.debug_play_emerge = true
+	if int(given.get("boss_teeth", -1)) >= 1:
+		state.debug_boss_teeth = int(given["boss_teeth"])
 
 
 ## Resets `state` to a new game whose respawn point is `id` (a known one). `flow` is the set-up MapFlow.

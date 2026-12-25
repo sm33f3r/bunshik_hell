@@ -1,6 +1,7 @@
 extends Node3D
-## The manager's hand (task 3c-iii-b2a, jointed arm in b2a-fix; ManagerThrowDef): a fat old man's arm, nothing more of him is seen. When the 떡 falls through the loft rat's
-## hole and is at the catch height, the open hand comes in from the left, closes on him, lifts him toward the top of the screen, holds him while he says his line (voice and subtitle, from the catch), winds up and throws him: a fixed, fast, high arc over a strip of non-solid kitchen clutter. Then the picture cuts (MapFlow.begin_cut) to the
+## The manager's hand (task 3c-iii-b2a, jointed arm in b2a-fix, the cup in b2a-catch; ManagerThrowDef): a fat old man's arm, nothing more of him is seen. When the 떡 falls through the loft rat's
+## hole, the open hand comes in from the left at once (CUP), palm up, to a point under his fall line and waits there (it follows his x at a limited speed); he falls under normal gravity, free, until his
+## feet meet the palm (contact: input locks, grab(), the hand dips with the impact and the fingers close, ENTER). Then it lifts him, lifts him toward the top of the screen, holds him while he says his line (voice and subtitle, from the catch), winds up and throws him: a fixed, fast, high arc over a strip of non-solid kitchen clutter. Then the picture cuts (MapFlow.begin_cut) to the
 ## boss arena, where he comes down at a fixed point and his input returns.
 ## He is held (Ddeok.grab) from the catch to the landing: no input, no damage, nothing hurts him. It plays once per session (GameState.manager_throw_played, never
 ## saved): it is set at the landing, so a section reset in the middle only lets go of him and the catching area catches him again (no soft lock). Anywhere
@@ -16,7 +17,7 @@ const ArmScript := preload("res://hazards/manager_arm.gd")
 const WorldScaleScript := preload("res://systems/world_scale.gd")
 const MessageFontScript := preload("res://systems/message_font.gd")
 
-enum Phase { IDLE, ENTER, LIFT, HOLD, WINDUP, SWING, FLIGHT, CUT, LAND, DONE }
+enum Phase { IDLE, CUP, ENTER, LIFT, HOLD, WINDUP, SWING, FLIGHT, CUT, LAND, DONE }
 
 signal caught
 signal thrown
@@ -46,6 +47,9 @@ var _hand_z: float = 0.0
 var _arena_left: float = 0.0
 var _arena_top: float = 0.0
 var _caught_at: Vector2 = Vector2.ZERO
+## The hand's grip point where the catch pose rests, and how far the hand is from it at contact (it slides there during the dip).
+var _enter_offset: Vector2 = Vector2.ZERO
+var _cup_x: float = 0.0
 var _top: Vector2 = Vector2.ZERO
 var _hand_pos: Vector2 = Vector2.ZERO
 var _vy: float = 0.0
@@ -155,6 +159,8 @@ func _physics_process(delta: float) -> void:
 	match phase:
 		Phase.IDLE:
 			_watch()
+		Phase.CUP:
+			_cup_step(delta)
 		Phase.ENTER:
 			_run(delta, def.enter_s, Phase.LIFT)
 		Phase.LIFT:
@@ -173,7 +179,8 @@ func _physics_process(delta: float) -> void:
 	_line_step(delta)
 
 
-## The catching area: the 떡 under the catch height, in it, not already held, and the throw not played yet this session.
+## The catching area: the 떡 in it, not already held, and the throw not played yet this session. Falling in it: the hand starts to come in (CUP). Already under the palm's
+## height (he stands on that floor, or came in low): the hand catches him at once, sliding in from the left (no soft lock).
 func _watch() -> void:
 	if _played() or _game_state == null:
 		return
@@ -181,17 +188,72 @@ func _watch() -> void:
 	if body == null or bool(body.get("controlled")) or body.get("held_by") != null or String(body.call("state_name")) == "dead":
 		return
 	var at: Vector3 = body.global_position
-	if at.x < _zone_left or at.x > _zone_right or at.y > _catch_y:
+	if at.x < _zone_left or at.x > _zone_right:
 		return
+	if at.y > _catch_y:
+		if bool(body.get("grounded")) or _fall_speed(body) >= 0.0:
+			return # not falling: on the loft's far side, or jumping up
+		_cup_x = at.x
+		_arm.visible = true
+		_pose_between("reach", "reach", 1.0)
+		_set_hand(Vector2(_cup_x - def.enter_from_m, _catch_y))
+		_enter_phase(Phase.CUP)
+		return
+	_contact(body, Vector2(at.x, at.y), Vector2(at.x - def.enter_from_m, at.y))
+
+
+## Contact is due when his centre (feet on the palm) reaches the palm's height, counting this tick's fall so no frame goes through it; or when he stands under it. Height alone,
+## above the palm, is never a catch.
+func contact_due(centre_y: float, vertical_speed: float, delta: float, grounded: bool) -> bool:
+	return centre_y + minf(vertical_speed * delta, 0.0) <= _catch_y or (grounded and centre_y <= _catch_y)
+
+
+func _fall_speed(body: Node3D) -> float:
+	return (body.get("velocity") as Vector3).y
+
+
+## CUP: the hand slides in palm up to the point under him, follows his x at a limited speed, and waits; contact when his feet meet the palm. He is not touched.
+func _cup_step(delta: float) -> void:
+	phase_t += delta
+	var body: Node3D = _player()
+	if body == null or not is_instance_valid(body) or String(body.call("state_name")) == "dead" or body.get("held_by") != null or bool(body.get("controlled")):
+		_cancel_cup()
+		return
+	var at: Vector3 = body.global_position
+	_cup_x = move_toward(_cup_x, at.x, def.cup_track_speed_m_s * delta)
+	var u: float = 1.0 if def.cup_in_s <= 0.0 else clampf(phase_t / def.cup_in_s, 0.0, 1.0)
+	var s: float = u * u * (3.0 - 2.0 * u)
+	_pose_between("reach", "cup", u)
+	var hand_at: Vector2 = Vector2(_cup_x - def.enter_from_m * (1.0 - s), _catch_y)
+	_set_hand(hand_at)
+	# His feet meet the palm: his centre reaches the grip point (this tick's fall included, so no frame goes through it). Anywhere under the palm's height is a contact too.
+	if contact_due(at.y, _fall_speed(body), delta, bool(body.get("grounded"))):
+		var on_palm: Vector2 = Vector2(at.x, _catch_y if at.y > _catch_y - 1.0 else at.y) # a landing in the palm is put exactly on it
+		_contact(body, on_palm, hand_at)
+
+
+## He left the area or died while the hand waited: it withdraws, ready for the next fall.
+func _cancel_cup() -> void:
+	_arm.visible = false
+	phase = Phase.IDLE
+	phase_t = 0.0
+
+
+## Contact: his feet meet the palm (the hand's grip point `caught_at`). Input locks, grab() takes him, the dip and the closing fingers begin.
+func _contact(body: Node3D, caught_at: Vector2, hand_from: Vector2) -> void:
 	if not bool(body.call("grab", self)):
 		return
 	body.set("facing", 1.0)
 	_hold = body
-	_caught_at = Vector2(at.x, at.y)
+	_caught_at = caught_at
+	body.global_position = Vector3(caught_at.x, caught_at.y, 0.0) # his feet on the palm from this very frame
+	body.set("velocity", Vector3.ZERO)
+	body.call("reset_physics_interpolation")
+	_enter_offset = hand_from - caught_at
 	_top = _caught_at + Vector2(0.0, def.lift_m)
 	_arm.visible = true
-	_pose_between("reach", "reach", 1.0)
-	_set_hand(_caught_at + Vector2(-def.enter_from_m, 0.0))
+	_pose_between("cup", "cup", 1.0)
+	_set_hand(hand_from)
 	_enter_phase(Phase.ENTER)
 	_line_t = -1.0
 	_line_voice_started = false
@@ -225,7 +287,13 @@ func _run(delta: float, seconds: float, next: Phase) -> void:
 	var body_at: Vector2 = _caught_at
 	match phase:
 		Phase.ENTER:
-			hand = _caught_at + Vector2(-def.enter_from_m * (1.0 - s), 0.0)
+			var dip: float = 0.0
+			if phase_t < def.dip_down_s:
+				dip = -def.dip_m * smoothstep(0.0, 1.0, phase_t / maxf(def.dip_down_s, 0.001))
+			else:
+				dip = -def.dip_m * (1.0 - smoothstep(0.0, 1.0, (phase_t - def.dip_down_s) / maxf(def.dip_up_s, 0.001)))
+			body_at = _caught_at + Vector2(0.0, dip)
+			hand = body_at + _enter_offset * (1.0 - s) # a hand that was not quite under him slides there
 		Phase.LIFT:
 			hand = _caught_at + Vector2(0.0, def.lift_m * s)
 			body_at = hand

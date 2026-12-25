@@ -27,6 +27,14 @@ var _base_y: float = 0.0
 var _height: float = 0.0
 var _inner_width: float = 0.0
 var _pieces: Array[MeshInstance3D] = []
+## The mouth (task 3d-1): the teeth in their order (upper row left to right, then the lower row), the order they are knocked out in, which are still in, the dark mouth, the yolks and where they rest.
+var _teeth: Array[MeshInstance3D] = []
+var _knock_order: Array[int] = []
+var _tooth_in: Array[bool] = []
+var _mouth: MeshInstance3D = null
+var _yolks: Array[MeshInstance3D] = []
+var _yolk_home: Array[Vector3] = []
+var _flashing: bool = false
 var _surfaces: Array[Dictionary] = [] # {"c": Vector3, "r": Vector3} in the body's frame
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -61,7 +69,7 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: DefScript) -> boo
 	_body.position = Vector3(_centre_x, _base_y, 0.0)
 	_build_core(float(wall_l.get("left")), float(wall_r.get("right")), rim_y - _base_y)
 	_build_strands()
-	_build_tteok()
+	_build_mouth()
 	_build_cheese()
 	_build_eyes()
 	_focus = Node3D.new()
@@ -104,7 +112,7 @@ func pieces() -> Array[MeshInstance3D]:
 	return _pieces
 
 
-## The parts of one kind ("strand", "tteok", "cheese", "egg_white", "yolk").
+## The parts of one kind ("strand", "tooth", "cheese", "egg_white", "yolk").
 func pieces_of(kind: String) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for piece: MeshInstance3D in _pieces:
@@ -116,6 +124,90 @@ func pieces_of(kind: String) -> Array[MeshInstance3D]:
 ## The solid block that blocks the pan (null before it is built).
 func solid() -> StaticBody3D:
 	return _solid
+
+
+# --- The mouth and the eyes (task 3d-1) ---------------------------------------------------------------------
+
+## The teeth in their order (upper row left to right, then the lower row), shown or not.
+func teeth() -> Array[MeshInstance3D]:
+	return _teeth
+
+
+## How many teeth are still in the mouth.
+func teeth_left() -> int:
+	var n: int = 0
+	for in_mouth: bool in _tooth_in:
+		if in_mouth:
+			n += 1
+	return n
+
+
+## Shows exactly `n` teeth (the rest are out): the fight's start, with --boss-teeth.
+func set_teeth_left(n: int) -> void:
+	var out: int = clampi(_teeth.size() - n, 0, _teeth.size())
+	for i: int in _teeth.size():
+		_tooth_in[i] = true
+	for k: int in out:
+		_tooth_in[_knock_order[k]] = false
+	for i: int in _teeth.size():
+		_teeth[i].visible = _tooth_in[i]
+
+
+## Knocks the next tooth out: its world position (the mass's mouth, where it leaves), or INF when no tooth is left.
+func knock_tooth() -> Vector3:
+	for index: int in _knock_order:
+		if _tooth_in[index]:
+			_tooth_in[index] = false
+			_teeth[index].visible = false
+			return _body.to_global(_teeth[index].position)
+	return Vector3.INF
+
+
+## The mouth shows it cannot be hurt now (the hit's flash) or not.
+func set_flash(on: bool) -> void:
+	if on == _flashing:
+		return
+	_flashing = on
+	for tooth: MeshInstance3D in _teeth:
+		_flash_one(tooth, on)
+	if _mouth != null:
+		_flash_one(_mouth, on)
+
+
+func is_flashing() -> bool:
+	return _flashing
+
+
+func _flash_one(node: MeshInstance3D, on: bool) -> void:
+	var mat: StandardMaterial3D = node.material_override as StandardMaterial3D
+	if mat == null:
+		return
+	mat.emission_enabled = on
+	mat.emission = def.flash_color
+	mat.emission_energy_multiplier = 1.0
+
+
+## The yolks ease toward `target` (a world point: him, or the spot inside the pan while he is inside), each eye from where it is.
+func aim_eyes(target: Vector3, delta: float) -> void:
+	if _body == null:
+		return
+	var k: float = clampf(def.eye_follow_speed * delta, 0.0, 1.0)
+	for i: int in _yolks.size():
+		var eye: Vector3 = _body.to_global(_yolk_home[i])
+		var way: Vector2 = Vector2(target.x - eye.x, target.y - eye.y)
+		var want: Vector3 = _yolk_home[i]
+		if way.length() > 0.001:
+			var shift: Vector2 = way.normalized() * _cm(def.yolk_shift_cm)
+			want += Vector3(shift.x, shift.y, 0.0)
+		_yolks[i].position = _yolks[i].position.lerp(want, k)
+
+
+## How far each yolk is from its resting place (x, y in the body's frame), left eye first.
+func yolk_offsets() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i: int in _yolks.size():
+		out.append(Vector2(_yolks[i].position.x - _yolk_home[i].x, _yolks[i].position.y - _yolk_home[i].y))
+	return out
 
 
 ## 0 = nothing of it seen, 1 = all of it at full size: it grows up out of the sauce (the block follows).
@@ -224,11 +316,54 @@ func _build_strands() -> void:
 		_lay("Strand_%d" % i, "strand", mesh, def.strand_color.darkened(_rng.randf_range(0.0, 0.12)), at["p"], at["n"], Vector2(def.strand_length_cm, def.strand_diameter_cm), Vector3.ZERO, _cm(def.strand_diameter_cm))
 
 
-func _build_tteok() -> void:
-	var mesh: CapsuleMesh = _capsule(_cm(def.tteok_length_cm), _cm(def.tteok_diameter_cm))
-	for i: int in def.tteok_count:
-		var at: Dictionary = _surface_point()
-		_lay("Tteok_%d" % i, "tteok", mesh, def.tteok_color.darkened(_rng.randf_range(0.0, 0.1)), at["p"], at["n"], Vector2(def.tteok_length_cm, def.tteok_diameter_cm), Vector3.ZERO, _cm(def.tteok_diameter_cm) * 0.5)
+## The mouth (task 3d-1): a dark patch on the head's camera-facing side below the eyes, and the captive rice cakes standing on end in two rows around it like teeth: the upper row hangs from the top
+## lip, the lower row stands on the bottom lip. One size (the rice cake's real size), sunk a little into the mass.
+func _build_mouth() -> void:
+	var head: Dictionary = _surfaces[0]
+	var c: Vector3 = head["c"]
+	var r: Vector3 = head["r"]
+	var per_row: int = maxi(def.teeth_total / 2, 1)
+	var length: float = _cm(def.tteok_length_cm)
+	var width: float = _cm(def.tteok_diameter_cm)
+	var pitch: float = _cm(def.tooth_pitch_cm)
+	var gap: float = _cm(def.mouth_gap_cm)
+	var mouth_y: float = r.y * def.mouth_height_frac
+	var half_row: float = pitch * float(per_row) * 0.5
+	var mesh: CapsuleMesh = _capsule(length, width)
+	var cavity: MeshInstance3D = _egg_part("Mouth", "mouth", def.mouth_color, Vector3(c.x, mouth_y, _head_z(head, 0.0, mouth_y)), Vector3(half_row + _cm(def.mouth_margin_cm),
+		gap * 0.5 + length + _cm(def.mouth_margin_cm), width * 0.5), Vector2(def.tooth_pitch_cm * float(per_row), def.mouth_gap_cm + def.tteok_length_cm * 2.0))
+	_pieces.erase(cavity) # (the dark patch is not a piece of food)
+	_mouth = cavity
+	for row: int in 2:
+		for i: int in per_row:
+			var dx: float = (float(i) - float(per_row - 1) * 0.5) * pitch
+			var y: float = mouth_y + (gap * 0.5 + length * 0.5) * (1.0 if row == 0 else -1.0)
+			var tooth: MeshInstance3D = MeshInstance3D.new()
+			tooth.name = "Tooth_%d" % (row * per_row + i)
+			tooth.mesh = mesh
+			tooth.material_override = PrologueSetScript.material(def.tteok_color.darkened(_rng.randf_range(0.0, 0.06)))
+			tooth.set_meta("kind", "tooth")
+			tooth.set_meta("row", "upper" if row == 0 else "lower")
+			tooth.set_meta("real_cm", Vector2(def.tteok_length_cm, def.tteok_diameter_cm))
+			_body.add_child(tooth)
+			tooth.position = Vector3(c.x + dx, y, _head_z(head, dx, y) - width * def.tooth_sink_frac)
+			_pieces.append(tooth)
+			_teeth.append(tooth)
+			_tooth_in.append(true)
+	# The order they come out in: scattered, the same every time.
+	for i: int in _teeth.size():
+		_knock_order.append(i)
+	for i: int in range(_knock_order.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, i)
+		var swap: int = _knock_order[i]
+		_knock_order[i] = _knock_order[j]
+		_knock_order[j] = swap
+
+
+## The head's front (camera-facing) surface at this offset from its middle and this height, in the body's frame.
+func _head_z(head: Dictionary, dx: float, y: float) -> float:
+	var r: Vector3 = head["r"]
+	return r.z * sqrt(maxf(1.0 - (dx * dx) / (r.x * r.x) - (y * y) / (r.y * r.y), 0.05))
 
 
 ## Melted cheese: flat tongues hanging down the front of the mass, from near the top.
@@ -262,7 +397,9 @@ func _build_eyes() -> void:
 		var at: Vector3 = Vector3(c.x + dx, y, z)
 		var white: MeshInstance3D = _egg_part("EggWhite_%d" % side, "egg_white", def.egg_white_color, at, Vector3(_cm(def.egg_face_cm.x) * 0.5, _cm(def.egg_face_cm.y) * 0.5, _cm(def.egg_depth_cm) * 0.5), def.egg_face_cm)
 		white.set_meta("real_depth_cm", def.egg_depth_cm)
-		_egg_part("Yolk_%d" % side, "yolk", def.yolk_color, at + Vector3(0.0, 0.0, _cm(def.egg_depth_cm) * 0.35), Vector3(_cm(def.yolk_cm.x) * 0.5, _cm(def.yolk_cm.y) * 0.5, _cm(def.egg_depth_cm) * 0.5), def.yolk_cm)
+		var yolk: MeshInstance3D = _egg_part("Yolk_%d" % side, "yolk", def.yolk_color, at + Vector3(0.0, 0.0, _cm(def.egg_depth_cm) * 0.35), Vector3(_cm(def.yolk_cm.x) * 0.5, _cm(def.yolk_cm.y) * 0.5, _cm(def.egg_depth_cm) * 0.5), def.yolk_cm)
+		_yolks.append(yolk)
+		_yolk_home.append(yolk.position)
 
 
 func _egg_part(part_name: String, kind: String, color: Color, at: Vector3, radii: Vector3, real_cm: Vector2) -> MeshInstance3D:

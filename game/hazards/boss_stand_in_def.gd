@@ -68,8 +68,8 @@ const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
 @export var strand_count: int = 120
 @export var strand_length_cm: float = 20.0
 @export var strand_diameter_cm: float = 0.2
-## Rice cakes: 5 cm long and 1.5 cm across (real).
-@export var tteok_count: int = 64
+## Rice cakes: 5 cm long and 1.5 cm across (real). The loose scatter of them on the mass is gone (task 3d-1): the only rice cakes left on it are the teeth of the mouth (one size, these two
+## numbers), and the spill after the boss.
 @export var tteok_length_cm: float = 5.0
 @export var tteok_diameter_cm: float = 1.5
 ## Melted cheese drapes: a flat tongue this wide and long (a guess, real cm), this thick as a fraction of the width.
@@ -85,7 +85,50 @@ const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
 @export var eye_gap_cm: float = 20.0
 @export var eye_height_frac: float = 0.62
 
+@export_group("The mouth: its 24 captive rice-cake teeth are the boss's health (task 3d-1)")
+## The teeth: this many in all, half in an upper row and half in a lower row, each a rice cake of the size above (real, 5 x 1.5 cm) standing on end like a tooth. The boss's health is the number left.
+@export var teeth_total: int = 24
+## A hit that lands knocks this many teeth loose.
+@export var teeth_per_hit: int = 1
+## After a hit the mouth cannot be hurt for this long (s); it flashes `flash_color` meanwhile.
+@export var hit_invulnerable_s: float = 0.6
+## Where the mouth sits on the head, below the eyes: its middle's height as a fraction of the head's height over the sauce, the distance between the teeth's middles (real cm, the
+## teeth are 1.5 cm across), the gap between the rows (real cm), and how far each tooth is sunk into the mass (a fraction of its width). The dark mouth shows this far (real cm) past the teeth.
+@export var mouth_height_frac: float = 0.2
+@export var tooth_pitch_cm: float = 1.7
+@export var mouth_gap_cm: float = 3.0
+@export var tooth_sink_frac: float = 0.3
+@export var mouth_margin_cm: float = 1.5
+## A knocked-loose tooth flies out toward the side he hit from: it leaves at this speed (m/s) under this gravity (m/s squared) in a lob and lands on the counter or the range's top, this far
+## (m) from the pan's outer wall, and each tooth after it this much (m) farther, over `landing_slots` places (then it starts again). It lies there, not solid.
+@export var launch_speed_m_s: float = 18.0
+@export var tooth_gravity_m_s2: float = 30.0
+@export var landing_gap_m: float = 0.5
+@export var landing_spacing_m: float = 0.45
+@export var landing_slots: int = 4
+@export var tooth_spin_rad_s: float = 9.0
+
+@export_group("The eyes follow him (task 3d-1)")
+## Each yolk shifts up to this far (real cm) toward him (toward the spot inside the pan while he is inside) and eases there at this speed (per second).
+@export var yolk_shift_cm: float = 0.8
+@export var eye_follow_speed: float = 8.0
+
+@export_group("Being absorbed (task 3d-1)")
+## Inside the boss the absorb meter (0..1) fills in this many seconds and drains `absorb_drain_mult` times as fast once he is out. Full: he melts into the blob for `absorb_melt_s`, then dies.
+## Gray box: he is drawn as a ghost through the mass that sinks `absorb_sink_m` (m) as the meter fills and goes from `ghost_color` to `absorb_tint` with it; the melt sinks and shrinks him
+## (down to `melt_end_scale` of his size, `melt_sink_m` deeper).
+@export var absorb_fill_s: float = 3.0
+@export var absorb_drain_mult: float = 2.0
+@export var absorb_melt_s: float = 1.0
+@export var absorb_sink_m: float = 0.3
+@export var melt_sink_m: float = 0.3
+@export var melt_end_scale: float = 0.05
+@export var ghost_color: Color = Color(1.0, 1.0, 1.0, 0.55)
+@export var absorb_tint: Color = Color(0.9, 0.05, 0.05, 0.8)
+
 @export_group("Colours")
+@export var mouth_color: Color = Color(0.20, 0.03, 0.03, 1)
+@export var flash_color: Color = Color(1.0, 1.0, 1.0, 1)
 @export var core_color: Color = Color(0.62, 0.20, 0.10, 1)
 @export var strand_color: Color = Color(0.93, 0.82, 0.45, 1)
 @export var tteok_color: Color = Color(0.96, 0.86, 0.78, 1)

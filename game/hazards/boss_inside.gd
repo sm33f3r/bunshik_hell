@@ -6,8 +6,10 @@ extends Node
 ## boss to the spare burner, the shelf and the tin. Nothing is built here but the rule: the mass is BossStandIn's, the arena (KitchenArena) makes this node with the stand-in and frees it with it.
 ## Death inside: he is put out on the side he came in (the dead cannot be held), his body is shown, his death runs its course and the new life builds the arena anew (never inside).
 
+## Task 3d-1: inside he can also hop (jump) and slam (the roll input in the air, as everywhere); the slam landing is `slammed`.
 signal entered(side: float)
 signal left(side: float)
+signal slammed
 
 const DefScript := preload("res://hazards/boss_stand_in_def.gd")
 const ArenaDefScript := preload("res://hazards/arena_def.gd")
@@ -19,6 +21,12 @@ var enabled: bool = true
 ## He is inside, and the side he came in from (-1 = the left rim, +1 = the right rim).
 var inside: bool = false
 var side: float = -1.0
+## The fight has him: absorbed, melting. No input does anything, and when he dies he stays hidden until the next life (BossFight sets both).
+var locked: bool = false
+var hide_on_death: bool = false
+## Hopping inside (task 3d-1): in the air, and whether the roll made it a slam.
+var airborne: bool = false
+var slamming: bool = false
 
 var _arena: ArenaDefScript
 var _boss: BossScript
@@ -28,6 +36,7 @@ var _stove: Object = null
 var _body: Node3D = null
 var _map: Node = null
 var _enter_frame: int = -1
+var _vy: float = 0.0
 
 
 ## Built with the stand-in. Returns false when the pan or the range is not there.
@@ -97,9 +106,12 @@ func _enter(body: Node3D, from_side: float) -> void:
 	_body = body
 	inside = true
 	side = from_side
+	locked = false
+	airborne = false
+	slamming = false
 	_enter_frame = Engine.get_physics_frames()
 	body.visible = false
-	_place(body, Vector3(_boss.centre_x(), _boss.sauce_y() + float(body.get("body_half_height")) + 0.05, body.global_position.z))
+	_place(body, inside_spot(body))
 	_map = get_tree().get_first_node_in_group("prologue_map")
 	if _map != null:
 		_map.set("camera_focus", _boss.focus())
@@ -114,7 +126,22 @@ func _step_inside(body: Node3D) -> void:
 			_place(body, _exit_point(body, side))
 		_finish(false)
 		return
-	if Engine.get_physics_frames() <= _enter_frame or not GameplayInputScript.just_pressed(&"roll"):
+	if locked:
+		return
+	var delta: float = get_physics_process_delta_time()
+	var floor_at: Vector3 = inside_spot(body)
+	if airborne:
+		_hop(body, floor_at, delta)
+	if Engine.get_physics_frames() <= _enter_frame:
+		return
+	if not airborne and GameplayInputScript.just_pressed(&"jump"):
+		airborne = true
+		_vy = _tuning_value(body, "jump_velocity", 11.5)
+	if not GameplayInputScript.just_pressed(&"roll"):
+		return
+	if airborne:
+		if not slamming and _has_slam(body):
+			slamming = true # the roll input in the air is the slam
 		return
 	var out: float = side
 	var push: float = Input.get_axis(&"move_left", &"move_right")
@@ -128,6 +155,43 @@ func _step_inside(body: Node3D) -> void:
 	if def.exit_rolls:
 		body.call("request_roll")
 	left.emit(out)
+
+
+## His hop inside the blob: the jump's speed and the world's gravity; a slam dives at the slam's speed and its landing is `slammed`.
+func _hop(body: Node3D, floor_at: Vector3, delta: float) -> void:
+	var g: float = _tuning_value(body, "gravity", 30.0)
+	if slamming:
+		_vy = -_tuning_value(body, "slam_speed", 32.0)
+	else:
+		_vy -= g * delta
+	var at: Vector3 = body.global_position
+	at.y += _vy * delta
+	if at.y <= floor_at.y:
+		at.y = floor_at.y
+		airborne = false
+		_vy = 0.0
+		var was_slam: bool = slamming
+		slamming = false
+		_place(body, at)
+		if was_slam:
+			slammed.emit()
+		return
+	_place(body, at)
+
+
+func _has_slam(body: Node3D) -> bool:
+	var state: Object = body.get("game_state") as Object
+	return state != null and bool(state.call("has_skill", "slam"))
+
+
+func _tuning_value(body: Node3D, key: String, fallback: float) -> float:
+	var tuning: Object = body.get("tuning") as Object
+	return float(tuning.get(key)) if tuning != null else fallback
+
+
+## Where he rests inside: the pan's middle, on the sauce.
+func inside_spot(body: Node3D) -> Vector3:
+	return Vector3(_boss.centre_x(), _boss.sauce_y() + float(body.get("body_half_height")) + 0.05, body.global_position.z)
 
 
 ## On the range's top beside the pan, `exit_gap_m` clear of its outer wall.
@@ -148,8 +212,13 @@ func _finish(release_him: bool) -> void:
 	if not inside:
 		return
 	inside = false
+	airborne = false
+	slamming = false
 	if is_instance_valid(_body):
-		_body.visible = true
+		if hide_on_death:
+			_body.set_meta("boss_absorbed", true) # he stays out of sight until his next life (KitchenArena shows him again)
+		else:
+			_body.visible = true
 		if release_him and _body.get("held_by") == self:
 			_body.call("release_grab")
 	if is_instance_valid(_map) and is_instance_valid(_boss) and _map.get("camera_focus") == _boss.focus():

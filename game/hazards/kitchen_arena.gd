@@ -9,6 +9,8 @@ extends Node3D
 ## Task 3c-iii-b2b-3: the cast-iron lid is the pan's cover until the emerge (solid, resting on the pan's two walls); the rising mass pushes it up and it slides off onto the counter, to its place
 ## in the layout (the lid fixture's home), where it is the ordinary pushable heavy object. It starts there whenever the emerge has already played or is skipped, and a death keeps it there.
 ## With the stand-in risen, a roll into it takes him inside and out again (BossInside: rolling through it).
+## Task 3d-1: the fight's core (BossFight) comes with the stand-in: its 24 teeth are the boss's health, a roll in or a slam knocks one loose, the eyes follow him, and inside he is absorbed in 3 s.
+## A death builds the arena anew, and so the fight starts over. At 0 teeth GameState.boss_defeated is set and the defeated picture replaces the stand-in (the loose teeth stay on the counter).
 
 const DefScript := preload("res://hazards/arena_def.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
@@ -17,6 +19,7 @@ const BossScript := preload("res://hazards/boss_stand_in.gd")
 const DefeatedScript := preload("res://hazards/boss_defeated.gd")
 const CardScript := preload("res://cutscenes/placeholder_card.gd")
 const InsideScript := preload("res://hazards/boss_inside.gd")
+const FightScript := preload("res://hazards/boss_fight.gd")
 
 ## A cutscene is asked for by its data id ("boss_emerge", "delivery"). A real cutscene listens for this and sets `placeholder_cutscenes` false.
 signal cutscene_requested(cutscene_id: String)
@@ -44,6 +47,7 @@ var _cooking: CookingScript = null
 var _builder: Node = null
 var _boss: BossScript = null
 var _inside: InsideScript = null
+var _fight: FightScript = null
 var _lid: Node3D = null
 ## The lid is the pan's cover (solid on it, or on its way off it) and has not yet arrived on the counter.
 var _lid_covering: bool = false
@@ -67,6 +71,10 @@ func bind_section(builder: Node, _section_id: String, _life: int) -> void:
 	if def == null:
 		return
 	_game_state = builder.get("game_state") as GameStateScript
+	var absorbed: Node3D = _player()
+	if absorbed != null and absorbed.has_meta("boss_absorbed"):
+		absorbed.remove_meta("boss_absorbed") # the blob took him (task 3d-1): a new life shows him again
+		absorbed.visible = true
 	burner_blocked = false
 	if _game_state != null:
 		_game_state.set_flag(def.blocked_flag, false)
@@ -116,6 +124,8 @@ func set_enabled(on: bool) -> void:
 		_defeated.set_enabled(on)
 	if _inside != null:
 		_inside.set_enabled(on)
+	if _fight != null:
+		_fight.set_enabled(on)
 	if _card != null:
 		_card.set_physics_process(on)
 
@@ -139,6 +149,11 @@ func boss() -> BossScript:
 
 func defeated() -> DefeatedScript:
 	return _defeated
+
+
+## The fight's core (null before the stand-in has risen; it stays after the boss is beaten, with the loose teeth).
+func fight() -> FightScript:
+	return _fight
 
 
 func label_text() -> String:
@@ -171,6 +186,9 @@ func _build_boss() -> void:
 
 func _clear_boss() -> void:
 	_free_inside()
+	if _fight != null:
+		_fight.queue_free()
+		_fight = null
 	if _boss != null:
 		_boss.queue_free()
 		_boss = null
@@ -196,6 +214,14 @@ func _make_stand_in() -> void:
 	add_child(_inside)
 	if not _inside.build(_builder, def, def.boss, _boss):
 		_free_inside()
+		return
+	_fight = FightScript.new()
+	_fight.name = "Fight"
+	_fight.enabled = enabled
+	add_child(_fight)
+	if not _fight.build(_builder, def, def.boss, _boss, _inside, _game_state):
+		_fight.queue_free()
+		_fight = null
 
 
 func _free_inside() -> void:
