@@ -20,6 +20,8 @@ const DebugStartScript := preload("res://systems/debug_start.gd")
 const BOSS_PATH := "res://data/arena/boss_stand_in.tres"
 const LASH_ID := "noodle_lash"
 const WAVE_ID := "boil_over"
+const SPIT_ID := "tteok_spit"
+const SLAM_ID := "egg_slam"
 
 
 class FakePlatform:
@@ -50,7 +52,7 @@ func _plat(left: float, right: float, top: float) -> FakePlatform:
 func test_both_attacks_are_in_the_boss_data_with_positive_values() -> void:
 	var boss: BossDefScript = _boss_def()
 	check(boss != null, "the boss data loads")
-	check_eq(boss.attacks.size(), 2, "the boss lists two attacks")
+	check_eq(boss.attacks.size(), 4, "the boss lists four attacks (3d-2b added the spit and the slam to the lash and the wave)")
 	for id: String in [LASH_ID, WAVE_ID]:
 		var def: AttackDefScript = _attack(id)
 		check(def != null, id + " is listed")
@@ -63,7 +65,7 @@ func test_both_attacks_are_in_the_boss_data_with_positive_values() -> void:
 	check(boss.attack_first_delay_s == 2.0 and boss.attack_idle_min_s == 1.5 and boss.attack_idle_max_s == 2.5, "the scheduler: 2.0 s to the first attack, a 1.5 to 2.5 s gap")
 	check(boss.attack_idle_min_s <= boss.attack_idle_max_s and boss.attack_max_in_a_row == 2, "the gap is a range, and no attack runs three times running")
 	var arena: ArenaDefScript = load("res://data/arena/kitchen_arena.tres") as ArenaDefScript
-	check(arena.boss == boss or arena.boss.attacks.size() == 2, "the arena uses this boss data")
+	check(arena.boss == boss or arena.boss.attacks.size() == 4, "the arena uses this boss data")
 
 
 func test_the_noodle_lash_is_as_briefed() -> void:
@@ -119,7 +121,7 @@ func test_the_picker_never_gives_one_attack_three_times_running() -> void:
 			if past.size() >= 3 and past[past.size() - 1] == past[past.size() - 2] and past[past.size() - 2] == past[past.size() - 3]:
 				check(false, "three %s in a row (seed %d, draw %d)" % [picked.id, seed_value, i])
 				return
-		check(counts.size() == 2, "both attacks come up (seed %d: %s)" % [seed_value, str(counts)])
+		check(counts.size() == 4, "all four attacks come up (seed %d: %s)" % [seed_value, str(counts)])
 
 
 func test_the_picker_is_seeded_the_same_seed_the_same_order() -> void:
@@ -164,9 +166,10 @@ func test_the_lash_is_never_picked_out_of_reach() -> void:
 func test_when_only_the_wave_can_run_and_it_has_run_twice_nothing_is_picked() -> void:
 	var boss: BossDefScript = _boss_def()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	var picked: AttackDefScript = AttacksScript.pick(boss.attacks, rng, PackedStringArray([WAVE_ID, WAVE_ID]), 20.0, 2)
+	var two: Array = [_attack(LASH_ID), _attack(WAVE_ID)] # (the lash and the wave alone: the spit is usable from anywhere, the slam within 9 m, so the full list is never empty)
+	var picked: AttackDefScript = AttacksScript.pick(two, rng, PackedStringArray([WAVE_ID, WAVE_ID]), 20.0, 2)
 	check(picked == null, "out of the lash's reach after two waves: nothing (the scheduler waits)")
-	var lash_ok: AttackDefScript = AttacksScript.pick(boss.attacks, rng, PackedStringArray([WAVE_ID, WAVE_ID]), 5.0, 2)
+	var lash_ok: AttackDefScript = AttacksScript.pick(two, rng, PackedStringArray([WAVE_ID, WAVE_ID]), 5.0, 2)
 	check(lash_ok != null and lash_ok.id == LASH_ID, "in reach after two waves: the lash")
 
 

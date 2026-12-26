@@ -21,6 +21,7 @@ const CardScript := preload("res://cutscenes/placeholder_card.gd")
 const InsideScript := preload("res://hazards/boss_inside.gd")
 const FightScript := preload("res://hazards/boss_fight.gd")
 const AttacksScript := preload("res://hazards/boss_attacks.gd")
+const SpatScript := preload("res://hazards/boss_spat.gd")
 
 ## A cutscene is asked for by its data id ("boss_emerge", "delivery"). A real cutscene listens for this and sets `placeholder_cutscenes` false.
 signal cutscene_requested(cutscene_id: String)
@@ -50,6 +51,7 @@ var _boss: BossScript = null
 var _inside: InsideScript = null
 var _fight: FightScript = null
 var _attacks: AttacksScript = null
+var _spat: SpatScript = null
 var _lid: Node3D = null
 ## The lid is the pan's cover (solid on it, or on its way off it) and has not yet arrived on the counter.
 var _lid_covering: bool = false
@@ -130,6 +132,8 @@ func set_enabled(on: bool) -> void:
 		_fight.set_enabled(on)
 	if _attacks != null:
 		_attacks.set_enabled(on)
+	if _spat != null:
+		_spat.set_enabled(on)
 	if _card != null:
 		_card.set_physics_process(on)
 
@@ -158,6 +162,11 @@ func defeated() -> DefeatedScript:
 ## The attack scheduler (null before the stand-in has risen).
 func attacks() -> AttacksScript:
 	return _attacks
+
+
+## The spat 떡 (null before the stand-in has risen).
+func spat() -> SpatScript:
+	return _spat
 
 
 ## The fight's core (null before the stand-in has risen; it stays after the boss is beaten, with the loose teeth).
@@ -197,6 +206,10 @@ func _build_boss() -> void:
 func _clear_boss() -> void:
 	_free_inside()
 	_free_attacks()
+	if _spat != null:
+		_spat.clear_all()
+		_spat.queue_free()
+		_spat = null
 	if _fight != null:
 		_fight.queue_free()
 		_fight = null
@@ -234,11 +247,16 @@ func _make_stand_in() -> void:
 		_fight.queue_free()
 		_fight = null
 		return
+	_spat = SpatScript.new()
+	_spat.name = "Spat"
+	_spat.enabled = enabled
+	add_child(_spat)
+	_spat.build(_boss, _fight, _game_state, float(_builder.get("m_per_cm")))
 	_attacks = AttacksScript.new()
 	_attacks.name = "Attacks"
 	_attacks.enabled = enabled
 	add_child(_attacks)
-	if not _attacks.build(_builder, def, def.boss, _boss, _inside, _cooking, _game_state):
+	if not _attacks.build(_builder, def, def.boss, _boss, _inside, _cooking, _game_state, _spat, Callable(self, "lid")):
 		_attacks.queue_free()
 		_attacks = null
 
@@ -282,6 +300,7 @@ func _find_lid() -> void:
 	var node: Node3D = fixtures.get(def.lid_fixture_id) as Node3D
 	if node != null and node.has_method("set_cover"):
 		_lid = node
+		_lid.call("rest_solid", true) # task 3d-2b: solid and standable wherever it lies (the cover, the slide and the emerge's end keep their own rules)
 
 
 func lid() -> Node3D:

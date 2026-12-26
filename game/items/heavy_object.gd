@@ -31,6 +31,10 @@ var floor_y: float = 0.0
 ## What it is pinning (null = nothing).
 var holding: EnemyBaseScript = null
 
+## Task 3d-2b: the arena's lid is a solid prop at rest too (standable from the moment it lies on the counter, no special needed first): set by the arena through `rest_solid`. A push (special) then
+## changes nothing he can see: it lies where it lies, pins what is under it and stays solid.
+var solid_at_rest: bool = false
+
 var _solid_shape: CollisionShape3D
 ## Bodies that pass through the solid prop because they were inside it when it became solid.
 var _passing: Array[PhysicsBody3D] = []
@@ -84,6 +88,23 @@ func home_position() -> Vector3:
 	return _home.origin
 
 
+## The arena's lid lies solid wherever it rests (on the counter, after the emerge or from the start) or not.
+func rest_solid(on: bool) -> void:
+	solid_at_rest = on
+	if on and phase == Phase.READY:
+		if is_inside_tree():
+			_make_solid()
+		elif not tree_entered.is_connected(_on_rest_entered):
+			tree_entered.connect(_on_rest_entered, CONNECT_ONE_SHOT) # (not built into the world yet: solid as it enters)
+	elif not on and phase == Phase.READY:
+		_clear_solid()
+
+
+func _on_rest_entered() -> void:
+	if solid_at_rest and phase == Phase.READY:
+		_make_solid()
+
+
 ## The arena's lid as the pan's cover (task 3c-iii-b2b-3): it rests at `at`, solid and standable, and is no usable object until it is reset (the emerge slides it off).
 func set_cover(at: Vector3) -> void:
 	global_position = at
@@ -108,6 +129,8 @@ func reset() -> void:
 	_fall_speed = 0.0
 	super()
 	_rest_look()
+	if solid_at_rest:
+		_make_solid()
 
 
 func _start_fall() -> void:

@@ -1925,6 +1925,49 @@ static func arena_lid_problems(def: Resource, layout: MapLayoutScript, placed: A
 		var half_body: float = float(boss.body_half_width_m) if boss != null else 0.48
 		if cx + half_body > lx - width * 0.5 and cx - half_body < lx + width * 0.5:
 			out.append("arena: the lid lies on the checkpoint '%s' (x %.2f m)" % [cp_id, cx])
+	out.append_array(arena_lid_solid_problems(layout, placed, reach, lid, counter, wall_l))
+	return out
+
+
+## The lid is a SOLID prop he stands on from the moment it lies on the counter (task 3d-2b): its top is within a normal hop of the counter from both sides, from its top a hop leads on to the pan's near rim
+## (over it, from the counter's near side to the rim), and from the rim and from its top he can hop or drop back down to the counter on either side. Nothing else of the lid may stand in his way (it
+## stays left of the pan, which arena_lid_problems checks).
+static func arena_lid_solid_problems(layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript, lid: Resource,
+		counter: LayoutGeometryScript.Placed, wall_l: LayoutGeometryScript.Placed) -> Array[String]:
+	var out: Array[String] = []
+	var m: float = reach.m_per_cm
+	var rise: float = float(lid.height_cm) * m
+	var lx: float = LayoutGeometryScript.item_x(placed, lid, layout)
+	var half: float = float(lid.width_cm) * m * 0.5
+	if rise > reach.max_rise("jump") + LayoutGeometryScript.EPS:
+		out.append("arena: the lid is %.2f m high, more than the %.2f m he can safely hop onto" % [rise, reach.max_rise("jump")])
+		return out
+	var top: LayoutGeometryScript.Placed = _stove_place("arena_lid_top", lx - half, lx + half, counter.top + rise, counter.section_id)
+	var near_side: LayoutGeometryScript.Placed = lane_part(counter, counter.left, lx - half)
+	var far_side: LayoutGeometryScript.Placed = lane_part(counter, lx + half, counter.right)
+	for pair: Array in [[near_side, "left"], [far_side, "right"]]:
+		var side: LayoutGeometryScript.Placed = pair[0]
+		if side.right - side.left <= LayoutGeometryScript.EPS:
+			continue
+		if not LayoutGeometryScript.can_hop(side, top, reach):
+			out.append("arena: no hop from the counter on the lid's %s side up onto the lid (%.2f m)" % [pair[1], rise])
+		if not LayoutGeometryScript.can_hop(top, side, reach):
+			out.append("arena: no way from the lid down to the counter on its %s side" % pair[1])
+	# Over it to the pan's near rim and back: with the counter itself left out (it is one flat place under the lid) the lid's top is the only way from its near side to its far side, and from there the
+	# range and the rim are hops (a drop, then the normal climb); the rim leads back over the lid to the near side.
+	var skip: Array[String] = [counter.def.id]
+	if far_side.right - far_side.left > LayoutGeometryScript.EPS and near_side.right - near_side.left > LayoutGeometryScript.EPS:
+		var there: Array[LayoutGeometryScript.Placed] = hop_reach(near_side, placed, reach, skip, [top, far_side])
+		if not there.has(top) or not there.has(far_side):
+			out.append("arena: from the counter left of the lid he cannot get over it to its far side")
+		var rim_ids: Array[String] = []
+		for p: LayoutGeometryScript.Placed in there:
+			rim_ids.append(p.def.id)
+		if not rim_ids.has(wall_l.def.id):
+			out.append("arena: from the counter left of the lid, over it, no hop leads on to the pan's near rim '%s'" % wall_l.def.id)
+		var back: Array[LayoutGeometryScript.Placed] = hop_reach(wall_l, placed, reach, skip, [top, far_side, near_side])
+		if not back.has(top) or not back.has(near_side):
+			out.append("arena: from the pan's near rim '%s' he cannot get back over the lid to the counter left of it" % wall_l.def.id)
 	return out
 
 

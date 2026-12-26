@@ -131,39 +131,61 @@ func wall_l() -> LayoutGeometryScript.Placed:
 	return plat("arena_pan_wall_l")
 
 
+## A spot on the bare counter, left of the (solid) lid: the boil-over wave runs over the floor, and standing on the lid is the one place it cannot hurt him (task 3d-2b).
+func wave_spot() -> float:
+	return plat("arena_counter").left + 3.5
+
+
 func wall_r() -> LayoutGeometryScript.Placed:
 	return plat("arena_pan_wall_r")
 
 
-## He is put on the counter or the range at x (a set-up only).
+## He is put on the counter or the range at x (a set-up only). The lid is solid from the start (task 3d-2b): an x over it (or within a body's width of it) puts him ON the lid, at x or at its edge.
 func stand_at(x: float) -> void:
 	var p: LayoutGeometryScript.Placed = plat("arena_stove") if x >= plat("arena_stove").left else plat("arena_counter")
-	teleport(x, p.top + 0.4)
+	var lid: Node3D = arena().call("lid")
+	var size: Vector3 = lid.get("size_m")
+	var left: float = lid.global_position.x - size.x * 0.5
+	var right: float = lid.global_position.x + size.x * 0.5
+	if bool(lid.call("is_solid")) and x > left - 0.45 and x < right + 0.45:
+		teleport(clampf(x, left + 0.5, right - 0.5), p.top + size.y + 0.4)
+	else:
+		teleport(x, p.top + 0.4)
 	await until(func() -> bool: return player.get("grounded"), 90)
 	await frames(4)
 
 
-## The lid lies on the counter after the emerge, a pushable heavy object: pushed (real input), it is a solid prop 6 cm 🔍 high (1.05 m) he can stand on. He is put beside it (a set-up), tapped
-## special at it, and then put on top of it (a set-up too). Done in the first moments of a life, before the first attack.
+## The lid lies on the counter after the emerge, a SOLID prop 6 cm 🔍 high (1.05 m) from the moment it lies there (task 3d-2b: no special needed first). He hops onto it from its left side (real
+## input, no teleport) and stands near its left edge. Done in the first moments of a life, before the first attack.
 func stand_on_lid() -> bool:
 	var lid: Node3D = arena().call("lid")
 	var counter: LayoutGeometryScript.Placed = plat("arena_counter")
-	teleport(lid.global_position.x - 2.0, counter.top + 0.4)
-	await until(func() -> bool: return player.get("grounded"), 90)
-	Input.action_press("move_right") # (facing it)
-	await frames(3)
+	var size: Vector3 = lid.get("size_m")
+	var left: float = lid.global_position.x - size.x * 0.5
+	var right: float = lid.global_position.x + size.x * 0.5
+	var top: float = counter.top + size.y
+	Input.action_press("move_right")
+	var since: int = -100
+	var arrived: bool = false
+	for i: int in 400:
+		await tree.physics_frame
+		var x: float = player.global_position.x
+		if player.get("grounded") and x >= left and x <= right and absf(feet_y() - top) < 0.15:
+			arrived = true
+			break
+		if i - since == 26:
+			Input.action_release("jump")
+		if player.get("grounded"):
+			Input.action_press("move_right")
+			if i - since > 27 and left - x < 1.2 and left - x > -0.3 and top > feet_y() + 0.3:
+				Input.action_press("jump")
+				since = i
+		elif x - left > 0.5:
+			Input.action_release("move_right") # over it: stop pushing, so he lands on it
+	Input.action_release("jump")
 	Input.action_release("move_right")
-	if not bool(lid.call("in_range_of", player.global_position)):
-		return false
-	await tap("special")
-	if not await until(func() -> bool: return int(lid.get("phase")) == 2, 120): # SPENT
-		return false
-	await frames(10)
-	var top: float = counter.top + float((lid.get("size_m") as Vector3).y)
-	teleport(lid.global_position.x, top + 0.5)
-	await until(func() -> bool: return player.get("grounded"), 90)
 	await frames(4)
-	return absf(feet_y() - top) < 0.15 and top - counter.top > 0.9
+	return arrived and top - counter.top > 0.9
 
 
 func roll_toward(dir: float) -> void:
@@ -344,7 +366,7 @@ func test_the_lash_waits_for_him_to_be_in_reach_9_m_from_the_pans_outer_wall() -
 
 func test_standing_still_costs_half_a_heart_once() -> void:
 	await open_arena(WAVE)
-	await stand_at(wall_l().left - 6.0)
+	await stand_at(wave_spot())
 	check(await at_phase("telegraph", 400), "the telegraph begins")
 	check(float(arena().call("cooking").get("agitation")) < 0.2, "(the sauce starts calm)")
 	await frames(40)
@@ -363,7 +385,7 @@ func test_standing_still_costs_half_a_heart_once() -> void:
 
 func test_a_timed_jump_clears_the_wave() -> void:
 	await open_arena(WAVE)
-	await stand_at(wall_l().left - 6.0)
+	await stand_at(wave_spot())
 	check(await at_phase("active", 400), "the sauce spills")
 	var wave: Node3D = null
 	for node: Node in runner().call("waves"):
@@ -527,7 +549,7 @@ func death_mid_attack(id: String, back_m: float) -> void:
 	var first_id: int = atk().get_instance_id()
 	gs.set("hearts", 1 if id == WAVE else 2)
 	await until(func() -> bool: return not player.call("is_invulnerable"), 200)
-	await stand_at(wall_l().left - back_m)
+	await stand_at(wall_l().left - back_m if back_m > 0.0 else wave_spot())
 	check(await until(func() -> bool: return state() == "dead", 900), "the " + id + " kills him: " + describe())
 	await frames(3)
 	check(phase() == "idle" or atk() == null or not is_instance_id_valid(first_id), "the attack is cancelled with his death: " + phase())
@@ -556,7 +578,7 @@ func test_a_death_mid_lash_leaves_no_noodles_and_starts_the_fight_over() -> void
 
 
 func test_a_death_mid_wave_leaves_no_waves_and_starts_the_fight_over() -> void:
-	await death_mid_attack(WAVE, 5.0)
+	await death_mid_attack(WAVE, -1.0)
 
 
 func test_the_boss_beaten_stops_the_attacks_for_good() -> void:

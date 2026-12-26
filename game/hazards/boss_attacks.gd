@@ -47,7 +47,9 @@ var _was_inside: bool = false
 
 
 ## Built with the fight. Returns false when the arena's parts are not there.
-func build(builder: Node, arena_def: ArenaDefScript, boss_def: BossDefScript, boss: BossScript, inside_node: InsideScript, cooking: Object, game_state: Object) -> bool:
+## `spat` is the pool of spat 떡 (boss_spat.gd) and `lid_fn` gives the arena's lid (both optional: the 떡 spit and the surfaces he stands on use them).
+func build(builder: Node, arena_def: ArenaDefScript, boss_def: BossDefScript, boss: BossScript, inside_node: InsideScript, cooking: Object, game_state: Object,
+		spat: Object = null, lid_fn: Callable = Callable()) -> bool:
 	_def = boss_def
 	_inside = inside_node
 	_game_state = game_state
@@ -70,6 +72,10 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: BossDefScript, bo
 		var surface: Object = builder.call("platform", id)
 		if surface != null:
 			_ctx.surfaces.append(surface)
+	if not arena_def.shelf_step_ids.is_empty():
+		_ctx.step_one = builder.call("platform", arena_def.shelf_step_ids[0])
+	_ctx.spat = spat
+	_ctx.lid_fn = lid_fn
 	_ctx.m = float(builder.get("m_per_cm"))
 	_ctx.depth = float(builder.get("depth_m"))
 	_ctx.player_fn = Callable(self, "_player")

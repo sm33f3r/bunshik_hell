@@ -1,0 +1,45 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/boss_spit_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/boss_spit.gd" id="2_run"]
+
+; Task 3d-2b: the rice-cake spit (Boss Sheet 3.2). Every number is 🟡 until a playtest; 🔍 marks a real size (real cm x 17.45 game m per real m).
+; Telegraph 0.8 s (the mass bulges on his side), then 3 extra rice cakes (5 x 1.5 cm 🔍, the size of the teeth) leave 0.25 s apart in arcs, each aimed at where he is as it leaves. In flight they are coated in
+; boiling red sauce and steam: a hit is 1 heart (2 half-hearts). They land on the counter, the range top or the lid (never the pan, its rims or the shelf steps), steam 1.0 s more (hot_s), then are cool: a
+; cool one never hurts, never blocks him, and a ground roll into it knocks it back in an arc into the mouth (one tooth loose, the 0.6 s invulnerability applies, the rice cake is gone; with the mouth invulnerable it
+; drops back and can be used again). At most 3 lie around: the oldest melts away over 0.5 s. Usable from anywhere (range_m 0). active_s is the time of the last shot; the hit lasts until the last has landed.
+
+[resource]
+script = ExtResource("1_def")
+id = "tteok_spit"
+telegraph_s = 0.8
+active_s = 0.5
+recovery_s = 0.5
+damage = 2
+range_m = 0.0
+weight = 1.0
+runner = ExtResource("2_run")
+count = 3
+interval_s = 0.25
+tteok_length_cm = 5.0
+tteok_diameter_cm = 1.5
+speed_m_s = 20.0
+min_flight_s = 0.6
+max_flight_s = 1.2
+arc_height_m = 4.0
+hot_s = 1.0
+max_lying = 3
+melt_s = 0.5
+land_margin_m = 0.6
+knock_flight_s = 0.5
+knock_arc_m = 3.0
+fall_back_s = 0.45
+roll_reach_m = 0.15
+bulge_frac = 0.3
+bulge_height_frac = 0.5
+bulge_out_frac = 0.85
+steam_lift_m = 0.5
+steam_radius_m = 0.22
+hot_color = Color(0.95, 0.12, 0.05, 1)
+cool_color = Color(0.5, 0.1, 0.06, 1)
+steam_color = Color(1, 1, 1, 0.6)

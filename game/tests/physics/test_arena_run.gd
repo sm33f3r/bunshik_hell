@@ -143,6 +143,8 @@ func cooking() -> Node:
 
 ## Real input: holds right and jumps whenever the next platform of `ids` is higher than his feet and a short way ahead, until he stands on the last one.
 func hop_route(ids: Array[String], max_frames: int = 1800, stop_over: float = 0.5) -> bool:
+	if not await cross_the_lid():
+		return false
 	Input.action_press("move_right")
 	var target: LayoutGeometryScript.Placed = plat(ids[ids.size() - 1])
 	var arrived: bool = false
@@ -174,6 +176,42 @@ func hop_route(ids: Array[String], max_frames: int = 1800, stop_over: float = 0.
 	Input.action_release("move_right")
 	await frames(6)
 	return arrived and target != null
+
+
+## The lid is solid wherever it lies on the counter (task 3d-2b), so a walk right from the counter's left end goes OVER it: real input, he hops onto it (the jump held, a full one) and walks off its right
+## edge. Nothing to do when he is already past its left edge or the lid is not solid. True when he is beyond its right edge, or there was nothing to cross.
+func cross_the_lid(gap: float = 1.0) -> bool:
+	var lid: HeavyObjectScript = heavy("arena_lid")
+	if lid == null or not lid.is_solid():
+		return true
+	var left: float = lid.global_position.x - lid.size_m.x * 0.5
+	var right: float = lid.global_position.x + lid.size_m.x * 0.5
+	var top: float = lid.global_position.y + lid.size_m.y
+	if player.global_position.x > left - 0.3:
+		return true
+	Input.action_press("move_right")
+	var since: int = -100
+	var arrived: bool = false
+	for i: int in 600:
+		await tree.physics_frame
+		var x: float = player.global_position.x
+		if player.get("grounded") and x >= left and absf(feet_y() - top) < 0.15:
+			arrived = true
+			break
+		if i - since == 26:
+			Input.action_release("jump")
+		if player.get("grounded"):
+			Input.action_press("move_right")
+			if i - since > 27 and left - x < 1.2 and left - x > -0.3:
+				Input.action_press("jump")
+				since = i
+		elif x - left > 0.5:
+			Input.action_release("move_right")
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	if not arrived:
+		return false
+	return await walk_to(right + gap, 0.3)
 
 
 ## Walks right (or left) until x is within `dx` of `to`, then lets go.
@@ -679,7 +717,7 @@ func test_from_the_counter_he_climbs_the_pan_rim_and_the_shelf_pushes_the_tin_on
 	var counter: LayoutGeometryScript.Placed = plat("arena_counter")
 	check(absf(lid.global_position.y - counter.top) < 0.05, "the lid lies on the counter")
 	check(absf(lid.size_m.x - 62.0 * 0.1745) < 0.05, "62 cm across: %.2f m" % lid.size_m.x)
-	check(await walk_to(lid.global_position.x - 2.0, 0.3), "he walks up to it: " + describe())
+	check(await walk_to(lid.global_position.x + lid.size_m.x * 0.5 + 0.5, 0.4), "he walks up to its right side (it is solid, he cannot walk into it): " + describe())
 	check(lid.in_range_of(player.global_position), "in reach")
 	await tap("special")
 	check(await until(func() -> bool: return lid.phase == HeavyObjectScript.Phase.SPENT, 120), "the lid is pushed")
@@ -695,7 +733,7 @@ func test_a_death_in_the_arena_puts_him_on_the_counter_and_resets_the_tin_the_li
 	check_eq(gs.get("session_respawn_id"), "arena_respawn", "the session respawn is the arena's")
 	var lid: HeavyObjectScript = heavy("arena_lid")
 	var lid_home: float = lid.global_position.x
-	check(await walk_to(lid.global_position.x - 2.0, 0.3), "he walks to the lid: " + describe())
+	check(await walk_to(lid.global_position.x - lid.size_m.x * 0.5 - 0.5, 0.4), "he walks to the lid: " + describe())
 	await tap("special")
 	check(await until(func() -> bool: return lid.phase == HeavyObjectScript.Phase.SPENT, 120), "the lid is pushed")
 	check(await climb_to_shelf(), "up on the shelf: " + describe())
@@ -714,7 +752,7 @@ func test_a_death_in_the_arena_puts_him_on_the_counter_and_resets_the_tin_the_li
 	check(tin_now.phase == HeavyObjectScript.Phase.READY and not tin_now.used and not tin_now.is_solid(), "the tin is ready again")
 	check(absf(tin_now.global_position.x - tin_home.x) < 0.05 and absf(tin_now.global_position.y - tin_home.y) < 0.05, "back on the shelf (%.2f, %.2f)" % [tin_now.global_position.x, tin_now.global_position.y])
 	var lid_now: HeavyObjectScript = heavy("arena_lid")
-	check(lid_now.phase == HeavyObjectScript.Phase.READY and not lid_now.is_solid() and absf(lid_now.global_position.x - lid_home) < 0.05, "the lid is back in place")
+	check(lid_now.phase == HeavyObjectScript.Phase.READY and lid_now.is_solid() and absf(lid_now.global_position.x - lid_home) < 0.05, "the lid is back in place (solid, ready: task 3d-2b)")
 	check(gs.get("session_respawn_id") == "arena_respawn" and not hand_played_again(), "the arena point is still his respawn point and the catch does not play again")
 
 
@@ -920,6 +958,7 @@ func test_with_the_boss_beaten_a_crust_and_loose_rice_cakes_replace_the_stand_in
 	var left_for: Array[String] = []
 	node.set("leave", func(path: String) -> void: left_for.append(path))
 	var asked: Array[String] = record_requests(node)
+	check(await cross_the_lid(0.4), "he hops over the lid (solid since task 3d-2b) and lands 0.4 m past it: " + describe())
 	check(await walk_right_hopping(zone.position.x - 0.6), "he walks right up to the spill: " + describe())
 	await frames(20)
 	check(asked.is_empty() and not player.get("controlled"), "outside the zone nothing happens")
@@ -1017,14 +1056,14 @@ func test_with_play_emerge_the_lid_starts_on_the_pan_ends_on_the_counter_after_t
 	check(await until(func() -> bool: return not lid.is_solid() and lid.global_position.x < pan_x - 0.5, 400), "the rising mass pushes it off: " + describe())
 	check(lid.global_position.y > maxf(wall_l.top, wall_r.top) - 0.05, "up and over the rim, not through it (y %.2f)" % lid.global_position.y)
 	check(await until(func() -> bool: return not node.get("emerging"), 600), "the emerge ends")
-	check(lid.phase == HeavyObjectScript.Phase.READY and not lid.is_solid(), "the lid is an ordinary heavy object again")
+	check(lid.phase == HeavyObjectScript.Phase.READY and lid.is_solid(), "the lid is an ordinary heavy object again, and solid from the moment it lies there (task 3d-2b)")
 	check(absf(lid.global_position.x - home_x) < 0.05 and absf(lid.global_position.y - counter.top) < 0.02, "on the counter, %.1f m from its left end (x %.2f of %.2f)" % [lid.global_position.x - counter.left, lid.global_position.x, home_x])
 	check(lid.global_position.x + lid.size_m.x * 0.5 < wall_l.left, "left of the pan (%.2f m clear)" % (wall_l.left - lid.global_position.x - lid.size_m.x * 0.5))
 	var zone: Rect2 = node.call("defeated").call("zone")
 	check(lid.global_position.x + lid.size_m.x * 0.5 < zone.position.x, "and clear of the spill zone (%.2f m before it)" % (zone.position.x - lid.global_position.x - lid.size_m.x * 0.5))
-	check(not player.get("controlled") and lid.is_solid() == false, "he is free: " + describe())
+	check(not player.get("controlled"), "he is free: " + describe())
 	# And it can be pushed.
-	check(await walk_to(lid.global_position.x - 2.0, 0.3), "he walks to it: " + describe())
+	check(await walk_to(lid.global_position.x - lid.size_m.x * 0.5 - 0.5, 0.4), "he walks to it: " + describe())
 	check(lid.in_range_of(player.global_position), "in reach")
 	await tap("special")
 	check(await until(func() -> bool: return lid.phase == HeavyObjectScript.Phase.SPENT, 120), "the lid is pushed")
@@ -1039,12 +1078,12 @@ func test_a_debug_start_without_the_emerge_starts_the_lid_on_the_counter_and_a_d
 	var counter: LayoutGeometryScript.Placed = plat("arena_counter")
 	var wall_l: LayoutGeometryScript.Placed = plat("arena_pan_wall_l")
 	var home_x: float = counter.left + 10.4
-	check(not arena().get("emerging") and not lid.is_solid() and lid.phase == HeavyObjectScript.Phase.READY, "no emerge, the lid is an ordinary object")
+	check(not arena().get("emerging") and lid.is_solid() and lid.phase == HeavyObjectScript.Phase.READY, "no emerge, the lid is an ordinary object, solid at rest (task 3d-2b)")
 	check(absf(lid.global_position.x - home_x) < 0.05 and absf(lid.global_position.y - counter.top) < 0.02, "it lies on the counter at its after-emerge spot (x %.2f of %.2f)" % [lid.global_position.x, home_x])
 	check(lid.global_position.x + lid.size_m.x * 0.5 < wall_l.left, "left of the pan")
 	await die_and_come_back()
 	var again: HeavyObjectScript = heavy("arena_lid")
-	check(again.phase == HeavyObjectScript.Phase.READY and not again.is_solid() and absf(again.global_position.x - home_x) < 0.05, "a death keeps it there")
+	check(again.phase == HeavyObjectScript.Phase.READY and again.is_solid() and absf(again.global_position.x - home_x) < 0.05, "a death keeps it there")
 
 
 func test_after_a_real_runs_emerge_the_lid_is_on_the_pan_at_the_start_and_on_the_counter_after_a_death() -> void:
@@ -1056,10 +1095,10 @@ func test_after_a_real_runs_emerge_the_lid_is_on_the_pan_at_the_start_and_on_the
 	check(lid.is_solid() and absf(lid.global_position.x - (wall_l.left + wall_r.right) * 0.5) < 0.02, "the lid covers the pan as the boss rises")
 	check(await until(func() -> bool: return not node.get("emerging"), 600), "the emerge ends")
 	var home_x: float = plat("arena_counter").left + 10.4
-	check(absf(lid.global_position.x - home_x) < 0.05 and not lid.is_solid() and lid.phase == HeavyObjectScript.Phase.READY, "the lid lies on the counter")
+	check(absf(lid.global_position.x - home_x) < 0.05 and lid.is_solid() and lid.phase == HeavyObjectScript.Phase.READY, "the lid lies on the counter, solid")
 	await die_and_come_back()
 	var again: HeavyObjectScript = heavy("arena_lid")
-	check(absf(again.global_position.x - home_x) < 0.05 and not again.is_solid(), "after a death it is still there, not on the pan (x %.2f)" % again.global_position.x)
+	check(absf(again.global_position.x - home_x) < 0.05 and again.is_solid() and again.phase == HeavyObjectScript.Phase.READY, "after a death it is still there, not on the pan, solid and ready (x %.2f)" % again.global_position.x)
 
 
 func test_rolling_into_the_stand_in_from_the_left_takes_him_inside_untouchable_and_rolling_out_to_the_right_lands_him_on_the_range_side() -> void:

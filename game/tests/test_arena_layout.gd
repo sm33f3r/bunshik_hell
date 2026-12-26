@@ -1164,11 +1164,11 @@ func test_the_lid_lies_on_the_pan_until_the_emerge_is_pushed_off_it_and_ends_on_
 	check(absf(home.x - (counter.left + def.lid_after_along_m)) < 0.01 and absf(home.y - counter.top) < 0.01, "the lid's home is its place on the counter")
 	# A debug start (no emerge): on the counter.
 	var piece: KitchenArenaScript = _bound_piece(builder, false, false, true)
-	check(lid.global_position.distance_to(home) < 0.01 and not lid.call("is_solid") and int(lid.get("phase")) == 0, "a debug start: the lid is on the counter, ready")
+	check(lid.global_position.distance_to(home) < 0.01 and lid.call("is_solid") and int(lid.get("phase")) == 0, "a debug start: the lid is on the counter, ready, and solid from the start (task 3d-2b)")
 	# The emerge has played: on the counter.
 	lid.call("reset")
 	piece = _bound_piece(builder, true)
-	check(lid.global_position.distance_to(home) < 0.01 and not lid.call("is_solid"), "the emerge has played: the lid is on the counter")
+	check(lid.global_position.distance_to(home) < 0.01 and lid.call("is_solid"), "the emerge has played: the lid is on the counter, solid (task 3d-2b)")
 	# --play-emerge in a debug start: on the pan, solid, standable, no object to push.
 	lid.call("reset")
 	piece = _bound_piece(builder, false, false, true, true)
@@ -1190,7 +1190,7 @@ func test_the_lid_lies_on_the_pan_until_the_emerge_is_pushed_off_it_and_ends_on_
 	check(lid.global_position.y > at.y - 0.01 and lid.global_position.x < at.x and lid.global_position.x > home.x, "half-way it is between the pan and the counter (x %.2f of %.2f..%.2f), lifted (y %.2f)" % [lid.global_position.x, at.x, home.x, lid.global_position.y])
 	check(absf(float((lid.get("_visual") as Node3D).rotation.z)) > 0.01, "and tipped")
 	piece._step_lid(boss.lid_push_to_u + 0.01)
-	check(lid.global_position.distance_to(home) < 0.01 and int(lid.get("phase")) == 0 and not lid.call("is_solid") and lid.call("can_use"), "at the end it lies at its place on the counter, an ordinary heavy object again")
+	check(lid.global_position.distance_to(home) < 0.01 and int(lid.get("phase")) == 0 and lid.call("is_solid") and lid.call("can_use"), "at the end it lies at its place on the counter, an ordinary heavy object again, solid from the moment it lands (task 3d-2b)")
 	check(absf((lid.get("_visual") as Node3D).rotation.z) < 0.001, "flat")
 	piece.free()
 

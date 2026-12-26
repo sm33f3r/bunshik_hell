@@ -35,6 +35,7 @@ var _mouth: MeshInstance3D = null
 var _yolks: Array[MeshInstance3D] = []
 var _yolk_home: Array[Vector3] = []
 var _flashing: bool = false
+var _glowing: bool = false
 ## The mass swells (the boil-over's telegraph): a picture only, the block is as it was. 0 = its size.
 var _swell: float = 0.0
 var _base_scale: Vector2 = Vector2.ONE
@@ -164,6 +165,30 @@ func knock_tooth() -> Vector3:
 			_teeth[index].visible = false
 			return _body.to_global(_teeth[index].position)
 	return Vector3.INF
+
+
+## Where the mouth is now (world): the dark patch's middle on the head's face.
+func mouth_point() -> Vector3:
+	if _body == null or _mouth == null:
+		return Vector3(_centre_x, _base_y + _height * 0.5, 0.0)
+	return _body.to_global(_mouth.position)
+
+
+## Both egg eyes glow (the egg slam's stare: `color`, `energy`) or not.
+func set_eyes_glow(on: bool, color: Color = Color(1.0, 0.85, 0.2, 1), energy: float = 2.5) -> void:
+	_glowing = on
+	for kind: String in ["egg_white", "yolk"]:
+		for piece: MeshInstance3D in pieces_of(kind):
+			var mat: StandardMaterial3D = piece.material_override as StandardMaterial3D
+			if mat == null:
+				continue
+			mat.emission_enabled = on
+			mat.emission = color
+			mat.emission_energy_multiplier = energy
+
+
+func is_eyes_glowing() -> bool:
+	return _glowing
 
 
 ## The mouth shows it cannot be hurt now (the hit's flash) or not.

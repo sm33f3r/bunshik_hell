@@ -5,6 +5,8 @@
 ; Task 3c-iii-b1, changed in b2b-3: the cast-iron lid of the arena (placeholder label in English). It is the pan's COVER until the boss emerges, so it is 62 cm across 🟡 (the pan is 60 cm 🔍 across; it was 30 cm
 ; in b1); its height (a flat disc with a knob) is 6 cm 🟡. It is an ordinary heavy object: pushed, it pins what is under it for pin_time_s like the others, then lies there solid. It is NOT a burner blocker (no drop
 ; platform: it falls on the counter). No 나트륨 cost 🟡.
+; Task 3d-2b: the lid is SOLID and standable wherever it lies on the counter (no special needed first), so he can no longer walk into it: use_range_m 3.0 -> 6.4 🟡 (half its 10.8 m width, 5.4 m, and a metre
+; more) lets him push it from beside it or from on top. Pushing it still pins what is under it and it stays solid.
 
 [resource]
 script = ExtResource("1_def")
@@ -17,6 +19,6 @@ pin_points = 0
 width_cm = 62.0
 height_cm = 6.0
 shape = "lid"
-use_range_m = 3.0
+use_range_m = 6.4
 fall_gravity = 20.0
 tint = Color(0.16, 0.16, 0.18, 1)
