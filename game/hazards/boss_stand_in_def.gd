@@ -5,6 +5,7 @@ extends Resource
 ## Data: data/arena/boss_stand_in.tres. Pieces: hazards/boss_stand_in.gd (the mass), hazards/boss_defeated.gd (crust, spill, zone), cutscenes/placeholder_card.gd (the card).
 
 const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
+const AttackDefScript := preload("res://hazards/boss_attack_def.gd")
 
 @export_group("Cutscenes (swappable by id)")
 ## The emerge: its duration is the whole placeholder (the heave first, then the rise); its label shows during it.
@@ -137,6 +138,17 @@ const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
 @export var air_roll_curl: float = 0.6
 @export var air_roll_squash: float = 0.5
 @export var air_roll_squash_s: float = 0.2
+
+@export_group("Its attacks (task 3d-2a)")
+## The attacks the scheduler (boss_attacks.gd) picks from: one BossAttackDef each (3d-2b and Phase 2 add to the list). It starts `attack_first_delay_s` after the emerge ends (or after the start or
+## a respawn when there is no emerge); between attacks it idles a seeded draw of `attack_idle_min_s`..`attack_idle_max_s`; no attack runs more than `attack_max_in_a_row` times running.
+@export var attacks: Array[AttackDefScript] = []
+@export var attack_first_delay_s: float = 2.0
+@export var attack_idle_min_s: float = 1.5
+@export var attack_idle_max_s: float = 2.5
+@export var attack_max_in_a_row: int = 2
+## The scheduler's seed (added to the run's seed).
+@export var attack_seed: int = 31
 
 @export_group("Colours")
 @export var mouth_color: Color = Color(0.20, 0.03, 0.03, 1)

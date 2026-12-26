@@ -1,0 +1,297 @@
+extends Node
+## The boss's attack scheduler (task 3d-2a; data: BossStandInDef "Its attacks", one BossAttackDef per attack). It knows no attack by name: it picks a def from the boss's list and walks its runner
+## (a child node, `def.runner`) through idle -> telegraph -> active -> recovery -> idle, one at a time.
+## - Idle gap: `idle_min_s`..`idle_max_s` (a seeded draw). The first attack comes `first_delay_s` after `arm()` (the emerge's end, or the start of a life where the emerge does not play).
+## - The pick: weighted among the attacks usable at his distance from the pan; never the same attack more than `max_in_a_row` times running. Nothing usable: it waits and looks again.
+## - Inside the boss no new attack starts and a running one is cancelled (its runner freed: no noodles, no waves); the gap restarts when he comes out.
+## - Stops for good when the boss is beaten. His death cancels everything (the arena is built anew with the next life, and with it this node: the wait starts over).
+## - Each attack can hurt him at most once (`hurt_player`); his i-frames and the roll's apply (Ddeok.hurt refuses). Frozen with the game: it runs on physics frames and `set_enabled(false)` holds it.
+## Debug: GameState.debug_boss_passive (--boss-passive): no attacks. debug_boss_attack (--boss-attack=<id>): only that attack (the repeat rule is off).
+
+signal attack_started(id: String)
+signal attack_ended(id: String, completed: bool)
+
+enum Phase { IDLE, TELEGRAPH, ACTIVE, RECOVERY, STOPPED }
+
+const AttackDefScript := preload("res://hazards/boss_attack_def.gd")
+const ArenaDefScript := preload("res://hazards/arena_def.gd")
+const BossDefScript := preload("res://hazards/boss_stand_in_def.gd")
+const BossScript := preload("res://hazards/boss_stand_in.gd")
+const InsideScript := preload("res://hazards/boss_inside.gd")
+const RunnerScript := preload("res://hazards/boss_attack_runner.gd")
+const ContextScript := preload("res://hazards/boss_attack_context.gd")
+
+var enabled: bool = true
+var phase: Phase = Phase.IDLE
+## It counts down to the first attack only once armed.
+var armed: bool = false
+## The seconds left of the idle gap, and the seconds the phase has run.
+var idle_left: float = 0.0
+var phase_t: float = 0.0
+## The attack running (null when idle) and its runner.
+var current: AttackDefScript = null
+## The ids of the attacks that have run, in order.
+var history: PackedStringArray = PackedStringArray()
+## Debug.
+var passive: bool = false
+var only_id: String = ""
+
+var _def: BossDefScript
+var _ctx: ContextScript
+var _inside: InsideScript
+var _game_state: Object = null
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _runner: RunnerScript = null
+var _hurt_this_attack: bool = false
+var _was_inside: bool = false
+
+
+## Built with the fight. Returns false when the arena's parts are not there.
+func build(builder: Node, arena_def: ArenaDefScript, boss_def: BossDefScript, boss: BossScript, inside_node: InsideScript, cooking: Object, game_state: Object) -> bool:
+	_def = boss_def
+	_inside = inside_node
+	_game_state = game_state
+	if _def == null or boss == null or not builder.has_method("platform"):
+		return false
+	_ctx = ContextScript.new()
+	_ctx.arena = arena_def
+	_ctx.boss_def = boss_def
+	_ctx.boss = boss
+	_ctx.cooking = cooking
+	_ctx.wall_l = builder.call("platform", arena_def.pan_wall_left_id)
+	_ctx.wall_r = builder.call("platform", arena_def.pan_wall_right_id)
+	_ctx.cabinet_l = builder.call("platform", arena_def.wall_platform_ids[0])
+	_ctx.cabinet_r = builder.call("platform", arena_def.wall_platform_ids[1])
+	_ctx.stove = builder.call("platform", arena_def.stove_platform_id)
+	_ctx.counter = builder.call("platform", arena_def.counter_platform_id)
+	if _ctx.wall_l == null or _ctx.wall_r == null or _ctx.cabinet_l == null or _ctx.cabinet_r == null or _ctx.stove == null or _ctx.counter == null:
+		return false
+	for id: String in arena_def.standable_ids():
+		var surface: Object = builder.call("platform", id)
+		if surface != null:
+			_ctx.surfaces.append(surface)
+	_ctx.m = float(builder.get("m_per_cm"))
+	_ctx.depth = float(builder.get("depth_m"))
+	_ctx.player_fn = Callable(self, "_player")
+	_ctx.hurt_fn = Callable(self, "hurt_player")
+	_rng.seed = _def.attack_seed + (int(game_state.get("game_seed")) if game_state != null else 0)
+	if game_state != null:
+		passive = bool(game_state.get("debug_boss_passive"))
+		only_id = String(game_state.get("debug_boss_attack"))
+		if only_id != "" and not _ids().has(only_id):
+			push_warning("--boss-attack=%s: the boss has no such attack (%s)" % [only_id, ", ".join(_ids())])
+	add_to_group("boss_attacks")
+	return true
+
+
+func set_enabled(on: bool) -> void:
+	enabled = on
+
+
+## The first attack comes `first_delay_s` from now.
+func arm() -> void:
+	if armed or phase == Phase.STOPPED:
+		return
+	armed = true
+	idle_left = _def.attack_first_delay_s
+
+
+func _ids() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for def: AttackDefScript in _def.attacks:
+		out.append(def.id)
+	return out
+
+
+func phase_name() -> String:
+	return String(Phase.keys()[phase]).to_lower()
+
+
+func runner() -> RunnerScript:
+	return _runner
+
+
+func current_id() -> String:
+	return current.id if current != null else ""
+
+
+func _player() -> Node3D:
+	return get_tree().get_first_node_in_group("player") as Node3D if is_inside_tree() else null
+
+
+# --- The pick (static: the fast tests use it) --------------------------------------------------------------------
+
+## The attack to run next, or null: of `attacks`, those usable at `distance_m` (and equal to `only` when it is given), minus the one that has run `max_in_a_row` times in a row at the end of
+## `past` (the repeat rule does not apply to a forced `only`); a weighted draw by `rng`.
+static func pick(attacks: Array, rng: RandomNumberGenerator, past: PackedStringArray, distance_m: float, max_in_a_row: int, only: String = "") -> AttackDefScript:
+	var pool: Array[AttackDefScript] = []
+	var total: float = 0.0
+	for entry: Variant in attacks:
+		var def: AttackDefScript = entry as AttackDefScript
+		if def == null or not def.usable_at(distance_m):
+			continue
+		if only != "":
+			if def.id != only:
+				continue
+		elif _repeated(past, def.id, max_in_a_row):
+			continue
+		pool.append(def)
+		total += def.weight
+	if pool.is_empty():
+		return null
+	var roll: float = rng.randf() * total
+	for def: AttackDefScript in pool:
+		roll -= def.weight
+		if roll <= 0.0:
+			return def
+	return pool[pool.size() - 1]
+
+
+## `id` has been the last `max_in_a_row` attacks.
+static func _repeated(past: PackedStringArray, id: String, max_in_a_row: int) -> bool:
+	if max_in_a_row <= 0 or past.size() < max_in_a_row:
+		return false
+	for i: int in max_in_a_row:
+		if past[past.size() - 1 - i] != id:
+			return false
+	return true
+
+
+# --- Hurting him ---------------------------------------------------------------------------------------------
+
+## The runner's hit: his own rules decide (i-frames, a roll, held inside); a hit that lands is the attack's only one.
+func hurt_player(half_hearts: int, source_x: float) -> bool:
+	if _hurt_this_attack:
+		return false
+	var body: Node3D = _player()
+	if body == null or not body.has_method("hurt"):
+		return false
+	var landed: bool = bool(body.call("hurt", half_hearts, source_x))
+	if landed:
+		_hurt_this_attack = true
+	return landed
+
+
+# --- Each frame ----------------------------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if not enabled or _def == null or phase == Phase.STOPPED:
+		return
+	if _beaten():
+		stop()
+		return
+	var body: Node3D = _player()
+	if body == null:
+		return
+	if _dead(body) or _inside_now():
+		_pause_for_inside(body)
+		return
+	if _was_inside:
+		_was_inside = false
+		idle_left = _gap() # he came out: the gap starts over
+	if passive or not armed:
+		return
+	match phase:
+		Phase.IDLE:
+			_step_idle(body, delta)
+		Phase.TELEGRAPH:
+			phase_t += delta
+			_runner.step_telegraph(phase_t, delta)
+			if phase_t >= current.telegraph_s:
+				_enter(Phase.ACTIVE)
+				_runner.begin_active()
+		Phase.ACTIVE:
+			phase_t += delta
+			_runner.step_active(phase_t, delta)
+			if phase_t >= current.active_s and _runner.active_done():
+				_enter(Phase.RECOVERY)
+				_runner.begin_recovery()
+		Phase.RECOVERY:
+			phase_t += delta
+			_runner.step_recovery(phase_t, delta)
+			if phase_t >= current.recovery_s:
+				_finish(true)
+
+
+func _step_idle(body: Node3D, delta: float) -> void:
+	idle_left -= delta
+	if idle_left > 0.0:
+		return
+	var picked: AttackDefScript = pick(_def.attacks, _rng, history, _ctx.reach_distance(body.global_position.x), _def.attack_max_in_a_row, only_id)
+	if picked == null or picked.runner == null:
+		return # nothing can be used right now: it looks again next frame
+	current = picked
+	_hurt_this_attack = false
+	_runner = picked.runner.new() as RunnerScript
+	_runner.name = "Run_" + picked.id
+	add_child(_runner)
+	_runner.setup(picked, _ctx)
+	_enter(Phase.TELEGRAPH)
+	_runner.begin_telegraph()
+	attack_started.emit(picked.id)
+
+
+func _enter(next: Phase) -> void:
+	phase = next
+	phase_t = 0.0
+
+
+## He is inside the boss (or dead): a running attack is cancelled, and the gap starts again when he is out.
+func _pause_for_inside(body: Node3D) -> void:
+	if phase != Phase.IDLE:
+		_finish(false)
+	if _dead(body):
+		return
+	_was_inside = true
+
+
+## The attack is over (done, or cancelled): its runner goes, nothing of it is left.
+func _finish(completed: bool) -> void:
+	var id: String = current.id if current != null else ""
+	if _runner != null:
+		_runner.cancel()
+		remove_child(_runner)
+		_runner.free()
+		_runner = null
+	if completed and id != "":
+		history.append(id)
+	current = null
+	phase = Phase.IDLE
+	phase_t = 0.0
+	idle_left = _gap()
+	if id != "":
+		attack_ended.emit(id, completed)
+
+
+## Stops for good (the boss is beaten): whatever runs is cancelled.
+func stop() -> void:
+	if phase != Phase.IDLE:
+		_finish(false)
+	phase = Phase.STOPPED
+
+
+## Cancels what runs and goes back to idle (a death).
+func cancel_all() -> void:
+	if phase != Phase.IDLE and phase != Phase.STOPPED:
+		_finish(false)
+
+
+func _gap() -> float:
+	return _rng.randf_range(_def.attack_idle_min_s, maxf(_def.attack_idle_max_s, _def.attack_idle_min_s))
+
+
+func _beaten() -> bool:
+	return _game_state != null and bool(_game_state.get("boss_defeated"))
+
+
+func _inside_now() -> bool:
+	return is_instance_valid(_inside) and _inside.inside
+
+
+func _dead(body: Node3D) -> bool:
+	return String(body.call("state_name")) == "dead"
+
+
+func _exit_tree() -> void:
+	if _runner != null and is_instance_valid(_runner):
+		_runner.cancel()

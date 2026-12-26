@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://hazards/boss_stand_in_def.gd" id="1_def"]
 [ext_resource type="Resource" path="res://data/cutscenes/boss_emerge.tres" id="2_emerge"]
 [ext_resource type="Resource" path="res://data/cutscenes/delivery.tres" id="3_delivery"]
+[ext_resource type="Resource" path="res://data/arena/attacks/noodle_lash.tres" id="4_lash"]
+[ext_resource type="Resource" path="res://data/arena/attacks/boil_over.tres" id="5_wave"]
+[ext_resource type="Script" path="res://hazards/boss_attack_def.gd" id="6_attack"]
 
 ; Task 3c-iii-b2b-2: the boss's gray-box stand-in and its placeholder cutscenes (hazards/boss_stand_in_def.gd explains every field). Real sizes (real cm x 17.45 game m per real m):
 ; strand 20 x 0.2 cm, rice cake 5 x 1.5 cm, egg half 4 x 5.5 cm (2 cm deep), yolk 2.2 x 2.6 cm. Everything else is a guess until a playtest: the mass rises 45 cm over the pan's rim.
@@ -22,3 +25,11 @@ exit_gap_m = 0.3
 exit_deadzone = 0.3
 exit_rolls = true
 body_half_width_m = 0.48
+
+; Task 3d-2a (all 🟡): the attacks it picks from and the scheduler's timing: the first attack 2.0 s after the emerge, 1.5 to 2.5 s between attacks (seeded), never one attack three times running.
+attacks = Array[ExtResource("6_attack")]([ExtResource("4_lash"), ExtResource("5_wave")])
+attack_first_delay_s = 2.0
+attack_idle_min_s = 1.5
+attack_idle_max_s = 2.5
+attack_max_in_a_row = 2
+attack_seed = 31

@@ -1,0 +1,32 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/boss_lash_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/boss_lash.gd" id="2_run"]
+
+; Task 3d-2a: the noodle lash (Boss Sheet 3.2). Every number is 🟡 until a playtest; 🔍 marks a real size (real cm x 17.45 game m per real m).
+; Used only with him within 9 m of the pan's outer wall, either side. Telegraph 0.7 s (the bundle rises and coils back, a puff of steam; his x is locked as it ends), whips down in 0.15 s,
+; hit width 1.5 m (8.6 real cm 🔍), 1 heart (2 half-hearts); it lies there harmless 0.4 s (lie_s) and slides back (the rest of recovery_s, 0.3 s).
+
+[resource]
+script = ExtResource("1_def")
+id = "noodle_lash"
+telegraph_s = 0.7
+active_s = 0.15
+recovery_s = 0.7
+damage = 2
+range_m = 9.0
+weight = 1.0
+runner = ExtResource("2_run")
+hit_width_m = 1.5
+hit_height_m = 0.7
+lie_s = 0.4
+strand_count = 9
+strand_diameter_cm = 0.8
+segments = 14
+wiggle_m = 0.35
+depth_spread_frac = 0.25
+origin_frac = 0.35
+coil_rise_m = 4.0
+coil_back_m = 3.0
+puff_radius_m = 0.9
+puff_color = Color(1, 1, 1, 0.55)

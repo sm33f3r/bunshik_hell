@@ -8,6 +8,8 @@ extends RefCounted
 ## e.g. godot --path game -- --start-at=kitchen_front_start --screenshot=user://shot.png
 ##   --boss-defeated                     the boss counts as beaten from the start (GameState.boss_defeated)
 ##   --boss-teeth=N                      the boss fight starts with N teeth (1..24) instead of 24 (GameState.debug_boss_teeth)
+##   --boss-passive                      the boss makes no attacks (GameState.debug_boss_passive)
+##   --boss-attack=<id>                  the boss makes only that attack, e.g. noodle_lash or boil_over (GameState.debug_boss_attack)
 ##   --play-emerge                       the boss's emerge placeholder plays once in the arena, also from a debug start
 ## They act once per run: loading the map again later (debug key 0) does not start over.
 
@@ -23,9 +25,12 @@ const SCREENSHOT_WAIT_FRAMES: int = 30
 const BOSS_DEFEATED_ARG: String = "--boss-defeated"
 const PLAY_EMERGE_ARG: String = "--play-emerge"
 const BOSS_TEETH_PREFIX: String = "--boss-teeth="
+const BOSS_PASSIVE_ARG: String = "--boss-passive"
+const BOSS_ATTACK_PREFIX: String = "--boss-attack="
 
 static var _taken: bool = false
 static var _flags_taken: bool = false
+static var _attack_flags_taken: bool = false
 
 
 ## Every id --start-at accepts, in the layout's order.
@@ -94,6 +99,33 @@ static func take_flags() -> Dictionary:
 		return {"boss_defeated": false, "play_emerge": false, "boss_teeth": -1}
 	_flags_taken = true
 	return flags(OS.get_cmdline_user_args(), OS.is_debug_build())
+
+
+## {"boss_passive", "boss_attack"} from the user arguments (false and "" in a release build or when not given).
+static func attack_flags(args: PackedStringArray, debug_build: bool) -> Dictionary:
+	var out: Dictionary = {"boss_passive": false, "boss_attack": ""}
+	if not debug_build:
+		return out
+	out["boss_passive"] = args.has(BOSS_PASSIVE_ARG)
+	for arg: String in args:
+		if arg.begins_with(BOSS_ATTACK_PREFIX):
+			out["boss_attack"] = arg.trim_prefix(BOSS_ATTACK_PREFIX)
+	return out
+
+
+## The attack flags of this run, once: later calls get none.
+static func take_attack_flags() -> Dictionary:
+	if _attack_flags_taken:
+		return {"boss_passive": false, "boss_attack": ""}
+	_attack_flags_taken = true
+	return attack_flags(OS.get_cmdline_user_args(), OS.is_debug_build())
+
+
+static func apply_attack_flags(state: GameStateScript, given: Dictionary) -> void:
+	if bool(given.get("boss_passive", false)):
+		state.debug_boss_passive = true
+	if String(given.get("boss_attack", "")) != "":
+		state.debug_boss_attack = String(given["boss_attack"])
 
 
 ## Sets the session-only state the flags ask for (after `apply`, which resets the state).

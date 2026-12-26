@@ -20,6 +20,7 @@ const DefeatedScript := preload("res://hazards/boss_defeated.gd")
 const CardScript := preload("res://cutscenes/placeholder_card.gd")
 const InsideScript := preload("res://hazards/boss_inside.gd")
 const FightScript := preload("res://hazards/boss_fight.gd")
+const AttacksScript := preload("res://hazards/boss_attacks.gd")
 
 ## A cutscene is asked for by its data id ("boss_emerge", "delivery"). A real cutscene listens for this and sets `placeholder_cutscenes` false.
 signal cutscene_requested(cutscene_id: String)
@@ -48,6 +49,7 @@ var _builder: Node = null
 var _boss: BossScript = null
 var _inside: InsideScript = null
 var _fight: FightScript = null
+var _attacks: AttacksScript = null
 var _lid: Node3D = null
 ## The lid is the pan's cover (solid on it, or on its way off it) and has not yet arrived on the counter.
 var _lid_covering: bool = false
@@ -126,6 +128,8 @@ func set_enabled(on: bool) -> void:
 		_inside.set_enabled(on)
 	if _fight != null:
 		_fight.set_enabled(on)
+	if _attacks != null:
+		_attacks.set_enabled(on)
 	if _card != null:
 		_card.set_physics_process(on)
 
@@ -149,6 +153,11 @@ func boss() -> BossScript:
 
 func defeated() -> DefeatedScript:
 	return _defeated
+
+
+## The attack scheduler (null before the stand-in has risen).
+func attacks() -> AttacksScript:
+	return _attacks
 
 
 ## The fight's core (null before the stand-in has risen; it stays after the boss is beaten, with the loose teeth).
@@ -182,10 +191,12 @@ func _build_boss() -> void:
 	if not _is_defeated() and _game_state != null and _game_state.boss_emerge_played:
 		_make_stand_in()
 		_boss.set_rise(1.0)
+		_arm_attacks() # the emerge has played already: its wait starts with the life
 
 
 func _clear_boss() -> void:
 	_free_inside()
+	_free_attacks()
 	if _fight != null:
 		_fight.queue_free()
 		_fight = null
@@ -222,6 +233,27 @@ func _make_stand_in() -> void:
 	if not _fight.build(_builder, def, def.boss, _boss, _inside, _game_state):
 		_fight.queue_free()
 		_fight = null
+		return
+	_attacks = AttacksScript.new()
+	_attacks.name = "Attacks"
+	_attacks.enabled = enabled
+	add_child(_attacks)
+	if not _attacks.build(_builder, def, def.boss, _boss, _inside, _cooking, _game_state):
+		_attacks.queue_free()
+		_attacks = null
+
+
+func _free_attacks() -> void:
+	if _attacks != null:
+		_attacks.cancel_all()
+		_attacks.queue_free()
+		_attacks = null
+
+
+## The wait before the first attack starts (the emerge has ended, or there is none in this life).
+func _arm_attacks() -> void:
+	if _attacks != null:
+		_attacks.arm()
 
 
 func _free_inside() -> void:
@@ -408,6 +440,7 @@ func _finish_emerge() -> void:
 	_end_lid()
 	if _cooking != null:
 		_cooking.set_agitation(0.0)
+	_arm_attacks()
 	_show_label(false)
 	_release_camera()
 	_unlock_player()

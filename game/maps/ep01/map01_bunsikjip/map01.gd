@@ -116,6 +116,7 @@ func _ready() -> void:
 		DebugStartScript.apply(game_state, flow, debug["id"])
 		game_state.current_map = MAP_ID
 	DebugStartScript.apply_flags(game_state, DebugStartScript.take_flags()) # --boss-defeated / --play-emerge (debug builds)
+	DebugStartScript.apply_attack_flags(game_state, DebugStartScript.take_attack_flags()) # --boss-passive / --boss-attack=<id> (debug builds)
 	director.begin()
 	if director.state == DirectorScript.State.COMPLETE:
 		# Loaded after the prologue was done: no stabbing, the way on is open.

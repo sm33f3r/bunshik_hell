@@ -35,6 +35,9 @@ var _mouth: MeshInstance3D = null
 var _yolks: Array[MeshInstance3D] = []
 var _yolk_home: Array[Vector3] = []
 var _flashing: bool = false
+## The mass swells (the boil-over's telegraph): a picture only, the block is as it was. 0 = its size.
+var _swell: float = 0.0
+var _base_scale: Vector2 = Vector2.ONE
 var _surfaces: Array[Dictionary] = [] # {"c": Vector3, "r": Vector3} in the body's frame
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -217,13 +220,29 @@ func set_rise(u: float) -> void:
 		return
 	var s: float = rise * rise * (3.0 - 2.0 * rise)
 	var sag: float = 0.02 * sin(rise * TAU * 3.0) * (1.0 - rise)
-	_body.scale = Vector3(lerpf(def.rise_start_width, 1.0, s) + sag, lerpf(def.rise_start_height, 1.0, s), 1.0)
+	_base_scale = Vector2(lerpf(def.rise_start_width, 1.0, s) + sag, lerpf(def.rise_start_height, 1.0, s))
+	_apply_scale()
 	_body.visible = rise > 0.0
-	var h: float = maxf(_height * _body.scale.y, 0.02)
+	var h: float = maxf(_height * _base_scale.y, 0.02)
 	_shape.size = Vector3(_inner_width, h, _depth)
 	_solid.position = Vector3(_centre_x, _base_y + h * 0.5, 0.0)
 	_solid.collision_layer = Layers.WORLD if rise > 0.0 else 0
 	_focus.position = Vector3(_centre_x, _base_y + _height * 0.5, 0.0)
+
+
+## The mass swells by this fraction of its height (and half as much of its width) over the pan's rim: the picture only. 0 puts it back.
+func set_swell(fraction: float) -> void:
+	_swell = maxf(fraction, 0.0)
+	_apply_scale()
+
+
+func swell() -> float:
+	return _swell
+
+
+func _apply_scale() -> void:
+	if _body != null:
+		_body.scale = Vector3(_base_scale.x * (1.0 + _swell * 0.5), _base_scale.y * (1.0 + _swell), 1.0)
 
 
 # --- Building ---------------------------------------------------------------------------------------------

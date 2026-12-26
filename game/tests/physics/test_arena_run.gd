@@ -74,6 +74,7 @@ func open_at(start_id: String, real_run: bool = false, defeated: bool = false, e
 	await open_map()
 	DebugStartScript.apply(gs, flow, start_id)
 	gs.set("game_seed", SEED)
+	DebugStartScript.apply_attack_flags(gs, {"boss_passive": true}) # (task 3d-2a) these tests are not about the boss's attacks: --boss-passive; physics/test_boss_attacks_run.gd runs them
 	if defeated:
 		DebugStartScript.apply_flags(gs, {"boss_defeated": true}) # what --boss-defeated does after the start
 	if play_emerge:
