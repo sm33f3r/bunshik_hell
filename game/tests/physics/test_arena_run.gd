@@ -1228,8 +1228,8 @@ func on_near_rim() -> bool:
 	return await hop_route(["arena_pan_wall_l"], 1800, 0.1)
 
 
-## Real input: the jump button tapped, then (after `wait` frames) the roll button: a hop inside or beside the mass, and the slam out of it.
-func hop_and_slam(wait: int = 8) -> void:
+## Real input: the jump button tapped, then (after `wait` frames) the roll button: a hop, and the roll in the air.
+func hop_and_air_roll(wait: int = 8) -> void:
 	await tap("jump")
 	await frames(wait)
 	await tap("roll")
@@ -1276,24 +1276,103 @@ func test_a_roll_from_the_rim_knocks_one_tooth_loose_and_takes_him_inside_a_seco
 	check_eq(hearts(), 14, "unhurt")
 
 
-func test_a_slam_inside_after_the_invulnerable_moment_knocks_another_loose_and_one_inside_it_knocks_nothing() -> void:
+func test_a_mid_air_roll_inside_after_the_invulnerable_moment_knocks_another_loose_and_one_inside_it_knocks_nothing() -> void:
 	await open_risen()
 	check(await on_near_rim(), "on the near rim: " + describe())
 	await roll_toward(1.0)
 	check(await until(is_inside, 60), "inside: " + describe())
 	check_eq(teeth_left(), 23, "23 after the roll in")
-	# A hop and a slam straight away (inside the 0.6 s): nothing.
+	# A hop and a mid-air roll straight away (inside the 0.6 s): nothing.
 	var frame: int = Engine.get_physics_frames()
-	await hop_and_slam(6)
-	check(await until(func() -> bool: return not inside_node().get("airborne"), 90), "he lands from the slam: " + describe())
-	check(float(Engine.get_physics_frames() - frame) / 60.0 < 0.6, "(all inside 0.6 s of the roll in)")
-	check_eq(teeth_left(), 23, "a slam in the invulnerable moment does nothing")
-	check(is_inside(), "he is still inside (a slam is not the roll)")
-	# After it: the slam knocks the next one.
+	await hop_and_air_roll(4)
+	check(await until(func() -> bool: return float(inside_node().get("squash_left")) > 0.0, 60), "the roll reaches the teeth: " + describe())
+	check(float(Engine.get_physics_frames() - frame) / 60.0 < 0.6, "(inside 0.6 s of the roll in)")
+	check(await until(func() -> bool: return not inside_node().get("airborne"), 90), "he lands: " + describe())
+	check_eq(teeth_left(), 23, "a mid-air roll in the invulnerable moment does nothing")
+	check(is_inside(), "he is still inside (a mid-air roll is not the ground roll)")
+	# After it: the mid-air roll knocks the next one.
 	check(await until(func() -> bool: return not fight_node().call("is_invulnerable"), 60), "the mouth is vulnerable again")
-	await hop_and_slam(6)
-	check(await until(func() -> bool: return teeth_left() == 22, 90), "a slam inside after 0.6 s: 22 teeth: " + str(teeth_left()))
+	await hop_and_air_roll(4)
+	check(await until(func() -> bool: return teeth_left() == 22, 90), "a mid-air roll after 0.6 s: 22 teeth: " + str(teeth_left()))
 	check(await until(func() -> bool: return loose_count() == 2 and fight_node().call("flying_teeth") == 0, 120), "two teeth lie out")
+	check(is_inside(), "still inside")
+	check_eq(hearts(), 14, "unhurt")
+
+
+func test_the_mid_air_roll_tumbles_fast_toward_the_teeth_and_squashes_on_impact() -> void:
+	await open_risen()
+	check(await on_near_rim(), "on the near rim: " + describe())
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "inside: " + describe())
+	check(await until(func() -> bool: return not fight_node().call("is_invulnerable"), 60), "vulnerable")
+	var ghost: MeshInstance3D = fight_node().call("ghost")
+	var base_z: float = player.global_position.z
+	var base_scale: Vector3 = ghost.scale
+	await tap("jump")
+	await frames(8)
+	await tap("roll")
+	await frames(6)
+	check(inside_node().get("air_rolling"), "rolling in the air")
+	check(absf(ghost.rotation.x) > 0.5, "tumbling about the sideways axis (%.2f rad)" % ghost.rotation.x)
+	check(ghost.global_position.z > base_z + 0.05, "driven toward the teeth, the front (z +%.2f)" % (ghost.global_position.z - base_z))
+	check(ghost.scale.y < base_scale.y * 0.9, "curled into a ball")
+	check(ghost.get_child(0).visible, "with its mark showing")
+	check(await until(func() -> bool: return inside_node().get("squash_left") > 0.0, 60), "the impact comes: " + describe())
+	await frames(1)
+	check(ghost.scale.y < base_scale.y * 0.9 and ghost.scale.x > base_scale.x * 1.1, "squashed flat and wide on impact: %s over %s" % [ghost.scale, base_scale])
+	check(await until(func() -> bool: return inside_node().get("squash_left") <= 0.0, 60), "and it eases back")
+	check(await until(func() -> bool: return not inside_node().get("airborne"), 90), "he lands")
+	await frames(2)
+	check(absf(ghost.rotation.x) < 0.001 and absf(ghost.scale.y - base_scale.y) < 0.02, "and stands as before")
+
+
+func test_a_stomp_or_a_slam_inside_the_boss_does_nothing_and_a_ground_roll_still_takes_him_out() -> void:
+	await open_risen()
+	check(await on_near_rim(), "on the near rim: " + describe())
+	await roll_toward(1.0)
+	check(await until(is_inside, 60), "inside: " + describe())
+	check(not inside_node().has_signal("slammed"), "there is no slam inside")
+	# A stomp: a hop, then down in the air.
+	await tap("jump")
+	await frames(8)
+	await tap("look_down")
+	check(String(player.call("state_name")) != "stomp", "no stomp state inside")
+	check(await until(func() -> bool: return not inside_node().get("airborne"), 90), "he lands: " + describe())
+	check_eq(teeth_left(), 23, "a stomp inside does nothing")
+	check(is_inside(), "still inside")
+	# Neither does the plain hop, nor does the roll become a slam: no dive, no slam state.
+	await tap("jump")
+	await frames(8)
+	await tap("roll")
+	var slammed_state: bool = false
+	for i: int in 40:
+		await frames(1)
+		if String(player.call("state_name")) == "slam":
+			slammed_state = true
+	check(not slammed_state, "the roll in the air is not a slam inside")
+	# The ground roll takes him out.
+	check(is_inside(), "still inside before the ground roll")
+	await tap("roll")
+	check(await until(func() -> bool: return not is_inside(), 30), "a roll on the ground still takes him out: " + describe())
+	check_eq(hearts(), 14, "unhurt")
+
+
+func test_outside_the_boss_the_roll_in_the_air_is_still_the_slam() -> void:
+	await open_risen()
+	check_eq(teeth_left(), 24, "24 teeth")
+	var slams: Array[int] = [0]
+	player.connect("slammed", func() -> void: slams[0] += 1)
+	await tap("jump")
+	await frames(10)
+	await tap("roll")
+	var seen_slam: bool = false
+	for i: int in 60:
+		await frames(1)
+		if String(player.call("state_name")) == "slam" or slams[0] > 0:
+			seen_slam = true
+	check(seen_slam, "the roll in the air slams, as everywhere else: " + describe())
+	check(not inside_node().get("air_rolling") and not is_inside(), "and is no mid-air roll")
+	check_eq(teeth_left(), 24, "nowhere near the mouth: no tooth")
 	check_eq(hearts(), 14, "unhurt")
 
 

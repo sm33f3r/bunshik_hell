@@ -1,7 +1,7 @@
 extends Node3D
 ## The cheese-rabokki boss's fight core (task 3d-1; data: BossStandInDef, "The mouth", "The eyes follow him", "Being absorbed"). No attacks yet. It owns the boss's health, which is the number of captive
 ## rice-cake teeth left in the mouth (the stand-in draws them; there is no health bar), and the three things around it:
-## - Hits. A ROLL from a pan rim into the mass takes him inside (BossInside) and knocks one tooth loose in the same action; a SLAM beside the mass's face (from outside) or a slam inside knocks one
+## - Hits. A ROLL from a pan rim into the mass takes him inside (BossInside) and knocks one tooth loose in the same action; a SLAM beside the mass's face (from outside) or the mid-air roll inside knocks one
 ##   loose. Stomping and plain contact do nothing. After a hit the mouth cannot be hurt for `hit_invulnerable_s` and flashes. A tooth that is out flies in a lob to the counter or the range's top, on
 ##   the side he hit from, and lies there (not solid). At 0 teeth GameState.boss_defeated is set; KitchenArena swaps in the defeated picture (no cutscene here).
 ## - The eyes: both yolks shift toward him (toward the spot inside the pan while he is inside).
@@ -45,6 +45,7 @@ var _flying: Array[Dictionary] = []
 var _landed: Array[MeshInstance3D] = []
 var _ghost: MeshInstance3D = null
 var _ghost_mat: StandardMaterial3D = null
+var _ghost_nub: MeshInstance3D = null
 var _player: Node3D = null
 var _killed: bool = false
 
@@ -79,7 +80,7 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: DefScript, boss: 
 	_build_ghost()
 	if _inside != null:
 		_inside.entered.connect(_on_entered)
-		_inside.slammed.connect(_on_slammed_inside)
+		_inside.air_rolled.connect(_on_air_rolled)
 	return true
 
 
@@ -113,7 +114,7 @@ func ghost() -> MeshInstance3D:
 
 # --- Hits ---------------------------------------------------------------------------------------------------
 
-## A hit on the mouth (`source`: "roll_in", "slam_inside", "slam"), from the side `from_side` (-1 = left, +1 = right). False when it does nothing (invulnerable, beaten, not risen, off).
+## A hit on the mouth (`source`: "roll_in", "air_roll", "slam"), from the side `from_side` (-1 = left, +1 = right). False when it does nothing (invulnerable, beaten, not risen, off).
 func hit(source: String, from_side: float) -> bool:
 	if not enabled or is_beaten() or invulnerable_left > 0.0 or teeth <= 0 or not is_instance_valid(_boss) or _boss.rise < 0.999:
 		return false
@@ -135,9 +136,10 @@ func _on_entered(side: float) -> void:
 	hit("roll_in", side)
 
 
-func _on_slammed_inside() -> void:
+## The mid-air roll inside reached the teeth (from behind).
+func _on_air_rolled() -> void:
 	if is_instance_valid(_inside):
-		hit("slam_inside", _inside.side)
+		hit("air_roll", _inside.side)
 
 
 ## A slam beside the mass's face from outside (he is on a rim, within reach of the face).
@@ -318,6 +320,19 @@ func _build_ghost() -> void:
 	_ghost_mat.albedo_color = def.ghost_color
 	_ghost.material_override = _ghost_mat
 	_ghost.visible = false
+	_ghost_nub = MeshInstance3D.new()
+	_ghost_nub.name = "Nub"
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.9, 0.35, 0.35)
+	_ghost_nub.mesh = box
+	_ghost_nub.position = Vector3(0.0, 0.9, 0.0)
+	var nub_mat: StandardMaterial3D = StandardMaterial3D.new()
+	nub_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	nub_mat.no_depth_test = true
+	nub_mat.albedo_color = Color(0.1, 0.1, 0.1, 1)
+	_ghost_nub.material_override = nub_mat
+	_ghost_nub.visible = false
+	_ghost.add_child(_ghost_nub)
 	add_child(_ghost)
 
 
@@ -334,6 +349,27 @@ func _update_ghost(show: bool) -> void:
 		var u: float = clampf(melt_t / maxf(def.absorb_melt_s, 0.01), 0.0, 1.0)
 		sink += def.melt_sink_m * u
 		scale_f = lerpf(1.0, def.melt_end_scale, u)
-	_ghost.global_position = _player.global_position + Vector3(0.0, -sink, 0.0)
-	_ghost.scale = Vector3(half_h * 1.2, half_h, half_h) * scale_f
+	var rolling: bool = is_instance_valid(_inside) and _inside.air_rolling
+	var progress: float = _inside.air_roll_progress() if is_instance_valid(_inside) else 0.0
+	var squash_u: float = 0.0
+	if is_instance_valid(_inside) and _inside.squash_left > 0.0:
+		squash_u = clampf(_inside.squash_left / maxf(def.air_roll_squash_s, 0.01), 0.0, 1.0)
+	var size: Vector3 = Vector3(half_h * 1.2, half_h, half_h) * scale_f
+	var at: Vector3 = _player.global_position + Vector3(0.0, -sink, 0.0)
+	if rolling:
+		# Curled into a ball, tumbling fast about the sideways axis toward the teeth (the front).
+		var ball: float = half_h * def.air_roll_curl
+		size = Vector3(ball, ball, ball) * scale_f
+		at.z += def.air_roll_reach_m * progress
+		_ghost.rotation = Vector3(def.air_roll_spin_rad_s * _inside.air_roll_t, 0.0, 0.0)
+	else:
+		_ghost.rotation = Vector3.ZERO
+		if squash_u > 0.0:
+			# The impact: flat and wide, easing back.
+			size = Vector3(size.x * (1.0 + def.air_roll_squash * squash_u), size.y * (1.0 - def.air_roll_squash * squash_u), size.z * (1.0 + def.air_roll_squash * squash_u))
+			at.z += def.air_roll_reach_m
+	_ghost.global_position = at
+	_ghost.scale = size
+	if _ghost_nub != null:
+		_ghost_nub.visible = rolling # the mark that makes the tumble readable
 	_ghost_mat.albedo_color = def.ghost_color.lerp(def.absorb_tint, absorb)

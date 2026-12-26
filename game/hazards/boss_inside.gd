@@ -6,10 +6,11 @@ extends Node
 ## boss to the spare burner, the shelf and the tin. Nothing is built here but the rule: the mass is BossStandIn's, the arena (KitchenArena) makes this node with the stand-in and frees it with it.
 ## Death inside: he is put out on the side he came in (the dead cannot be held), his body is shown, his death runs its course and the new life builds the arena anew (never inside).
 
-## Task 3d-1: inside he can also hop (jump) and slam (the roll input in the air, as everywhere); the slam landing is `slammed`.
+## Task 3d-1b: inside he can also hop (jump), and the roll input in the air is a MID-AIR ROLL (only inside the boss, nowhere else): a fast curled tumble toward the teeth, which he hits from
+## behind when it ends (`air_rolled`). There is no slam and no stomp inside. Its numbers are BossStandInDef's "The mid-air roll".
 signal entered(side: float)
 signal left(side: float)
-signal slammed
+signal air_rolled
 
 const DefScript := preload("res://hazards/boss_stand_in_def.gd")
 const ArenaDefScript := preload("res://hazards/arena_def.gd")
@@ -24,9 +25,11 @@ var side: float = -1.0
 ## The fight has him: absorbed, melting. No input does anything, and when he dies he stays hidden until the next life (BossFight sets both).
 var locked: bool = false
 var hide_on_death: bool = false
-## Hopping inside (task 3d-1): in the air, and whether the roll made it a slam.
+## Hopping inside (task 3d-1): in the air. The mid-air roll (3d-1b): rolling, the seconds it has run, and the squash of its impact (seconds still to run).
 var airborne: bool = false
-var slamming: bool = false
+var air_rolling: bool = false
+var air_roll_t: float = 0.0
+var squash_left: float = 0.0
 
 var _arena: ArenaDefScript
 var _boss: BossScript
@@ -108,7 +111,8 @@ func _enter(body: Node3D, from_side: float) -> void:
 	side = from_side
 	locked = false
 	airborne = false
-	slamming = false
+	air_rolling = false
+	squash_left = 0.0
 	_enter_frame = Engine.get_physics_frames()
 	body.visible = false
 	_place(body, inside_spot(body))
@@ -126,9 +130,10 @@ func _step_inside(body: Node3D) -> void:
 			_place(body, _exit_point(body, side))
 		_finish(false)
 		return
+	var delta: float = get_physics_process_delta_time()
+	squash_left = maxf(squash_left - delta, 0.0)
 	if locked:
 		return
-	var delta: float = get_physics_process_delta_time()
 	var floor_at: Vector3 = inside_spot(body)
 	if airborne:
 		_hop(body, floor_at, delta)
@@ -140,8 +145,9 @@ func _step_inside(body: Node3D) -> void:
 	if not GameplayInputScript.just_pressed(&"roll"):
 		return
 	if airborne:
-		if not slamming and _has_slam(body):
-			slamming = true # the roll input in the air is the slam
+		if not air_rolling and _has_roll(body):
+			air_rolling = true # the roll input in the air is the mid-air roll
+			air_roll_t = 0.0
 		return
 	var out: float = side
 	var push: float = Input.get_axis(&"move_left", &"move_right")
@@ -157,31 +163,37 @@ func _step_inside(body: Node3D) -> void:
 	left.emit(out)
 
 
-## His hop inside the blob: the jump's speed and the world's gravity; a slam dives at the slam's speed and its landing is `slammed`.
+## His hop inside the blob: the jump's speed and the world's gravity. A mid-air roll drives him toward the teeth (the front, +z) over `air_roll_duration_s`, and its end is the impact (`air_rolled`);
+## landing first ends it the same way. The impact squashes him for `air_roll_squash_s`, and he is back at the pan's middle depth.
 func _hop(body: Node3D, floor_at: Vector3, delta: float) -> void:
 	var g: float = _tuning_value(body, "gravity", 30.0)
-	if slamming:
-		_vy = -_tuning_value(body, "slam_speed", 32.0)
-	else:
-		_vy -= g * delta
+	_vy -= g * delta
 	var at: Vector3 = body.global_position
 	at.y += _vy * delta
+	var impact: bool = false
+	if air_rolling:
+		air_roll_t += delta
+		impact = air_roll_t >= def.air_roll_duration_s
 	if at.y <= floor_at.y:
 		at.y = floor_at.y
 		airborne = false
 		_vy = 0.0
-		var was_slam: bool = slamming
-		slamming = false
-		_place(body, at)
-		if was_slam:
-			slammed.emit()
-		return
+		impact = impact or air_rolling
+	if impact:
+		air_rolling = false
+		squash_left = def.air_roll_squash_s
+		air_rolled.emit()
 	_place(body, at)
 
 
-func _has_slam(body: Node3D) -> bool:
+## 0..1: how far the mid-air roll has driven him toward the teeth (0 when he is not rolling).
+func air_roll_progress() -> float:
+	return clampf(air_roll_t / maxf(def.air_roll_duration_s, 0.01), 0.0, 1.0) if air_rolling else 0.0
+
+
+func _has_roll(body: Node3D) -> bool:
 	var state: Object = body.get("game_state") as Object
-	return state != null and bool(state.call("has_skill", "slam"))
+	return state != null and bool(state.call("has_skill", "roll"))
 
 
 func _tuning_value(body: Node3D, key: String, fallback: float) -> float:
@@ -213,7 +225,8 @@ func _finish(release_him: bool) -> void:
 		return
 	inside = false
 	airborne = false
-	slamming = false
+	air_rolling = false
+	squash_left = 0.0
 	if is_instance_valid(_body):
 		if hide_on_death:
 			_body.set_meta("boss_absorbed", true) # he stays out of sight until his next life (KitchenArena shows him again)

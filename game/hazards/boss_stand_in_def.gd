@@ -126,6 +126,18 @@ const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
 @export var ghost_color: Color = Color(1.0, 1.0, 1.0, 0.55)
 @export var absorb_tint: Color = Color(0.9, 0.05, 0.05, 0.8)
 
+@export_group("The mid-air roll inside (task 3d-1b)")
+## Inside the boss the roll input in the air (after a hop) is a mid-air roll, nowhere else. It drives him toward the teeth, the front of the mass (`air_roll_reach_m`, m), in
+## `air_roll_duration_s`; its end (or landing first) is the impact: one tooth knocked loose if the mouth is vulnerable. Gray box, drawn on his ghost: he curls into a ball (`air_roll_curl`,
+## a fraction of his size) and tumbles forward about the sideways axis at `air_roll_spin_rad_s` (radians per second, a few turns), then the impact squashes him flat by `air_roll_squash`
+## (0..1) for `air_roll_squash_s`. (The slam's front flip is one slow turn in the air, the stomp a plain drop: this is a fast ball.)
+@export var air_roll_duration_s: float = 0.3
+@export var air_roll_reach_m: float = 0.6
+@export var air_roll_spin_rad_s: float = 30.0
+@export var air_roll_curl: float = 0.6
+@export var air_roll_squash: float = 0.5
+@export var air_roll_squash_s: float = 0.2
+
 @export_group("Colours")
 @export var mouth_color: Color = Color(0.20, 0.03, 0.03, 1)
 @export var flash_color: Color = Color(1.0, 1.0, 1.0, 1)

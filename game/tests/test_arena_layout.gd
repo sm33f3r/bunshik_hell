@@ -1307,6 +1307,20 @@ func test_the_fight_values_are_all_in_data_and_no_korean() -> void:
 	check_eq(def.absorb_drain_mult, 2.0, "drained twice as fast")
 
 
+func test_the_mid_air_roll_values_are_in_data_and_the_inside_has_no_slam() -> void:
+	var def: BossDefScript = _boss_def()
+	for key: String in ["air_roll_duration_s", "air_roll_reach_m", "air_roll_spin_rad_s", "air_roll_curl", "air_roll_squash", "air_roll_squash_s"]:
+		check(def.get(key) != null and float(def.get(key)) > 0.0, "'%s' is a positive field of the data" % key)
+	check(def.air_roll_curl < 1.0 and def.air_roll_squash < 1.0, "a curl and a squash are fractions")
+	# Fast: many turns while it lasts (the slam's flip is one).
+	check(def.air_roll_spin_rad_s * def.air_roll_duration_s > TAU, "more than one full turn in the air")
+	var text: String = FileAccess.get_file_as_string("res://hazards/boss_inside.gd")
+	check(not text.contains("slam_speed") and not text.contains("signal slammed"), "inside the boss there is no slam")
+	var inside: Node = load("res://hazards/boss_inside.gd").new()
+	check(inside.has_signal("air_rolled") and not inside.has_signal("slammed"), "the signal is the mid-air roll's")
+	inside.free()
+
+
 func test_a_hit_knocks_one_tooth_out_then_the_mouth_is_invulnerable_for_06_s_and_the_tooth_lies_on_the_counter_or_range() -> void:
 	var builder: SectionBuilderScript = await _built_arena()
 	var piece: KitchenArenaScript = _bound_piece(builder, true)
