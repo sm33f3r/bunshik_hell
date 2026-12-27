@@ -1303,7 +1303,7 @@ func test_the_fight_values_are_all_in_data_and_no_korean() -> void:
 	for key: String in ["teeth_total", "teeth_per_hit", "hit_invulnerable_s", "launch_speed_m_s", "tooth_gravity_m_s2", "absorb_fill_s", "absorb_drain_mult", "absorb_melt_s", "yolk_shift_cm", "tooth_pitch_cm", "mouth_gap_cm"]:
 		check(def.get(key) != null, "'%s' is a field of the data" % key)
 	check_eq(def.hit_invulnerable_s, 0.6, "0.6 s of invulnerability")
-	check_eq(def.absorb_fill_s, 3.0, "3.0 s to be absorbed")
+	check_eq(def.absorb_fill_s, 5.0, "5.0 s to be absorbed (3.0 s before task 3d-2c)")
 	check_eq(def.absorb_drain_mult, 2.0, "drained twice as fast")
 
 
@@ -1426,7 +1426,7 @@ func test_a_new_life_starts_the_fight_over_24_teeth_nothing_loose_and_boss_teeth
 	check(not str(state.to_dict()).contains("teeth"), "it is never saved")
 
 
-func test_the_eyes_shift_toward_a_point_and_the_absorb_meter_fills_in_3_s_and_drains_twice_as_fast() -> void:
+func test_the_eyes_shift_toward_a_point_and_the_absorb_meter_fills_in_5_s_and_drains_twice_as_fast() -> void:
 	var builder: SectionBuilderScript = await _built_arena()
 	var piece: KitchenArenaScript = _bound_piece(builder, true)
 	var boss: BossScript = piece.boss()
@@ -1447,14 +1447,14 @@ func test_the_eyes_shift_toward_a_point_and_the_absorb_meter_fills_in_3_s_and_dr
 	check_eq(fight.absorb, 0.0, "nobody inside: 0")
 	var inside: Node = piece.inside()
 	inside.inside = true # (the real roll-in is in the physics suite)
-	fight._physics_process(1.5)
-	check(absf(fight.absorb - 0.5) < 0.001 and not fight.melting, "1.5 s inside: half full")
+	fight._physics_process(2.5)
+	check(absf(fight.absorb - 0.5) < 0.001 and not fight.melting, "2.5 s inside: half full (1.5 s before task 3d-2c's 5 s meter)")
 	inside.inside = false
 	fight._physics_process(0.5)
-	check(absf(fight.absorb - 0.0) < 0.2 and fight.absorb < 0.5, "out: it drains twice as fast (%.2f)" % fight.absorb)
-	fight._physics_process(0.5)
-	check_eq(fight.absorb, 0.0, "to 0 in 0.75 s from half")
+	check(absf(fight.absorb - 0.3) < 0.001, "out: it drains twice as fast: 0.4 a second, 0.3 left after 0.5 s (%.2f)" % fight.absorb)
+	fight._physics_process(0.8)
+	check_eq(fight.absorb, 0.0, "to 0 in 1.25 s from half")
 	inside.inside = true
-	fight._physics_process(3.0)
-	check(fight.absorb == 1.0 and fight.melting and inside.locked and inside.hide_on_death, "3 s inside: full, he melts, the roll is locked")
+	fight._physics_process(5.0)
+	check(fight.absorb == 1.0 and fight.melting and inside.locked and inside.hide_on_death, "5 s inside: full, he melts, the roll is locked")
 	inside.inside = false

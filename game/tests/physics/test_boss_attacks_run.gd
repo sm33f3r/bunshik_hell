@@ -506,10 +506,10 @@ func test_rolling_into_the_boss_during_a_lash_telegraph_cancels_it_and_the_gap_r
 	check(await until(func() -> bool: return not bool(arena().call("inside").get("inside")), 30), "he comes out")
 	out_at = Engine.get_physics_frames()
 	var left: float = float(atk().get("idle_left"))
-	check(left > 1.3 and left <= 2.5, "the gap starts over: %.2f s" % left)
+	check(left > 0.4 and left <= 1.0, "the gap starts over, short (task 3d-2c: 0.5 to 1.0 s after he comes out, not 1.5 to 2.5 s): %.2f s" % left)
 	check(await at_phase("telegraph", 400), "and then the next one comes")
 	var waited: float = float(Engine.get_physics_frames() - out_at) / 60.0
-	check(waited >= 1.4, "no sooner than the gap's 1.5 s (%.2f s)" % waited)
+	check(waited >= 0.4 and waited <= 1.1, "no sooner than 0.5 s and no later than 1.0 s (%.2f s; the full gap's 1.5 s before task 3d-2c)" % waited)
 
 
 func test_rolling_into_the_boss_during_a_wave_telegraph_calms_the_sauce_and_the_mass() -> void:

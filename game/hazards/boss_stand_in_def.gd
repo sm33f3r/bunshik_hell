@@ -118,13 +118,13 @@ const AttackDefScript := preload("res://hazards/boss_attack_def.gd")
 ## Inside the boss the absorb meter (0..1) fills in this many seconds and drains `absorb_drain_mult` times as fast once he is out. Full: he melts into the blob for `absorb_melt_s`, then dies.
 ## Gray box: he is drawn as a ghost through the mass that sinks `absorb_sink_m` (m) as the meter fills and goes from `ghost_color` to `absorb_tint` with it; the melt sinks and shrinks him
 ## (down to `melt_end_scale` of his size, `melt_sink_m` deeper).
-@export var absorb_fill_s: float = 3.0
+@export var absorb_fill_s: float = 5.0
 @export var absorb_drain_mult: float = 2.0
 @export var absorb_melt_s: float = 1.0
 @export var absorb_sink_m: float = 0.3
 @export var melt_sink_m: float = 0.3
 @export var melt_end_scale: float = 0.05
-@export var ghost_color: Color = Color(1.0, 1.0, 1.0, 0.55)
+@export var ghost_color: Color = Color(1.0, 1.0, 0.85, 0.95)
 @export var absorb_tint: Color = Color(0.9, 0.05, 0.05, 0.8)
 
 @export_group("The mid-air roll inside (task 3d-1b)")
@@ -138,6 +138,47 @@ const AttackDefScript := preload("res://hazards/boss_attack_def.gd")
 @export var air_roll_curl: float = 0.6
 @export var air_roll_squash: float = 0.5
 @export var air_roll_squash_s: float = 0.2
+
+@export_group("The attack inside (task 3d-2c)")
+## Jump then roll inside is the attack. A roll pressed on the ground waits `roll_window_s` for a jump: a jump pressed inside that window (or the roll after a jump, any time in the air) is the mid-air roll, and
+## with no jump the roll is the exit, at most `roll_window_s` later than the press. The mid-air roll knocks `air_roll_teeth` teeth loose (the last one if only one is left). The roll in that
+## lets him in knocks one tooth loose and its invulnerability (`hit_invulnerable_s`) does not stop the FIRST mid-air roll of the visit; after that every hit keeps the normal one.
+@export var roll_window_s: float = 0.15
+@export var air_roll_teeth: int = 2
+
+@export_group("Readable inside (task 3d-2c)")
+## While he is inside, the mass's core, strands and drapes on its front (toward the camera) are this opaque (1 = as outside); the teeth, the mouth and the eyes stay solid. His ghost is `ghost_color`,
+## drawn over `ghost_outline_color` in a hull `ghost_outline_scale` times his size. On a hit the teeth and the mass jolt for `jolt_s`: the mass `jolt_mass_cm` (real cm) up and down, the teeth
+## `jolt_teeth_cm` (real cm) forward and back, `jolt_hz` times a second, dying away.
+@export var inside_front_alpha: float = 0.3
+@export var ghost_outline_color: Color = Color(0.08, 0.02, 0.0, 1)
+@export var ghost_outline_scale: float = 1.18
+@export var jolt_s: float = 0.3
+@export var jolt_mass_cm: float = 2.5
+@export var jolt_teeth_cm: float = 1.2
+@export var jolt_hz: float = 16.0
+
+@export_group("The jump and roll hint (task 3d-2c)")
+## Until his first successful mid-air roll of the session the key or button of the jump, and then of the roll (what the device in use calls them: no words), floats `hint_height_m` over him.
+## `hint_font_size` and `hint_pixel_size` size its Label3D; `hint_color` is its colour.
+@export var hint_height_m: float = 1.6
+@export var hint_font_size: int = 96
+@export var hint_pixel_size: float = 0.012
+@export var hint_color: Color = Color(1.0, 1.0, 1.0, 1)
+
+@export_group("The clench (task 3d-2c)")
+## When he leaves the boss its mouth clenches for `clench_s`: the two rows of teeth close (`clench_close_s` to shut, each row moving `mouth_gap_cm / 2 + clench_bite_cm` toward the other), and a roll
+## into it from a rim bounces him off with `clench_bounce_m_s` (sideways away from the mass, up): no entry, no tooth, no harm. In its last `clench_wobble_s` the teeth wobble (`clench_wobble_cm` real
+## cm, `clench_wobble_hz` times a second) and then the mouth opens, and he can go in again. After he comes out the next attack starts `attack_after_exit_min_s`..`attack_after_exit_max_s` later.
+@export var clench_s: float = 4.0
+@export var clench_wobble_s: float = 0.5
+@export var clench_close_s: float = 0.12
+@export var clench_bite_cm: float = 0.4
+@export var clench_wobble_cm: float = 0.5
+@export var clench_wobble_hz: float = 22.0
+@export var clench_bounce_m_s: Vector2 = Vector2(1.5, 5.0)
+@export var attack_after_exit_min_s: float = 0.5
+@export var attack_after_exit_max_s: float = 1.0
 
 @export_group("Its attacks (task 3d-2a)")
 ## The attacks the scheduler (boss_attacks.gd) picks from: one BossAttackDef each (3d-2b and Phase 2 add to the list). It starts `attack_first_delay_s` after the emerge ends (or after the start or

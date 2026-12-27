@@ -36,3 +36,31 @@ attack_idle_min_s = 1.5
 attack_idle_max_s = 2.5
 attack_max_in_a_row = 2
 attack_seed = 31
+
+; Task 3d-2c (all 🟡 until a playtest): the attack inside. A mid-air roll knocks 2 teeth, a roll and a jump up to 0.15 s apart count as one, the meter fills in 5.0 s (drains 2x), the front of the mass turns see-through
+; and his ghost bright and outlined, a hit jolts the teeth and the mass, and when he leaves the mouth clenches for 4.0 s (a roll in bounces him off), with its last 0.5 s a wobble, and the next attack comes 0.5 to 1.0 s after.
+absorb_fill_s = 5.0
+absorb_drain_mult = 2.0
+ghost_color = Color(1, 1, 0.85, 0.95)
+roll_window_s = 0.15
+air_roll_teeth = 2
+inside_front_alpha = 0.3
+ghost_outline_color = Color(0.08, 0.02, 0, 1)
+ghost_outline_scale = 1.18
+jolt_s = 0.3
+jolt_mass_cm = 2.5
+jolt_teeth_cm = 1.2
+jolt_hz = 16.0
+hint_height_m = 1.6
+hint_font_size = 96
+hint_pixel_size = 0.012
+hint_color = Color(1, 1, 1, 1)
+clench_s = 4.0
+clench_wobble_s = 0.5
+clench_close_s = 0.12
+clench_bite_cm = 0.4
+clench_wobble_cm = 0.5
+clench_wobble_hz = 22.0
+clench_bounce_m_s = Vector2(1.5, 5)
+attack_after_exit_min_s = 0.5
+attack_after_exit_max_s = 1.0

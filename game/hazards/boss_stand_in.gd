@@ -36,6 +36,14 @@ var _yolks: Array[MeshInstance3D] = []
 var _yolk_home: Array[Vector3] = []
 var _flashing: bool = false
 var _glowing: bool = false
+## Task 3d-2c: the teeth's resting places, the clench (0 = open, 1 = shut) and whether it is closing, the wobble, the jolt (seconds still to run) and whether the front is see-through (he is inside).
+var _tooth_home: Array[Vector3] = []
+var _clenching: bool = false
+var _clench_u: float = 0.0
+var _wobbling: bool = false
+var _wobble_t: float = 0.0
+var _jolt_left: float = 0.0
+var _see_through: bool = false
 ## The mass swells (the boil-over's telegraph): a picture only, the block is as it was. 0 = its size.
 var _swell: float = 0.0
 var _base_scale: Vector2 = Vector2.ONE
@@ -213,6 +221,85 @@ func _flash_one(node: MeshInstance3D, on: bool) -> void:
 	mat.emission_enabled = on
 	mat.emission = def.flash_color
 	mat.emission_energy_multiplier = 1.0
+
+
+# --- Inside, the jolt and the clench (task 3d-2c) -----------------------------------------------------------
+
+## The mass's front (its core and its strands and drapes toward the camera) is see-through (`inside_front_alpha`) or as it was: he is inside. The teeth, the mouth and the eyes stay solid.
+func set_see_through(on: bool) -> void:
+	if on == _see_through or _body == null:
+		return
+	_see_through = on
+	for node: Node in _body.get_children():
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		if mesh == null or not mesh.has_meta("kind"):
+			continue
+		var kind: String = String(mesh.get_meta("kind"))
+		if kind != "core" and ((kind != "strand" and kind != "cheese") or mesh.position.z <= 0.0):
+			continue
+		var mat: StandardMaterial3D = mesh.material_override as StandardMaterial3D
+		if mat == null:
+			continue
+		var colour: Color = mat.albedo_color
+		colour.a = def.inside_front_alpha if on else 1.0
+		mat.albedo_color = colour
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED
+
+
+func is_see_through() -> bool:
+	return _see_through
+
+
+## The mass and the teeth jolt (a hit): a picture only.
+func jolt() -> void:
+	_jolt_left = def.jolt_s
+
+
+func is_jolting() -> bool:
+	return _jolt_left > 0.0
+
+
+## The mouth clenches (the two rows of teeth shut) or opens; `wobble` shakes the teeth meanwhile (the last moment before it opens).
+func set_clench(on: bool, wobble: bool = false) -> void:
+	_clenching = on
+	_wobbling = on and wobble
+
+
+func is_clenched() -> bool:
+	return _clenching
+
+
+func is_wobbling() -> bool:
+	return _wobbling
+
+
+## 0 = the rows are apart, 1 = shut.
+func clench_amount() -> float:
+	return _clench_u
+
+
+func _physics_process(delta: float) -> void:
+	if _body == null or not enabled:
+		return
+	var moving: bool = _jolt_left > 0.0 or _wobbling or absf(_clench_u - (1.0 if _clenching else 0.0)) > 0.0001
+	if not moving:
+		return
+	_clench_u = move_toward(_clench_u, 1.0 if _clenching else 0.0, delta / maxf(def.clench_close_s, 0.01))
+	_wobble_t += delta
+	var mass_y: float = 0.0
+	var teeth_z: float = 0.0
+	if _jolt_left > 0.0:
+		_jolt_left = maxf(_jolt_left - delta, 0.0)
+		var fade: float = _jolt_left / maxf(def.jolt_s, 0.01)
+		var wave: float = sin((def.jolt_s - _jolt_left) * def.jolt_hz * TAU) * fade
+		mass_y = wave * _cm(def.jolt_mass_cm)
+		teeth_z = wave * _cm(def.jolt_teeth_cm)
+	_body.position = Vector3(_centre_x, _base_y + mass_y, 0.0)
+	var close: float = _clench_u * (_cm(def.mouth_gap_cm) * 0.5 + _cm(def.clench_bite_cm))
+	var shake: float = sin(_wobble_t * def.clench_wobble_hz * TAU) * _cm(def.clench_wobble_cm) if _wobbling else 0.0
+	for i: int in _teeth.size():
+		var upper: bool = String(_teeth[i].get_meta("row")) == "upper"
+		_teeth[i].position = _tooth_home[i] + Vector3(shake, -close if upper else close, teeth_z)
 
 
 ## The yolks ease toward `target` (a world point: him, or the spot inside the pan while he is inside), each eye from where it is.
@@ -393,6 +480,7 @@ func _build_mouth() -> void:
 			tooth.position = Vector3(c.x + dx, y, _head_z(head, dx, y) - width * def.tooth_sink_frac)
 			_pieces.append(tooth)
 			_teeth.append(tooth)
+			_tooth_home.append(tooth.position)
 			_tooth_in.append(true)
 	# The order they come out in: scattered, the same every time.
 	for i: int in _teeth.size():

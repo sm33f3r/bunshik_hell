@@ -11,11 +11,17 @@ extends Node
 signal entered(side: float)
 signal left(side: float)
 signal air_rolled
+## Task 3d-2c: a roll into the clenched mouth bounced him off (the side of the rim he rolled from).
+signal bounced(side: float)
 
 const DefScript := preload("res://hazards/boss_stand_in_def.gd")
 const ArenaDefScript := preload("res://hazards/arena_def.gd")
 const BossScript := preload("res://hazards/boss_stand_in.gd")
 const GameplayInputScript := preload("res://systems/gameplay_input.gd")
+const ActionGlyphsScript := preload("res://systems/action_glyphs.gd")
+
+## Task 3d-2c: his first successful mid-air roll of the session (the process, not a life or a save) retires the jump-and-roll hint.
+static var attacked_this_session: bool = false
 
 var def: DefScript
 var enabled: bool = true
@@ -30,6 +36,13 @@ var airborne: bool = false
 var air_rolling: bool = false
 var air_roll_t: float = 0.0
 var squash_left: float = 0.0
+
+## The fight (BossFight sets it when it is built): the clench is its.
+var fight: Object = null
+## A roll pressed on the ground waits for a jump (def.roll_window_s): the seconds it still waits (< 0 = none) and the side it will take him out on.
+var _exit_wait: float = -1.0
+var _exit_side: float = -1.0
+var _hint: Label3D = null
 
 var _arena: ArenaDefScript
 var _boss: BossScript
@@ -100,6 +113,11 @@ func _watch(body: Node3D) -> void:
 	var feet: float = body.global_position.y - float(body.get("body_half_height"))
 	if absf(feet - float(rim.get("top"))) > def.enter_rim_window_m:
 		return
+	if fight != null and bool(fight.call("is_clenched")):
+		# The mouth is clenched (he has just come out): the roll bounces off it, back up onto the rim. No entry, no tooth, no harm.
+		if bool(body.call("toss", Vector2(from_side * def.clench_bounce_m_s.x, def.clench_bounce_m_s.y))):
+			bounced.emit(from_side)
+		return
 	_enter(body, from_side)
 
 
@@ -114,11 +132,13 @@ func _enter(body: Node3D, from_side: float) -> void:
 	air_rolling = false
 	squash_left = 0.0
 	_enter_frame = Engine.get_physics_frames()
+	_exit_wait = -1.0
 	body.visible = false
 	_place(body, inside_spot(body))
 	_map = get_tree().get_first_node_in_group("prologue_map")
 	if _map != null:
 		_map.set("camera_focus", _boss.focus())
+	_make_hint()
 	entered.emit(side)
 
 
@@ -137,22 +157,43 @@ func _step_inside(body: Node3D) -> void:
 	var floor_at: Vector3 = inside_spot(body)
 	if airborne:
 		_hop(body, floor_at, delta)
+	_refresh_hint(body)
 	if Engine.get_physics_frames() <= _enter_frame:
 		return
+	var rolled: bool = GameplayInputScript.just_pressed(&"roll")
 	if not airborne and GameplayInputScript.just_pressed(&"jump"):
 		airborne = true
 		_vy = _tuning_value(body, "jump_velocity", 11.5)
-	if not GameplayInputScript.just_pressed(&"roll"):
+		if _exit_wait >= 0.0:
+			_exit_wait = -1.0 # a roll just before the jump: it was the mid-air roll after all
+			rolled = true
+	if _exit_wait >= 0.0:
+		_exit_wait -= delta
+		if _exit_wait < 0.0:
+			_leave(body, _exit_side)
+			return
+	if not rolled:
 		return
 	if airborne:
 		if not air_rolling and _has_roll(body):
 			air_rolling = true # the roll input in the air is the mid-air roll
 			air_roll_t = 0.0
 		return
+	if _exit_wait >= 0.0:
+		return
 	var out: float = side
 	var push: float = Input.get_axis(&"move_left", &"move_right")
 	if absf(push) > def.exit_deadzone:
 		out = signf(push)
+	_exit_side = out
+	_exit_wait = maxf(def.roll_window_s, 0.0) # a jump inside this window makes it the mid-air roll; else it is the exit
+	if _exit_wait <= 0.0:
+		_leave(body, out)
+
+
+## The exit: out on the range's top beside the pan, on the side `out`.
+func _leave(body: Node3D, out: float) -> void:
+	_exit_wait = -1.0
 	_place(body, _exit_point(body, out))
 	body.call("release_grab")
 	body.set("grounded", true) # he stands on the range's top
@@ -219,6 +260,65 @@ func _place(body: Node3D, at: Vector3) -> void:
 		body.reset_physics_interpolation()
 
 
+# --- The hint (task 3d-2c) -------------------------------------------------------------------------------
+
+## Until his first successful mid-air roll of the session: the jump's key or button over him, and while he is in the air the roll's (what the device in use calls them, from the input map: no words).
+func _make_hint() -> void:
+	if attacked_this_session or _hint != null:
+		return
+	_hint = Label3D.new()
+	_hint.name = "JumpRollHint"
+	_hint.top_level = true
+	_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_hint.no_depth_test = true
+	_hint.fixed_size = false
+	_hint.font_size = def.hint_font_size
+	_hint.pixel_size = def.hint_pixel_size
+	_hint.modulate = def.hint_color
+	_hint.outline_size = 12
+	add_child(_hint)
+
+
+func _refresh_hint(body: Node3D) -> void:
+	if _hint == null:
+		return
+	if attacked_this_session:
+		_free_hint()
+		return
+	var pad: bool = false
+	var map: Node = _map if is_instance_valid(_map) else get_tree().get_first_node_in_group("prologue_map")
+	if map != null:
+		var flow: Variant = map.get("flow")
+		if flow != null:
+			pad = bool(flow.get("using_pad"))
+	_hint.text = "[%s]" % ActionGlyphsScript.glyph("roll" if airborne else "jump", pad)
+	_hint.global_position = body.global_position + Vector3(0.0, def.hint_height_m, 0.0)
+	_hint.visible = true
+
+
+## The hint now: "" when none shows.
+func hint_text() -> String:
+	return _hint.text if _hint != null and _hint.visible else ""
+
+
+func _free_hint() -> void:
+	if _hint != null:
+		remove_child(_hint)
+		_hint.queue_free()
+		_hint = null
+
+
+## His mid-air roll hit the mouth (BossFight): the hint has done its job for the whole session.
+func note_attack_landed() -> void:
+	attacked_this_session = true
+	_free_hint()
+
+
+## A new session (tests).
+static func reset_session() -> void:
+	attacked_this_session = false
+
+
 ## He is no longer inside (out, dead, or this node is going away): shown again, the camera his.
 func _finish(release_him: bool) -> void:
 	if not inside:
@@ -227,6 +327,8 @@ func _finish(release_him: bool) -> void:
 	airborne = false
 	air_rolling = false
 	squash_left = 0.0
+	_exit_wait = -1.0
+	_free_hint()
 	if is_instance_valid(_body):
 		if hide_on_death:
 			_body.set_meta("boss_absorbed", true) # he stays out of sight until his next life (KitchenArena shows him again)

@@ -1157,7 +1157,8 @@ func test_rolling_in_from_the_right_and_out_with_no_direction_puts_him_back_on_t
 	check(await until(func() -> bool: return not is_inside(), 30), "the roll button takes him out")
 	check(await until(func() -> bool: return on_top_of("arena_stove") and state() != "roll", 90), "on the range's top: " + describe())
 	check(player.global_position.x > wall_r.right, "neutral: back on the side he came from, the right (x %.2f, the pan ends %.2f)" % [player.global_position.x, wall_r.right])
-	# Again: in from the right, out with the stick to the LEFT: on the left of the pan.
+	# Again: in from the right, out with the stick to the LEFT: on the left of the pan. (Task 3d-2c: the mouth is clenched for 4 s after he comes out, so he waits for it to open first.)
+	check(await until(func() -> bool: return not fight_node().call("is_clenched"), 300), "the clench is over")
 	check(await climb_route(["arena_pan_wall_r"], 1800, true), "back onto the far rim")
 	await roll_toward(-1.0)
 	check(await until(is_inside, 60), "inside again")
@@ -1328,13 +1329,13 @@ func test_a_mid_air_roll_inside_after_the_invulnerable_moment_knocks_another_loo
 	check(await until(func() -> bool: return float(inside_node().get("squash_left")) > 0.0, 60), "the roll reaches the teeth: " + describe())
 	check(float(Engine.get_physics_frames() - frame) / 60.0 < 0.6, "(inside 0.6 s of the roll in)")
 	check(await until(func() -> bool: return not inside_node().get("airborne"), 90), "he lands: " + describe())
-	check_eq(teeth_left(), 23, "a mid-air roll in the invulnerable moment does nothing")
+	check_eq(teeth_left(), 21, "a mid-air roll in the roll in's invulnerable moment still lands, and knocks 2 (task 3d-2c: 3d-1b's 'does nothing' and 1 tooth changed)")
 	check(is_inside(), "he is still inside (a mid-air roll is not the ground roll)")
 	# After it: the mid-air roll knocks the next one.
 	check(await until(func() -> bool: return not fight_node().call("is_invulnerable"), 60), "the mouth is vulnerable again")
 	await hop_and_air_roll(4)
-	check(await until(func() -> bool: return teeth_left() == 22, 90), "a mid-air roll after 0.6 s: 22 teeth: " + str(teeth_left()))
-	check(await until(func() -> bool: return loose_count() == 2 and fight_node().call("flying_teeth") == 0, 120), "two teeth lie out")
+	check(await until(func() -> bool: return teeth_left() == 19, 90), "a mid-air roll after 0.6 s: 2 more, 19 teeth: " + str(teeth_left()))
+	check(await until(func() -> bool: return loose_count() == 5 and fight_node().call("flying_teeth") == 0, 150), "five teeth lie out")
 	check(is_inside(), "still inside")
 	check_eq(hearts(), 14, "unhurt")
 
@@ -1455,10 +1456,10 @@ func test_inside_the_boss_he_is_absorbed_in_3_s_melts_for_1_s_dies_and_the_next_
 	check(ghost.visible, "he is shown on the inside as a ghost")
 	var y_early: float = ghost.global_position.y - player.global_position.y
 	var half_meter: float = float(first_fight.get("absorb"))
-	check(half_meter > 0.1 and half_meter < 0.25, "after 0.5 s the meter is about a sixth (%.2f)" % half_meter)
+	check(half_meter > 0.08 and half_meter < 0.16, "after 0.5 s the meter is about a tenth (%.2f; a sixth before task 3d-2c's 5 s meter)" % half_meter)
 	check(await until(func() -> bool: return float(first_fight.get("absorb")) >= 1.0, 300), "the meter fills: " + describe())
 	var fill_s: float = float(Engine.get_physics_frames() - start) / 60.0
-	check(absf(fill_s - 3.0) < 0.25, "about 3.0 s after the roll in (%.2f s)" % fill_s)
+	check(absf(fill_s - 5.0) < 0.25, "about 5.0 s after the roll in (%.2f s; was 3.0 s before task 3d-2c)" % fill_s)
 	check(ghost.global_position.y - player.global_position.y < y_early - 0.2, "he sank deeper as it filled")
 	check(ghost.material_override.albedo_color.r > 0.8 and ghost.material_override.albedo_color.g < 0.2, "and went red")
 	check(first_fight.get("melting"), "full: he melts")
@@ -1489,7 +1490,7 @@ func test_out_after_2_s_the_meter_drains_to_0_at_twice_the_speed_and_he_does_not
 	var node: Node = fight_node()
 	await frames(118) # 2 s after the roll in
 	var at_exit: float = float(node.get("absorb"))
-	check(at_exit > 0.6 and at_exit < 0.72, "two thirds full after 2 s (%.2f)" % at_exit)
+	check(at_exit > 0.36 and at_exit < 0.44, "two fifths full after 2 s (%.2f; two thirds before task 3d-2c's 5 s meter)" % at_exit)
 	await tap("roll")
 	check(await until(func() -> bool: return not is_inside(), 30), "out")
 	var t0: int = Engine.get_physics_frames()

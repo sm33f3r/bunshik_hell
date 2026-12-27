@@ -194,7 +194,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _was_inside:
 		_was_inside = false
-		idle_left = _gap() # he came out: the gap starts over
+		idle_left = _gap_after_exit() # he came out: a short gap (task 3d-2c), not the full idle one
 	if passive or not armed:
 		return
 	match phase:
@@ -280,6 +280,11 @@ func stop() -> void:
 func cancel_all() -> void:
 	if phase != Phase.IDLE and phase != Phase.STOPPED:
 		_finish(false)
+
+
+## After he comes out of the boss: the next attack starts this soon (`attack_after_exit_min_s`..`attack_after_exit_max_s`).
+func _gap_after_exit() -> float:
+	return _rng.randf_range(_def.attack_after_exit_min_s, maxf(_def.attack_after_exit_max_s, _def.attack_after_exit_min_s))
 
 
 func _gap() -> float:

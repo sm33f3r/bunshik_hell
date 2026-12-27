@@ -29,6 +29,9 @@ var absorb: float = 0.0
 ## He is melting (the meter was full): the seconds it has run.
 var melting: bool = false
 var melt_t: float = 0.0
+## Task 3d-2c: the mouth is clenched after he comes out (the seconds it still is), and whether the entry's invulnerability may still be passed by the first mid-air roll.
+var clench_left: float = 0.0
+var _entry_grace: bool = false
 
 var _arena: ArenaDefScript
 var _boss: BossScript
@@ -46,6 +49,7 @@ var _landed: Array[MeshInstance3D] = []
 var _ghost: MeshInstance3D = null
 var _ghost_mat: StandardMaterial3D = null
 var _ghost_nub: MeshInstance3D = null
+var _ghost_outline: MeshInstance3D = null
 var _player: Node3D = null
 var _killed: bool = false
 
@@ -79,8 +83,10 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: DefScript, boss: 
 	_boss.set_teeth_left(teeth)
 	_build_ghost()
 	if _inside != null:
+		_inside.fight = self
 		_inside.entered.connect(_on_entered)
 		_inside.air_rolled.connect(_on_air_rolled)
+		_inside.left.connect(_on_left)
 	return true
 
 
@@ -103,6 +109,11 @@ func is_invulnerable() -> bool:
 	return invulnerable_left > 0.0
 
 
+## The mouth is clenched (he came out less than `clench_s` ago): a roll into it bounces off.
+func is_clenched() -> bool:
+	return clench_left > 0.0
+
+
 func is_beaten() -> bool:
 	return _game_state != null and bool(_game_state.get("boss_defeated"))
 
@@ -116,20 +127,38 @@ func ghost() -> MeshInstance3D:
 
 ## A hit on the mouth (`source`: "roll_in", "air_roll", "slam"), from the side `from_side` (-1 = left, +1 = right). False when it does nothing (invulnerable, beaten, not risen, off).
 func hit(source: String, from_side: float) -> bool:
-	if not enabled or is_beaten() or invulnerable_left > 0.0 or teeth <= 0 or not is_instance_valid(_boss) or _boss.rise < 0.999:
+	var grace: bool = source == "air_roll" and _entry_grace # the roll in's invulnerability does not stop the first mid-air roll
+	if not enabled or is_beaten() or (invulnerable_left > 0.0 and not grace) or teeth <= 0 or not is_instance_valid(_boss) or _boss.rise < 0.999:
 		return false
-	var count: int = mini(maxi(def.teeth_per_hit, 1), teeth)
+	var count: int = mini(maxi(def.air_roll_teeth if source == "air_roll" else def.teeth_per_hit, 1), teeth)
 	for i: int in count:
 		var at: Vector3 = _boss.knock_tooth()
 		if at != Vector3.INF:
 			_launch(at, from_side)
 	teeth -= count
-	invulnerable_left = def.hit_invulnerable_s
+	invulnerable_left = def.hit_invulnerable_s # (from here on every hit keeps the normal one)
+	_entry_grace = source == "roll_in"
 	_boss.set_flash(true)
+	_boss.jolt()
+	if source == "air_roll" and is_instance_valid(_inside):
+		_inside.note_attack_landed()
 	tooth_knocked.emit(teeth, source)
 	if teeth <= 0:
 		_game_state.set("boss_defeated", true) # KitchenArena swaps in the defeated picture; the spill's trigger is armed
 	return true
+
+
+## He is out: the mouth clenches for `clench_s`.
+func _on_left(_side: float) -> void:
+	clench_left = def.clench_s
+	if is_instance_valid(_boss):
+		_boss.set_clench(true, false)
+
+
+func _end_clench() -> void:
+	clench_left = 0.0
+	if is_instance_valid(_boss):
+		_boss.set_clench(false, false)
 
 
 func _on_entered(side: float) -> void:
@@ -237,16 +266,32 @@ func _physics_process(delta: float) -> void:
 		return
 	_watch_player()
 	_step_flight(delta)
+	_step_clench(delta)
 	if invulnerable_left > 0.0:
 		invulnerable_left = maxf(invulnerable_left - delta, 0.0)
-		if invulnerable_left <= 0.0 and is_instance_valid(_boss):
-			_boss.set_flash(false)
+		if invulnerable_left <= 0.0:
+			_entry_grace = false
+			if is_instance_valid(_boss):
+				_boss.set_flash(false)
 	if not is_instance_valid(_boss):
 		_update_ghost(false)
 		return
 	_aim_eyes(delta)
 	_step_absorb(delta)
 	_update_ghost(is_instance_valid(_inside) and _inside.inside and is_instance_valid(_player))
+
+
+func _step_clench(delta: float) -> void:
+	if clench_left <= 0.0:
+		return
+	if is_beaten() or (is_instance_valid(_player) and String(_player.call("state_name")) == "dead"):
+		_end_clench() # a death or the boss's end clears it
+		return
+	clench_left = maxf(clench_left - delta, 0.0)
+	if clench_left <= 0.0:
+		_end_clench()
+	elif is_instance_valid(_boss):
+		_boss.set_clench(true, clench_left <= def.clench_wobble_s)
 
 
 func _watch_player() -> void:
@@ -320,6 +365,17 @@ func _build_ghost() -> void:
 	_ghost_mat.albedo_color = def.ghost_color
 	_ghost.material_override = _ghost_mat
 	_ghost.visible = false
+	_ghost_outline = MeshInstance3D.new()
+	_ghost_outline.name = "Outline"
+	_ghost_outline.mesh = sphere
+	_ghost_outline.scale = Vector3.ONE * def.ghost_outline_scale
+	var outline_mat: StandardMaterial3D = StandardMaterial3D.new()
+	outline_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outline_mat.cull_mode = BaseMaterial3D.CULL_FRONT # the hull seen from inside: a rim around the ghost
+	outline_mat.no_depth_test = true
+	outline_mat.albedo_color = def.ghost_outline_color
+	_ghost_outline.material_override = outline_mat
+	_ghost.add_child(_ghost_outline)
 	_ghost_nub = MeshInstance3D.new()
 	_ghost_nub.name = "Nub"
 	var box: BoxMesh = BoxMesh.new()
@@ -340,6 +396,8 @@ func _update_ghost(show: bool) -> void:
 	if _ghost == null:
 		return
 	_ghost.visible = show
+	if is_instance_valid(_boss):
+		_boss.set_see_through(show) # the front of the mass shows him and the back of the teeth
 	if not show:
 		return
 	var half_h: float = float(_player.get("body_half_height"))
