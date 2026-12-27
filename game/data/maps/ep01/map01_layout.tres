@@ -2904,6 +2904,60 @@ main_path = false
 color = Color(0.050, 0.050, 0.050, 1)
 catch_exempt = true
 
+; Task 3d-3b: THE HIDDEN 간장 SHELF. On the spice shelf (cm along it from its left end; the tin is at 9.5..24.5): a spice box 9.2 cm wide and 9 cm high 🔍 at 24.8..34.0, against the refrigerator, and a tall oil
+; jar 4.4 cm wide and 8 cm high 🔍 on the box's right end (its top 17 cm over the shelf): hops of 9 cm and 8 cm 🔍. Over the left of the shelf and the tin, never over the box or the jar, a small wall shelf
+; (17 cm 🟡 long, 3 cm 🟡 thick) 25 cm 🔍 over the spice shelf's top, 2.1 m from the jar (the last hop is 8 cm 🔍 up and 2.1 m across, over the tin). Its legs stand behind the lane on the spice shelf (decor).
+; Nothing stands between the spice shelf's left end and the tin: the way to the tin is clear.
+
+[sub_resource type="Resource" id="plat_arena_spice_box"]
+script = ExtResource("s_plat")
+id = "arena_spice_box"
+kind = "prop"
+host = "arena_shelf"
+anchor = "at"
+along_cm = 24.8
+length_cm = 9.2
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 9.0
+chain = false
+main_path = false
+color = Color(0.870, 0.800, 0.250, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_spice_jar"]
+script = ExtResource("s_plat")
+id = "arena_spice_jar"
+kind = "prop"
+host = "arena_spice_box"
+anchor = "at"
+along_cm = 4.8
+length_cm = 4.4
+thickness_cm = 1.0
+rise_basis = "cm"
+rise_cm = 8.0
+chain = false
+main_path = false
+color = Color(0.200, 0.560, 0.330, 1)
+catch_exempt = true
+
+[sub_resource type="Resource" id="plat_arena_soy_shelf"]
+script = ExtResource("s_plat")
+id = "arena_soy_shelf"
+kind = "table"
+host = "arena_shelf"
+anchor = "at"
+along_cm = 0.4
+length_cm = 17.0
+thickness_cm = 3.0
+rise_basis = "cm"
+rise_cm = 25.0
+chain = false
+main_path = false
+color = Color(0.620, 0.200, 0.150, 1)
+catch_exempt = true
+legs_to_id = "arena_shelf"
+
 ; The arena's session-only respawn is where he lands (2.5 m from the counter's left end, ManagerThrowDef.landing_along_m) and is reached from the counter's left end on; the debug start
 ; (debug builds only, --start-at=kitchen_arena_start) is 4 m in on the counter and skips the catch and the throw.
 
@@ -2995,7 +3049,7 @@ along_m = -1.0
 [sub_resource type="Resource" id="sec_kitchen_boss_arena"]
 script = ExtResource("s_section")
 id = "kitchen_boss_arena"
-platforms = Array[ExtResource("s_plat")]([SubResource("plat_boss_floor"), SubResource("plat_boss_cabinet_left"), SubResource("plat_boss_cabinet_right"), SubResource("plat_arena_counter"), SubResource("plat_arena_stove"), SubResource("plat_arena_burner_pan"), SubResource("plat_arena_pan_wall_l"), SubResource("plat_arena_pan_base"), SubResource("plat_arena_pan_wall_r"), SubResource("plat_arena_shelf_step_1"), SubResource("plat_arena_shelf_step_2"), SubResource("plat_arena_shelf_step_3"), SubResource("plat_arena_shelf_step_4"), SubResource("plat_arena_shelf"), SubResource("plat_arena_burner_spare")])
+platforms = Array[ExtResource("s_plat")]([SubResource("plat_boss_floor"), SubResource("plat_boss_cabinet_left"), SubResource("plat_boss_cabinet_right"), SubResource("plat_arena_counter"), SubResource("plat_arena_stove"), SubResource("plat_arena_burner_pan"), SubResource("plat_arena_pan_wall_l"), SubResource("plat_arena_pan_base"), SubResource("plat_arena_pan_wall_r"), SubResource("plat_arena_shelf_step_1"), SubResource("plat_arena_shelf_step_2"), SubResource("plat_arena_shelf_step_3"), SubResource("plat_arena_shelf_step_4"), SubResource("plat_arena_shelf"), SubResource("plat_arena_burner_spare"), SubResource("plat_arena_spice_box"), SubResource("plat_arena_spice_jar"), SubResource("plat_arena_soy_shelf")])
 spawns = Array[ExtResource("s_spawn")]([SubResource("sp_arena")])
 fixtures = Array[ExtResource("s_fix")]([SubResource("fx_arena_tin"), SubResource("fx_arena_lid")])
 checkpoints = Array[ExtResource("s_cp")]([SubResource("cp_arena_respawn"), SubResource("cp_arena_debug")])

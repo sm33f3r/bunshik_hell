@@ -47,22 +47,18 @@ func test_from_the_far_side_he_hops_back_onto_the_lid_and_down_to_the_counter() 
 	check(player.get("grounded") and absf(feet_y() - plat("arena_counter").top) < 0.15, "standing on the counter again: " + describe())
 
 
-func test_pushing_it_with_the_special_still_works_it_pins_and_stays_solid() -> void:
+func test_with_the_boss_up_the_special_no_longer_pushes_the_lid_it_stuns_the_boss_and_the_lid_comes_back_solid() -> void:
+	# Task 3d-3b: the special beside the lid (now 2 나트륨) sends it onto the boss for the steam stun (test_arena_lid_stun_run.gd has the details); it was a push that pinned what was under it.
 	await open_arena("")
 	var node: Node3D = lid()
 	var s: Vector3 = lid_span()
-	check(await walk_to(s.x - 0.7, 0.4), "he walks up to its left side: " + describe())
-	Input.action_press("move_right")
-	await frames(3)
-	Input.action_release("move_right")
-	check(node.call("in_range_of", player.global_position), "it is in reach from beside it")
-	var landings: Array[int] = [0]
-	node.connect("landed", func(_pinned: Node3D) -> void: landings[0] += 1)
+	check(await walk_to(s.x - 0.5, 0.3), "he walks up to its left side: " + describe())
+	gs.call("add_sodium", 2) # (set-up: the 나트륨 the special costs)
 	await tap("special")
-	check(await until(func() -> bool: return int(node.get("phase")) == 2, 120), "the lid is pushed (SPENT)")
+	check(await until(func() -> bool: return bool(arena().call("lid_stun").call("in_use")), 30), "the lid leaves its place (it does not stay where it was pushed)")
+	check(await until(func() -> bool: return int(arena().call("lid_stun").get("phase")) == 0, 600), "and comes back after the stun")
 	await frames(10)
-	check_eq(landings[0], 1, "it landed once")
-	check(node.call("is_solid") or node.get("holding") != null, "solid (or carrying what it pinned)")
+	check(node.call("is_solid"), "solid again")
 	check(absf(node.global_position.y - plat("arena_counter").top) < 0.05, "it lies on the counter")
 	check(await hop_onto(s.x, s.y, s.z, 1.0), "and he still hops onto it: " + describe())
 	check_eq(hearts(), 14, "unhurt")

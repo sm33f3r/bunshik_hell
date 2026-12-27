@@ -35,6 +35,8 @@ var _entry_grace: bool = false
 ## Task 3d-3a: the noodles hang limp (water) for this many more seconds, and the boss's sight (set by the arena; null = none), which makes the yolks swing while he is blind.
 var limp_left: float = 0.0
 var sight: Object = null
+## Task 3d-3b: the lid's steam stun (hazards/boss_lid.gd; null = none). While it stuns him every hit takes `teeth_multiplier()` times its teeth (never more than are left) and no clench starts.
+var stun: Object = null
 
 var _arena: ArenaDefScript
 var _boss: BossScript
@@ -133,7 +135,10 @@ func hit(source: String, from_side: float) -> bool:
 	var grace: bool = source == "air_roll" and _entry_grace # the roll in's invulnerability does not stop the first mid-air roll
 	if not enabled or is_beaten() or (invulnerable_left > 0.0 and not grace) or teeth <= 0 or not is_instance_valid(_boss) or _boss.rise < 0.999:
 		return false
-	var count: int = mini(maxi(def.air_roll_teeth if source == "air_roll" else def.teeth_per_hit, 1), teeth)
+	var per_hit: int = maxi(def.air_roll_teeth if source == "air_roll" else def.teeth_per_hit, 1)
+	if is_stunned():
+		per_hit *= maxi(int(stun.call("teeth_multiplier")), 1) # the lid's stun: double teeth (the mid-air roll 4)
+	var count: int = mini(per_hit, teeth)
 	for i: int in count:
 		var at: Vector3 = _boss.knock_tooth()
 		if at != Vector3.INF:
@@ -164,9 +169,19 @@ func is_limp() -> bool:
 	return limp_left > 0.0
 
 
+## Task 3d-3b: the lid is on the mass and stuns it (the mouth hangs open, hits take double teeth, no clench).
+func is_stunned() -> bool:
+	return stun != null and is_instance_valid(stun) and bool(stun.call("is_stunned"))
+
+
+## The mouth opens now, whatever it was doing (the lid came down).
+func end_clench() -> void:
+	_end_clench()
+
+
 ## He is out: the mouth clenches for `clench_s` (not while it hangs slack).
 func _on_left(_side: float) -> void:
-	if limp_left > 0.0:
+	if limp_left > 0.0 or is_stunned():
 		return
 	clench_left = def.clench_s
 	if is_instance_valid(_boss):

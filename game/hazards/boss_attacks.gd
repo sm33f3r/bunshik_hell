@@ -35,6 +35,8 @@ var history: PackedStringArray = PackedStringArray()
 ## Debug.
 var passive: bool = false
 var only_id: String = ""
+## Task 3d-3b: the lid's steam stun (hazards/boss_lid.gd; null = none). While it is in use no attack starts, and while it stuns the boss a running one is cancelled.
+var lid_stun: Object = null
 
 var _def: BossDefScript
 var _ctx: ContextScript
@@ -200,6 +202,12 @@ func _physics_process(delta: float) -> void:
 	if _was_inside:
 		_was_inside = false
 		idle_left = _gap_after_exit() # he came out: a short gap (task 3d-2c), not the full idle one
+	if _lid_stunned():
+		if phase != Phase.IDLE:
+			_finish(false) # the lid is on the mass: a running attack is cancelled, none starts
+		return
+	if phase == Phase.IDLE and _lid_in_use():
+		return # the lid flies to the boss or back: no attack starts (the wait counts again once it has landed)
 	if current != null and current.needs_noodles and phase != Phase.IDLE and _limp_now():
 		_finish(false) # the noodles hang limp: a running lash is cancelled (nothing of it is left)
 	if passive or not armed:
@@ -274,6 +282,19 @@ func _finish(completed: bool) -> void:
 	idle_left = _gap()
 	if id != "":
 		attack_ended.emit(id, completed)
+
+
+## The next attack starts `seconds` from now (the lid has landed: task 3d-3b).
+func set_idle_left(seconds: float) -> void:
+	idle_left = maxf(seconds, 0.0)
+
+
+func _lid_stunned() -> bool:
+	return lid_stun != null and is_instance_valid(lid_stun) and bool(lid_stun.call("is_stunned"))
+
+
+func _lid_in_use() -> bool:
+	return lid_stun != null and is_instance_valid(lid_stun) and bool(lid_stun.call("in_use"))
 
 
 ## Stops for good (the boss is beaten): whatever runs is cancelled.

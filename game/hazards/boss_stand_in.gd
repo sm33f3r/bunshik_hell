@@ -50,6 +50,9 @@ var _limp: bool = false
 var _slack_u: float = 0.0
 ## The mass swells (the boil-over's telegraph): a picture only, the block is as it was. 0 = its size.
 var _swell: float = 0.0
+## Task 3d-3b: the lid's steam stun: the mouth hangs open and the lid presses the mass down by this fraction of its height (a picture only: the block is as it was).
+var _stunned: bool = false
+var _press: float = 0.0
 var _base_scale: Vector2 = Vector2.ONE
 var _surfaces: Array[Dictionary] = [] # {"c": Vector3, "r": Vector3} in the body's frame
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -376,7 +379,7 @@ func clench_amount() -> float:
 func _physics_process(delta: float) -> void:
 	if _body == null or not enabled:
 		return
-	var slack_to: float = 1.0 if _limp else 0.0
+	var slack_to: float = 1.0 if (_limp or _stunned) else 0.0
 	var moving: bool = _jolt_left > 0.0 or _wobbling or absf(_clench_u - (1.0 if _clenching else 0.0)) > 0.0001 or absf(_slack_u - slack_to) > 0.0001
 	if not moving:
 		return
@@ -449,9 +452,25 @@ func swell() -> float:
 	return _swell
 
 
+## Task 3d-3b: the lid sits on the mass (`press` = how far it is pressed down, 0..1 of its height) and the mouth hangs open under it; or neither.
+func set_stunned(on: bool, press: float = 0.0) -> void:
+	_stunned = on
+	_press = clampf(press, 0.0, 0.9) if on else 0.0
+	_apply_scale()
+
+
+func is_stunned() -> bool:
+	return _stunned
+
+
+## The world y of the mass's top now (what the lid rests on when it comes down).
+func top_y() -> float:
+	return _base_y + _height * (_body.scale.y if _body != null else 1.0)
+
+
 func _apply_scale() -> void:
 	if _body != null:
-		_body.scale = Vector3(_base_scale.x * (1.0 + _swell * 0.5), _base_scale.y * (1.0 + _swell), 1.0)
+		_body.scale = Vector3(_base_scale.x * (1.0 + _swell * 0.5 + _press * 0.25), _base_scale.y * (1.0 + _swell) * (1.0 - _press), 1.0)
 
 
 # --- Building ---------------------------------------------------------------------------------------------

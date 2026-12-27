@@ -10,6 +10,8 @@ extends Resource
 const PartDefScript := preload("res://hazards/arena_part_def.gd")
 const BossDefScript := preload("res://hazards/boss_stand_in_def.gd")
 const WaterCupDefScript := preload("res://hazards/boss_water_cup_def.gd")
+const LidStunDefScript := preload("res://hazards/boss_lid_def.gd")
+const SoyDripDefScript := preload("res://hazards/soy_drip_def.gd")
 
 ## Game metres per real metre (the world scale): his 5.5 cm length is 0.96 m.
 const GAME_M_PER_REAL_M: float = 17.45
@@ -89,6 +91,26 @@ const SIZE_TOLERANCE: float = 0.01
 @export_group("The water cup (task 3d-3a)")
 ## The steel water cup on the counter between the lid and the pan (data/arena/water_cup.tres). null = none.
 @export var water_cup: WaterCupDefScript
+
+@export_group("The lid's steam stun (task 3d-3b)")
+## The special beside the lid stuns the boss (data/arena/lid_stun.tres). null = none: the lid is the plain heavy object.
+@export var lid_stun: LidStunDefScript
+
+@export_group("The hidden 간장 shelf (task 3d-3b)")
+## A small shelf (a "table" platform) about `soy_shelf_height_cm` 🟡 above the spice shelf's top (± `soy_shelf_tolerance_cm`), out of the camera's view until he climbs onto the spice shelf, reached by a few hops
+## up spice jars and boxes standing on the spice shelf (`spice_route_ids`, in order, the platform ids of the layout: each a hop above the one before, the first a hop above the spice shelf, the last a hop
+## below the shelf) and never under it. The route leaves the way to the tin clear: nothing of it stands between the spice shelf's left end and the tin's right edge. The 간장 bottle of the dining room's
+## scene (res://items/ganjang_bottle.tscn, its own data: a roll knocks it over, 5 squirts of +3 나트륨) stands on it `soy_bottle_along_m` from its left end, with room to lie down (its length) and for him
+## beside it (`soy_room_m` free beside the fallen bottle and `soy_edge_m` to each end), so it can never roll off. A slow drip falls from the shelf onto the spice shelf (data/arena/soy_drip.tres).
+@export var soy_shelf_id: String = "arena_soy_shelf"
+@export var spice_route_ids: Array[String] = []
+@export var soy_shelf_height_cm: float = 25.0
+@export var soy_shelf_tolerance_cm: float = 3.0
+@export var soy_bottle_scene: PackedScene
+@export var soy_bottle_along_m: float = 0.95
+@export var soy_room_m: float = 1.0
+@export var soy_edge_m: float = 0.1
+@export var soy_drip: SoyDripDefScript
 
 @export_group("Respawn")
 ## The session-only respawn point where he lands (a checkpoint with session_only), and the debug-only start (which skips the catch and throw). Both stand on the counter.

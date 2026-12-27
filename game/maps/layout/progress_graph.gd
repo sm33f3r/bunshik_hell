@@ -1889,6 +1889,85 @@ static func arena_fight_problems(def: Resource, layout: MapLayoutScript, placed:
 			if underside - q.top < headroom:
 				out.append("arena: only %.2f m between '%s' and '%s' under it (%.2f m needed): a trap" % [underside - q.top, q.def.id, hanging.def.id, headroom])
 	out.append_array(arena_roll_through_problems(def, placed, reach, counter, stove, burner_pan, wall_l, base, wall_r, shelf, burner_spare, step_one))
+	out.append_array(arena_soy_problems(def, layout, placed, reach, counter, shelf))
+	return out
+
+
+## The hidden 간장 shelf (task 3d-3b; ArenaDef "The hidden 간장 shelf"): about 25 cm 🔍 over the spice shelf's top and over it, reached by a few hops up the spice jars and boxes standing on the spice shelf (each a hop above
+## the one before, the last a hop below the shelf, none of them under it), leaving the way to the tin clear (nothing between the spice shelf's left end and the tin's right edge); room on it for the bottle to lie down
+## without reaching an end (its length, `soy_edge_m` to each end) and for him beside it; reachable from the counter, with a way back, and no hop from any of it leads out of the arena (the loops of arena_fight_problems
+## cover the last two for every part of the def; here the shelf and the route are named).
+static func arena_soy_problems(def: Resource, layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript,
+		counter: LayoutGeometryScript.Placed, shelf: LayoutGeometryScript.Placed) -> Array[String]:
+	var out: Array[String] = []
+	if String(def.soy_shelf_id) == "":
+		return out
+	var m: float = reach.m_per_cm
+	var soy: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, String(def.soy_shelf_id))
+	if soy == null:
+		out.append("arena: no hidden shelf '%s'" % def.soy_shelf_id)
+		return out
+	var height_cm: float = (soy.top - shelf.top) / m
+	if absf(height_cm - float(def.soy_shelf_height_cm)) > float(def.soy_shelf_tolerance_cm):
+		out.append("arena: the hidden shelf is %.1f cm over the spice shelf's top, not about %.0f cm" % [height_cm, def.soy_shelf_height_cm])
+	if soy.left < shelf.left - LayoutGeometryScript.EPS or soy.right > shelf.right + LayoutGeometryScript.EPS:
+		out.append("arena: the hidden shelf is not over the spice shelf")
+	# The route: each piece stands on the spice shelf and is a hop above the one before; none is under the hidden shelf; the last is a hop below it.
+	var route: Array[LayoutGeometryScript.Placed] = []
+	var prev: LayoutGeometryScript.Placed = shelf
+	for id: String in def.spice_route_ids:
+		var piece: LayoutGeometryScript.Placed = LayoutGeometryScript.find(placed, id)
+		if piece == null:
+			out.append("arena: no route piece '%s' to the hidden shelf" % id)
+			continue
+		if piece.left < shelf.left - LayoutGeometryScript.EPS or piece.right > shelf.right + LayoutGeometryScript.EPS:
+			out.append("arena: the route piece '%s' does not stand on the spice shelf" % id)
+		if piece.top <= prev.top or not LayoutGeometryScript.can_hop(prev, piece, reach):
+			out.append("arena: no hop up from '%s' to the route piece '%s'" % [prev.def.id, id])
+		if piece.right > soy.left + LayoutGeometryScript.EPS and piece.left < soy.right - LayoutGeometryScript.EPS:
+			out.append("arena: the route piece '%s' stands under the hidden shelf: the route must end on top of it, never under it" % id)
+		route.append(piece)
+		prev = piece
+	if route.is_empty():
+		out.append("arena: the hidden shelf has no route of spice jars and boxes")
+	elif soy.top <= prev.top or not LayoutGeometryScript.can_hop(prev, soy, reach):
+		out.append("arena: no hop up from '%s' onto the hidden shelf (%.2f m up, %.2f m across)" % [prev.def.id, soy.top - prev.top, maxf(prev.left - soy.right, soy.left - prev.right)])
+	# The way to the tin stays clear.
+	var tin: Resource = layout.find_fixture(String(def.tin_fixture_id))
+	if tin != null:
+		var edge: float = LayoutGeometryScript.item_x(placed, tin, layout) + float(tin.width_cm) * m * 0.5
+		for piece: LayoutGeometryScript.Placed in route:
+			if piece.left < edge + LayoutGeometryScript.EPS:
+				out.append("arena: the route piece '%s' stands between the spice shelf's left end and the tin: the way to the tin is not clear" % piece.def.id)
+	# Room for the bottle (it lies down where it stands and cannot roll anywhere) and for him beside it.
+	if def.soy_bottle_scene != null:
+		var sample: Node = def.soy_bottle_scene.instantiate()
+		var bottle_def: Resource = sample.get("def") as Resource
+		sample.free()
+		if bottle_def != null:
+			var length: float = float(bottle_def.height_cm) * m
+			var width: float = float(bottle_def.width_cm) * m
+			var at: float = soy.left + float(def.soy_bottle_along_m)
+			if at - length * 0.5 < soy.left + float(def.soy_edge_m) or at + length * 0.5 > soy.right - float(def.soy_edge_m):
+				out.append("arena: the bottle lying down (%.2f m long at %.2f m) would reach an end of the hidden shelf (%.2f m long): it could roll off" % [length, float(def.soy_bottle_along_m), soy.length()])
+			if soy.right - (at + length * 0.5) < float(def.soy_room_m):
+				out.append("arena: only %.2f m beside the fallen bottle on the hidden shelf, %.2f m wanted for him" % [soy.right - (at + length * 0.5), def.soy_room_m])
+			if width > soy.length():
+				out.append("arena: the bottle does not fit the hidden shelf")
+	# From the counter every piece is reachable, and from the hidden shelf the way leads back (never out of the arena).
+	var from_counter: Array[String] = []
+	for p: LayoutGeometryScript.Placed in hop_reach(counter, placed, reach):
+		from_counter.append(p.def.id)
+	var wanted: Array[String] = [soy.def.id]
+	wanted.append_array(def.spice_route_ids)
+	for id: String in wanted:
+		if not from_counter.has(id):
+			out.append("arena: from the counter he cannot climb to '%s'" % id)
+	var back: Array[String] = []
+	for p: LayoutGeometryScript.Placed in hop_reach(soy, placed, reach):
+		back.append(p.def.id)
+	if not back.has(counter.def.id):
+		out.append("arena: the hidden shelf has no way back to the counter (a trap)")
 	return out
 
 

@@ -11,6 +11,8 @@ extends Node3D
 ## With the stand-in risen, a roll into it takes him inside and out again (BossInside: rolling through it).
 ## Task 3d-1: the fight's core (BossFight) comes with the stand-in: its 24 teeth are the boss's health, a roll in or a slam knocks one loose, the eyes follow him, and inside he is absorbed in 3 s.
 ## A death builds the arena anew, and so the fight starts over. At 0 teeth GameState.boss_defeated is set and the defeated picture replaces the stand-in (the loose teeth stay on the counter).
+## Task 3d-3b: the special beside the lid (2 나트륨) stuns the boss (BossLid: the lid arcs onto the mass for 4 s, then back home); without a boss in the life the lid is the plain pushable object. And the hidden
+## 간장 shelf above the spice shelf: the same 간장 bottle as the dining room's stands on it (this piece makes it, anew with every life) and a slow drip (SoyDrip) falls from it as a clue.
 
 const DefScript := preload("res://hazards/arena_def.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
@@ -25,6 +27,8 @@ const SpatScript := preload("res://hazards/boss_spat.gd")
 const SightScript := preload("res://hazards/boss_sight.gd")
 const PuddlesScript := preload("res://hazards/boss_puddles.gd")
 const WaterCupScript := preload("res://hazards/boss_water_cup.gd")
+const LidStunScript := preload("res://hazards/boss_lid.gd")
+const SoyDripScript := preload("res://hazards/soy_drip.gd")
 
 ## A cutscene is asked for by its data id ("boss_emerge", "delivery"). A real cutscene listens for this and sets `placeholder_cutscenes` false.
 signal cutscene_requested(cutscene_id: String)
@@ -59,6 +63,9 @@ var _sight: SightScript = null
 var _puddles: PuddlesScript = null
 var _cup: WaterCupScript = null
 var _lid: Node3D = null
+var _lid_stun: LidStunScript = null
+var _drip: SoyDripScript = null
+var _soy_bottle: Node3D = null
 ## The lid is the pan's cover (solid on it, or on its way off it) and has not yet arrived on the counter.
 var _lid_covering: bool = false
 var _defeated: DefeatedScript = null
@@ -103,10 +110,11 @@ func bind_section(builder: Node, _section_id: String, _life: int) -> void:
 		add_child(_cooking)
 		_cooking.build(builder)
 	_builder = builder
-	_build_boss()
 	_find_lid()
+	_build_boss()
 	if _emerge_pending():
 		_cover_lid()
+	_build_soy_shelf()
 
 
 ## The picture of the cooking (null before the section is bound).
@@ -115,6 +123,8 @@ func cooking() -> CookingScript:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_soy_bottle):
+		_soy_bottle.queue_free() # it stands on the hidden shelf for this life only
 	if is_instance_valid(_tin) and _tin.is_connected("landed", _on_tin_landed):
 		_tin.disconnect("landed", _on_tin_landed)
 	if is_instance_valid(_hand) and _hand.is_connected("landed", _on_hand_landed):
@@ -146,6 +156,10 @@ func set_enabled(on: bool) -> void:
 		_puddles.set_enabled(on)
 	if _cup != null:
 		_cup.set_enabled(on)
+	if _lid_stun != null:
+		_lid_stun.set_enabled(on)
+	if _drip != null:
+		_drip.set_enabled(on)
 	if _card != null:
 		_card.set_physics_process(on)
 
@@ -200,6 +214,19 @@ func water_cup() -> WaterCupScript:
 
 
 ## The cup's span (x of its left and right edge), or INF when there is none: where nothing aims and no puddle lies.
+## The lid's steam stun (null before the stand-in has risen), the hidden shelf's 간장 bottle and its drip (null without them).
+func lid_stun() -> LidStunScript:
+	return _lid_stun
+
+
+func soy_bottle() -> Node3D:
+	return _soy_bottle
+
+
+func soy_drip() -> SoyDripScript:
+	return _drip
+
+
 func cup_span() -> Vector2:
 	return _cup.span() if _cup != null and is_instance_valid(_cup) else Vector2(INF, INF)
 
@@ -250,6 +277,9 @@ func _make_cup() -> void:
 func _clear_boss() -> void:
 	_free_inside()
 	_free_attacks()
+	if _lid_stun != null:
+		_lid_stun.queue_free() # (its exit puts the lid back)
+		_lid_stun = null
 	for node: Node in [_sight, _puddles, _cup]:
 		if node != null:
 			node.queue_free()
@@ -323,6 +353,25 @@ func _make_stand_in() -> void:
 	if not _attacks.build(_builder, def, def.boss, _boss, _inside, _cooking, _game_state, _spat, Callable(self, "lid"), _fight, _sight, _puddles, Callable(self, "cup_span")):
 		_attacks.queue_free()
 		_attacks = null
+	_make_lid_stun()
+
+
+## The lid's steam stun (task 3d-3b): it comes with the stand-in, when the arena has a lid and the stun's data.
+func _make_lid_stun() -> void:
+	if _lid_stun != null or def.lid_stun == null or not is_instance_valid(_lid) or _boss == null or _fight == null:
+		return
+	var counter: Object = _builder.call("platform", def.counter_platform_id)
+	_lid_stun = LidStunScript.new()
+	_lid_stun.name = "LidStun"
+	_lid_stun.enabled = enabled
+	add_child(_lid_stun)
+	if not _lid_stun.build(def.lid_stun, _lid, _boss, _fight, _inside, _game_state, Callable(self, "attacks"), Callable(self, "cup_span"), float(counter.get("left")), float(_builder.get("m_per_cm"))):
+		_lid_stun.queue_free()
+		_lid_stun = null
+		return
+	_fight.stun = _lid_stun
+	if _attacks != null:
+		_attacks.lid_stun = _lid_stun
 
 
 func _free_attacks() -> void:
@@ -365,10 +414,26 @@ func _find_lid() -> void:
 	if node != null and node.has_method("set_cover"):
 		_lid = node
 		_lid.call("rest_solid", true) # task 3d-2b: solid and standable wherever it lies (the cover, the slide and the emerge's end keep their own rules)
+		_lid.set("use_gate", Callable(self, "_lid_gate")) # task 3d-3b: in the fight the special stuns the boss
+		_lid.set("use_hook", Callable(self, "_lid_hook"))
 
 
 func lid() -> Node3D:
 	return _lid
+
+
+## May the lid be used now? Not in the emerge (and never after the boss is beaten); with the boss up: when the stun says so; with no boss in this life (a debug start): the plain push.
+func _lid_gate() -> bool:
+	if _is_defeated() or emerging:
+		return false
+	if _lid_stun != null:
+		return _lid_stun.can_use()
+	return _boss == null
+
+
+## The special on the lid (paid for): the steam stun takes it over; false = the plain push.
+func _lid_hook(facing: float) -> bool:
+	return _lid_stun != null and _lid_stun.start(facing)
 
 
 ## Where the lid rests on the pan: centred between the two walls it rests on, on their tops (its z is its home's).
@@ -419,6 +484,44 @@ func _end_lid() -> void:
 	if _lid_covering and is_instance_valid(_lid):
 		_lid.call("reset")
 	_lid_covering = false
+
+
+# --- The hidden 간장 shelf (task 3d-3b) -------------------------------------------------------------------------
+
+## The drip and the bottle of this life: the bottle stands upright with all its squirts (a death builds the arena, and so this, anew).
+func _build_soy_shelf() -> void:
+	if is_instance_valid(_soy_bottle):
+		_soy_bottle.queue_free()
+	_soy_bottle = null
+	if _drip != null:
+		_drip.queue_free()
+	_drip = null
+	if _builder == null or def == null or not _builder.has_method("platform"):
+		return
+	var shelf: Object = _builder.call("platform", def.soy_shelf_id)
+	var spice: Object = _builder.call("platform", def.shelf_platform_id)
+	if shelf == null or spice == null:
+		return
+	var m: float = float(_builder.get("m_per_cm"))
+	if def.soy_drip != null:
+		_drip = SoyDripScript.new()
+		_drip.name = "SoyDrip"
+		_drip.enabled = enabled
+		add_child(_drip)
+		if not _drip.build(def.soy_drip, float(shelf.get("left")), float(shelf.call("length")), float(shelf.get("top")) - float(shelf.get("thickness")), float(spice.get("top")), m):
+			_drip.queue_free()
+			_drip = null
+	if def.soy_bottle_scene != null:
+		_soy_bottle = def.soy_bottle_scene.instantiate() as Node3D
+		if _soy_bottle == null:
+			return
+		_soy_bottle.name = "SoyBottle"
+		if "m_per_cm" in _soy_bottle:
+			_soy_bottle.set("m_per_cm", m)
+		_soy_bottle.set_meta("group", "arena_bottle")
+		var at: Vector3 = Vector3(float(shelf.get("left")) + def.soy_bottle_along_m, float(shelf.get("top")), 0.0)
+		_soy_bottle.position = at - global_position
+		add_child(_soy_bottle)
 
 
 func _is_defeated() -> bool:

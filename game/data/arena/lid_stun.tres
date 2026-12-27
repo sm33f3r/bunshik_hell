@@ -1,0 +1,34 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/boss_lid_def.gd" id="1_def"]
+
+; Task 3d-3b: the cast-iron lid's steam stun (hazards/boss_lid.gd). The special beside the lid costs 2 나트륨 (cast_iron_lid.tres) and replaces its old push in the fight: the lid leaves the counter, arcs 4 m
+; over the water cup (8 cm real, 1.4 m) and drops onto the mass in 0.9 s, pressing it down 10%. It rattles and harmless steam jets round its edge. The boss is stunned for 4.0 s: a running attack is
+; cancelled and none starts, a clench ends and none starts, the mouth hangs open under the lid, and every hit takes double teeth (a roll in, a slam and a knocked-back 떡 2, the mid-air roll inside 4;
+; invulnerability stays 0.6 s). Then the boss throws the lid off: 0.8 s back to its home on the counter, a shadow marking the spot for those 0.8 s. The next attack starts 1.0 s after it lands and the lid
+; can be used again 10 s after it landed. Every number is 🟡 until a playtest.
+
+[resource]
+script = ExtResource("1_def")
+fly_s = 0.9
+fly_arc_m = 4.0
+tilt_deg = 14.0
+press_fraction = 0.1
+stun_s = 4.0
+teeth_multiplier = 2
+rattle_cm = 0.4
+rattle_hz = 22.0
+rattle_tilt_deg = 1.6
+steam_puffs = 12
+steam_period_s = 1.0
+steam_rise_m = 3.0
+steam_out_m = 1.2
+steam_puff_m = 0.45
+steam_color = Color(1, 1, 1, 0.55)
+throw_s = 0.8
+throw_arc_m = 5.0
+shadow_s = 0.8
+shadow_color = Color(0, 0, 0, 0.5)
+nudge_margin_m = 0.15
+attack_after_land_s = 1.0
+cooldown_s = 10.0

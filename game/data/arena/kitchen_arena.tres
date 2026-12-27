@@ -4,6 +4,9 @@
 [ext_resource type="Script" path="res://hazards/arena_part_def.gd" id="2_part"]
 [ext_resource type="Resource" path="res://data/arena/boss_stand_in.tres" id="3_boss"]
 [ext_resource type="Resource" path="res://data/arena/water_cup.tres" id="4_cup"]
+[ext_resource type="Resource" path="res://data/arena/lid_stun.tres" id="5_lid"]
+[ext_resource type="Resource" path="res://data/arena/soy_drip.tres" id="6_drip"]
+[ext_resource type="PackedScene" path="res://items/ganjang_bottle.tscn" id="7_bottle"]
 
 ; Tasks 3c-iii-b1, b2a and b2b-1: the kitchen's boss arena in gray box (hazards/kitchen_arena.gd, hazards/arena_def.gd). It is a section of its own, "kitchen_boss_arena" (the platforms
 ; are in map01_layout.tres), reached only by the manager's throw (data/arena/manager_throw.tres). A floor of about 47 m 🟡 is shut in on both sides by real objects too high to climb
@@ -128,6 +131,34 @@ height_cm = 35
 above_id = "arena_stove"
 real = false
 
+; Task 3d-3b: THE HIDDEN 간장 SHELF (the layout has the three platforms): over the spice shelf's left part, 25 cm 🔍 over its top (a small wall shelf 17 cm 🟡 long), reached by two hops up a spice box (9.2 cm wide,
+; 9 cm high 🔍) and a tall oil jar (4.4 cm wide, 8 cm high 🔍, standing on the box's right end) at the shelf's right end, against the refrigerator. The route stands where the tin does not: the tin (15 cm wide, at
+; 9.5..24.5 cm along the spice shelf) and the way to it from the steps stay clear. The dining room's 간장 bottle (its scene and data) stands on the hidden shelf 0.95 m from its left end.
+
+[sub_resource type="Resource" id="part_arena_spice_box"]
+script = ExtResource("2_part")
+id = "arena_spice_box"
+width_cm = 9.2
+height_cm = 9.0
+above_id = "arena_shelf"
+real = false
+
+[sub_resource type="Resource" id="part_arena_spice_jar"]
+script = ExtResource("2_part")
+id = "arena_spice_jar"
+width_cm = 4.4
+height_cm = 8.0
+above_id = "arena_spice_box"
+real = false
+
+[sub_resource type="Resource" id="part_arena_soy_shelf"]
+script = ExtResource("2_part")
+id = "arena_soy_shelf"
+width_cm = 17
+height_cm = 25
+above_id = "arena_shelf"
+real = false
+
 [resource]
 script = ExtResource("1_def")
 floor_platform_id = "boss_floor"
@@ -137,7 +168,7 @@ max_length_m = 47.0
 catch_floor_platform_id = "k4_floor"
 loft_platform_id = "k4_loft"
 wall_platform_ids = Array[String](["boss_cabinet_left", "boss_cabinet_right"])
-parts = Array[ExtResource("2_part")]([SubResource("part_boss_cabinet_left"), SubResource("part_boss_cabinet_right"), SubResource("part_arena_counter"), SubResource("part_arena_stove"), SubResource("part_arena_burner_pan"), SubResource("part_arena_burner_spare"), SubResource("part_arena_pan_wall_l"), SubResource("part_arena_pan_base"), SubResource("part_arena_pan_wall_r"), SubResource("part_arena_shelf_step_1"), SubResource("part_arena_shelf_step_2"), SubResource("part_arena_shelf_step_3"), SubResource("part_arena_shelf_step_4"), SubResource("part_arena_shelf")])
+parts = Array[ExtResource("2_part")]([SubResource("part_boss_cabinet_left"), SubResource("part_boss_cabinet_right"), SubResource("part_arena_counter"), SubResource("part_arena_stove"), SubResource("part_arena_burner_pan"), SubResource("part_arena_burner_spare"), SubResource("part_arena_pan_wall_l"), SubResource("part_arena_pan_base"), SubResource("part_arena_pan_wall_r"), SubResource("part_arena_shelf_step_1"), SubResource("part_arena_shelf_step_2"), SubResource("part_arena_shelf_step_3"), SubResource("part_arena_shelf_step_4"), SubResource("part_arena_shelf"), SubResource("part_arena_spice_box"), SubResource("part_arena_spice_jar"), SubResource("part_arena_soy_shelf")])
 counter_platform_id = "arena_counter"
 stove_platform_id = "arena_stove"
 burner_pan_id = "arena_burner_pan"
@@ -190,3 +221,13 @@ steam_period_s = 3.5
 steam_puff_m = 0.5
 boss = ExtResource("3_boss")
 water_cup = ExtResource("4_cup")
+lid_stun = ExtResource("5_lid")
+soy_shelf_id = "arena_soy_shelf"
+spice_route_ids = Array[String](["arena_spice_box", "arena_spice_jar"])
+soy_shelf_height_cm = 25.0
+soy_shelf_tolerance_cm = 3.0
+soy_bottle_scene = ExtResource("7_bottle")
+soy_bottle_along_m = 0.95
+soy_room_m = 1.0
+soy_edge_m = 0.1
+soy_drip = ExtResource("6_drip")

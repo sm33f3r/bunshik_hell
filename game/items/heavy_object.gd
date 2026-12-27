@@ -35,6 +35,11 @@ var holding: EnemyBaseScript = null
 ## changes nothing he can see: it lies where it lies, pins what is under it and stays solid.
 var solid_at_rest: bool = false
 
+## Task 3d-3b: the arena's lid in the fight. `use_gate` (-> bool) says whether it may be used right now at all (false: it is not highlighted and nothing happens); `use_hook` (facing) -> bool takes
+## the use over once the 나트륨 is paid (true: the steam stun runs instead of the push; false: the old push). Both are set by KitchenArena; without them it is the plain heavy object.
+var use_gate: Callable = Callable()
+var use_hook: Callable = Callable()
+
 var _solid_shape: CollisionShape3D
 ## Bodies that pass through the solid prop because they were inside it when it became solid.
 var _passing: Array[PhysicsBody3D] = []
@@ -61,6 +66,10 @@ func setup_drop(p_def: EnvSpecialDefScript, m_per_cm: float, p_stand_y: float, p
 func use_center() -> Vector3:
 	var base: Vector3 = global_position if is_inside_tree() else position
 	return base + Vector3(0.0, size_m.y * 0.5, 0.0)
+
+
+func can_use() -> bool:
+	return super() and (not use_gate.is_valid() or bool(use_gate.call()))
 
 
 ## Along the lane only (a shelf is far above his head).
@@ -134,6 +143,9 @@ func reset() -> void:
 
 
 func _start_fall() -> void:
+	if use_hook.is_valid() and bool(use_hook.call(_facing)):
+		phase = Phase.SPENT # (the hook moves it: it is no usable object until it is reset)
+		return
 	phase = Phase.MOVING
 	_fall_time = 0.0
 	_fall_speed = 0.0

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/soy_drip_def.gd" id="1_def"]
+
+; Task 3d-3b: the slow drip of dark 간장 from the hidden shelf onto the spice shelf (hazards/soy_drip.gd): a drop 0.8 cm 🔍 across leaves the shelf's underside a third of the way along it every 2.6 s,
+; falls 3.8 m and splashes flat for 0.5 s; a stain 2 cm across stays. Harmless: a picture only. Every number but the drop's size is 🟡.
+
+[resource]
+script = ExtResource("1_def")
+drop_cm = 0.8
+period_s = 2.6
+gravity = 22.0
+x_fraction = 0.35
+splash_s = 0.5
+splash_scale = 3.0
+stain_cm = 2.0
+color = Color(0.09, 0.04, 0.02, 1)
