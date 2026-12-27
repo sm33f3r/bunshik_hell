@@ -29,6 +29,7 @@ func test_from_the_debug_start_he_hops_onto_the_lid_and_over_it_to_the_pan_rim_w
 	check(await walk_to(s.y - 1.0), "across the lid to its right edge")
 	var rim: LayoutGeometryScript.Placed = wall_l()
 	check(await get_off_lid_right(1.2), "off its right edge onto the counter")
+	check(await over_the_cup(1.0), "over the water cup (it stands between the lid and the pan): " + describe())
 	check(await hop_onto(rim.left, rim.right, rim.top, 1.0), "and onto the pan's near rim: " + describe())
 	check_eq(int(node.get("phase")), 0, "the lid was never pushed (READY)")
 	check(node.call("is_solid"), "and is still solid")

@@ -49,7 +49,7 @@ var _was_inside: bool = false
 ## Built with the fight. Returns false when the arena's parts are not there.
 ## `spat` is the pool of spat 떡 (boss_spat.gd) and `lid_fn` gives the arena's lid (both optional: the 떡 spit and the surfaces he stands on use them).
 func build(builder: Node, arena_def: ArenaDefScript, boss_def: BossDefScript, boss: BossScript, inside_node: InsideScript, cooking: Object, game_state: Object,
-		spat: Object = null, lid_fn: Callable = Callable()) -> bool:
+		spat: Object = null, lid_fn: Callable = Callable(), fight: Object = null, sight: Object = null, puddles: Object = null, cup_span_fn: Callable = Callable()) -> bool:
 	_def = boss_def
 	_inside = inside_node
 	_game_state = game_state
@@ -76,11 +76,16 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: BossDefScript, bo
 		_ctx.step_one = builder.call("platform", arena_def.shelf_step_ids[0])
 	_ctx.spat = spat
 	_ctx.lid_fn = lid_fn
+	_ctx.fight = fight
+	_ctx.sight = sight
+	_ctx.puddles = puddles
+	_ctx.cup_span_fn = cup_span_fn
 	_ctx.m = float(builder.get("m_per_cm"))
 	_ctx.depth = float(builder.get("depth_m"))
 	_ctx.player_fn = Callable(self, "_player")
 	_ctx.hurt_fn = Callable(self, "hurt_player")
 	_rng.seed = _def.attack_seed + (int(game_state.get("game_seed")) if game_state != null else 0)
+	_ctx.aim_rng.seed = _rng.seed * 3 + 11
 	if game_state != null:
 		passive = bool(game_state.get("debug_boss_passive"))
 		only_id = String(game_state.get("debug_boss_attack"))
@@ -129,12 +134,12 @@ func _player() -> Node3D:
 
 ## The attack to run next, or null: of `attacks`, those usable at `distance_m` (and equal to `only` when it is given), minus the one that has run `max_in_a_row` times in a row at the end of
 ## `past` (the repeat rule does not apply to a forced `only`); a weighted draw by `rng`.
-static func pick(attacks: Array, rng: RandomNumberGenerator, past: PackedStringArray, distance_m: float, max_in_a_row: int, only: String = "") -> AttackDefScript:
+static func pick(attacks: Array, rng: RandomNumberGenerator, past: PackedStringArray, distance_m: float, max_in_a_row: int, only: String = "", limp: bool = false) -> AttackDefScript:
 	var pool: Array[AttackDefScript] = []
 	var total: float = 0.0
 	for entry: Variant in attacks:
 		var def: AttackDefScript = entry as AttackDefScript
-		if def == null or not def.usable_at(distance_m):
+		if def == null or not def.usable_at(distance_m) or (limp and def.needs_noodles):
 			continue
 		if only != "":
 			if def.id != only:
@@ -195,6 +200,8 @@ func _physics_process(delta: float) -> void:
 	if _was_inside:
 		_was_inside = false
 		idle_left = _gap_after_exit() # he came out: a short gap (task 3d-2c), not the full idle one
+	if current != null and current.needs_noodles and phase != Phase.IDLE and _limp_now():
+		_finish(false) # the noodles hang limp: a running lash is cancelled (nothing of it is left)
 	if passive or not armed:
 		return
 	match phase:
@@ -223,7 +230,7 @@ func _step_idle(body: Node3D, delta: float) -> void:
 	idle_left -= delta
 	if idle_left > 0.0:
 		return
-	var picked: AttackDefScript = pick(_def.attacks, _rng, history, _ctx.reach_distance(body.global_position.x), _def.attack_max_in_a_row, only_id)
+	var picked: AttackDefScript = pick(_def.attacks, _rng, history, _ctx.reach_distance(body.global_position.x), _def.attack_max_in_a_row, only_id, _limp_now())
 	if picked == null or picked.runner == null:
 		return # nothing can be used right now: it looks again next frame
 	current = picked
@@ -293,6 +300,11 @@ func _gap() -> float:
 
 func _beaten() -> bool:
 	return _game_state != null and bool(_game_state.get("boss_defeated"))
+
+
+## Task 3d-3a: the noodles hang limp (water): the lash is not picked, and one that runs is cancelled.
+func _limp_now() -> bool:
+	return _ctx != null and _ctx.fight != null and is_instance_valid(_ctx.fight) and bool(_ctx.fight.call("is_limp"))
 
 
 func _inside_now() -> bool:

@@ -115,13 +115,15 @@ func step_telegraph(t: float, _delta: float) -> void:
 	(_puff.material_override as StandardMaterial3D).albedo_color.a = _d.puff_color.a * (1.0 - 0.5 * u)
 
 
-## His x is locked here, as the telegraph ends.
+## His x is locked here, as the telegraph ends (a blind boss locks a spot at least `blind_min_distance_m` from him instead).
 func begin_active() -> void:
 	var body: Node3D = ctx.player()
 	if body != null:
-		locked_x = body.global_position.x
+		locked_x = aim_x(body.global_position.x)
 		var feet: float = body.global_position.y - ctx.half_height(body)
 		locked_top = feet if bool(body.get("grounded")) else ctx.surface_at(locked_x, feet)
+		if locked_x != body.global_position.x:
+			locked_top = ctx.floor_at(locked_x)
 	else:
 		locked_x = _origin.x
 		locked_top = float(ctx.counter.get("top"))

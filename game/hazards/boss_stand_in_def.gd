@@ -180,6 +180,46 @@ const AttackDefScript := preload("res://hazards/boss_attack_def.gd")
 @export var attack_after_exit_min_s: float = 0.5
 @export var attack_after_exit_max_s: float = 1.0
 
+@export_group("Sauce on the eyes (task 3d-3a)")
+## A sauce flick fired toward the boss from within `eye_reach_m` of the pan's outer wall (either side) arcs up to an uncovered eye in `sauce_shot_s` (peaking `sauce_shot_arc_m` over the straight line)
+## and splats on it: the splat is `splat_scale` times the egg's face. A covered eye clears after `eye_cover_s`. Both covered: blind for `blind_s`, then both clear, and for `blind_immune_s` more the
+## sauce slides off (no eye can be covered). Blind, his lash, slam and spit aim at a spot at least `blind_min_distance_m` from him; the yolks swing about `blind_swing_cm` (real cm) at `blind_swing_hz`.
+@export var eye_reach_m: float = 8.0
+@export var eye_cover_s: float = 6.0
+@export var blind_s: float = 5.0
+@export var blind_immune_s: float = 6.0
+@export var blind_min_distance_m: float = 4.0
+@export var sauce_shot_s: float = 0.35
+@export var sauce_shot_arc_m: float = 1.2
+@export var splat_scale: float = 1.2
+@export var splat_color: Color = Color(0.75, 0.12, 0.08, 1)
+@export var blind_swing_cm: float = 1.6
+@export var blind_swing_hz: float = 2.5
+
+@export_group("Sauce puddles from the boil-over (task 3d-3a)")
+## Each wave leaves `puddle_count` small puddles on its side when it fades (`puddle_width_cm` real cm across, `puddle_height_cm` high), harmless, `puddle_life_s` long, `puddle_gain` sauce when he
+## touches one (it is then used up). At most `puddle_max` exist (a new one takes the oldest's place). They keep `puddle_margin_m` clear of the pan, the shelf steps, the lid and the cup, and
+## `puddle_gap_m` from each other. `puddle_fade_s` is how long one takes to shrink away at the end.
+@export var puddle_count: int = 2
+@export var puddle_life_s: float = 8.0
+@export var puddle_max: int = 4
+@export var puddle_gain: int = 1
+@export var puddle_width_cm: float = 4.0
+@export var puddle_height_cm: float = 0.3
+@export var puddle_margin_m: float = 0.6
+@export var puddle_gap_m: float = 1.2
+@export var puddle_fade_s: float = 0.5
+@export var puddle_color: Color = Color(0.78, 0.10, 0.07, 1)
+
+@export_group("Soaked noodles (task 3d-3a)")
+## Water makes the noodles swell and hang limp: each strand is `limp_scale` times as thick and long (x, y along it, z), sags `limp_droop_cm` and goes `limp_color`; the mouth hangs slack, its lower
+## row `slack_drop_cm` lower, over `slack_s`.
+@export var limp_scale: Vector3 = Vector3(1.4, 0.6, 1.4)
+@export var limp_droop_cm: float = 1.5
+@export var limp_color: Color = Color(0.98, 0.95, 0.80, 1)
+@export var slack_drop_cm: float = 1.2
+@export var slack_s: float = 0.25
+
 @export_group("Its attacks (task 3d-2a)")
 ## The attacks the scheduler (boss_attacks.gd) picks from: one BossAttackDef each (3d-2b and Phase 2 add to the list). It starts `attack_first_delay_s` after the emerge ends (or after the start or
 ## a respawn when there is no emerge); between attacks it idles a seeded draw of `attack_idle_min_s`..`attack_idle_max_s`; no attack runs more than `attack_max_in_a_row` times running.

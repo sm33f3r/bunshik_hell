@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/boss_water_cup_def.gd" id="1_def"]
+[ext_resource type="Resource" path="res://data/arena/manager_throw.tres" id="2_arm"]
+
+; Task 3d-3a: the steel water cup (hazards/boss_water_cup.gd). 7.5 cm wide and 8 cm high 🔍 (real cm x 17.45 game m per real m: 1.31 m x 1.40 m; a hop is 2.2 m), standing on the counter 1.45 m 🟡
+; left of the pan's outer wall, between the lid and the pan. A roll into it from the left tips it toward the pan (0.5 s); the water pours over the wall for 0.9 s and the noodles hang limp for 8 s.
+; The empty cup lies on its side; 25 s after it was tipped the manager's hand comes down (0.8 s), stands it up and fills it (0.8 s) and goes up (0.8 s), 14 m above the cup at its highest. Every number
+; but the cup's size is 🟡 until a playtest.
+
+[resource]
+script = ExtResource("1_def")
+cup_width_cm = 7.5
+cup_height_cm = 8.0
+gap_to_pan_m = 1.45
+roll_reach_m = 0.25
+cup_color = Color(0.72, 0.76, 0.80, 1)
+water_color = Color(0.45, 0.70, 0.95, 0.75)
+tip_s = 0.5
+pour_s = 0.9
+pour_arc_m = 2.5
+limp_s = 8.0
+refill_s = 25.0
+hand_down_s = 0.8
+hand_hold_s = 0.8
+hand_up_s = 0.8
+hand_height_m = 14.0
+stand_clear_m = 0.3
+arm = ExtResource("2_arm")

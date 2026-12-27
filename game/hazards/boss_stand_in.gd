@@ -44,6 +44,10 @@ var _wobbling: bool = false
 var _wobble_t: float = 0.0
 var _jolt_left: float = 0.0
 var _see_through: bool = false
+## Task 3d-3a: the sauce splats on the eyes, whether the noodles hang limp, and how far the mouth hangs slack (0..1).
+var _splats: Array[MeshInstance3D] = []
+var _limp: bool = false
+var _slack_u: float = 0.0
 ## The mass swells (the boil-over's telegraph): a picture only, the block is as it was. 0 = its size.
 var _swell: float = 0.0
 var _base_scale: Vector2 = Vector2.ONE
@@ -223,6 +227,97 @@ func _flash_one(node: MeshInstance3D, on: bool) -> void:
 	mat.emission_energy_multiplier = 1.0
 
 
+# --- Sauce on the eyes, soaked noodles (task 3d-3a) ------------------------------------------------------------
+
+## A splat of sauce sits on eye `index` (0 = the left one on screen), or not.
+func set_eye_cover(index: int, on: bool, color: Color = Color(0, 0, 0, 0)) -> void:
+	if _body == null or index < 0 or index >= 2:
+		return
+	while _splats.size() < 2:
+		_splats.append(null)
+	var splat: MeshInstance3D = _splats[index]
+	if splat == null and on:
+		splat = _make_splat(index)
+		_splats[index] = splat
+	if splat != null:
+		splat.visible = on
+		if on:
+			var mat: StandardMaterial3D = splat.material_override as StandardMaterial3D
+			mat.albedo_color = color if color.a > 0.0 else def.splat_color
+
+
+func is_eye_covered(index: int) -> bool:
+	return index >= 0 and index < _splats.size() and _splats[index] != null and _splats[index].visible
+
+
+## The splat is a flat blob a little bigger than the egg's face, in front of it.
+func _make_splat(index: int) -> MeshInstance3D:
+	var white: MeshInstance3D = pieces_of("egg_white")[index]
+	var splat: MeshInstance3D = MeshInstance3D.new()
+	splat.name = "Splat_%d" % index
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 16
+	sphere.rings = 8
+	splat.mesh = sphere
+	var mat: StandardMaterial3D = PrologueSetScript.material(def.splat_color)
+	splat.material_override = mat
+	splat.set_meta("kind", "splat")
+	_body.add_child(splat)
+	var depth: float = _cm(def.egg_depth_cm)
+	splat.position = white.position + Vector3(0.0, 0.0, depth * 0.75)
+	splat.scale = Vector3(_cm(def.egg_face_cm.x) * 0.5 * def.splat_scale, _cm(def.egg_face_cm.y) * 0.5 * def.splat_scale, depth * 0.4)
+	return splat
+
+
+## Where eye `index` is (world, in the lane).
+func eye_point(index: int) -> Vector3:
+	var white: MeshInstance3D = pieces_of("egg_white")[index]
+	var at: Vector3 = _body.to_global(white.position)
+	return Vector3(at.x, at.y, 0.0)
+
+
+## Blind: the yolks swing about wildly (`blind_swing_cm` real cm, `blind_swing_hz`), each eye out of step with the other. `t` is the seconds he has been blind.
+func swing_eyes(t: float) -> void:
+	if _body == null:
+		return
+	var r: float = _cm(def.blind_swing_cm)
+	for i: int in _yolks.size():
+		var phase: float = float(i) * 2.1 + t * def.blind_swing_hz * TAU
+		_yolks[i].position = _yolk_home[i] + Vector3(cos(phase * 1.3) * r, sin(phase) * r, 0.0)
+
+
+## Water on the noodles: they swell and hang limp (thicker, shorter, drooping, pale) and the mouth hangs slack; or they are as they were.
+func set_limp(on: bool) -> void:
+	if on == _limp or _body == null:
+		return
+	_limp = on
+	for piece: MeshInstance3D in pieces_of("strand"):
+		var mat: StandardMaterial3D = piece.material_override as StandardMaterial3D
+		if on:
+			piece.set_meta("home_scale", piece.scale)
+			piece.set_meta("home_pos", piece.position)
+			piece.set_meta("home_color", mat.albedo_color)
+			piece.scale = piece.scale * def.limp_scale
+			piece.position -= Vector3(0.0, _cm(def.limp_droop_cm), 0.0)
+			mat.albedo_color = Color(def.limp_color.r, def.limp_color.g, def.limp_color.b, mat.albedo_color.a)
+		elif piece.has_meta("home_scale"):
+			piece.scale = piece.get_meta("home_scale")
+			piece.position = piece.get_meta("home_pos")
+			var home: Color = piece.get_meta("home_color")
+			mat.albedo_color = Color(home.r, home.g, home.b, mat.albedo_color.a)
+
+
+func is_limp() -> bool:
+	return _limp
+
+
+## How far the mouth hangs open (0..1).
+func slack_amount() -> float:
+	return _slack_u
+
+
 # --- Inside, the jolt and the clench (task 3d-2c) -----------------------------------------------------------
 
 ## The mass's front (its core and its strands and drapes toward the camera) is see-through (`inside_front_alpha`) or as it was: he is inside. The teeth, the mouth and the eyes stay solid.
@@ -281,10 +376,12 @@ func clench_amount() -> float:
 func _physics_process(delta: float) -> void:
 	if _body == null or not enabled:
 		return
-	var moving: bool = _jolt_left > 0.0 or _wobbling or absf(_clench_u - (1.0 if _clenching else 0.0)) > 0.0001
+	var slack_to: float = 1.0 if _limp else 0.0
+	var moving: bool = _jolt_left > 0.0 or _wobbling or absf(_clench_u - (1.0 if _clenching else 0.0)) > 0.0001 or absf(_slack_u - slack_to) > 0.0001
 	if not moving:
 		return
 	_clench_u = move_toward(_clench_u, 1.0 if _clenching else 0.0, delta / maxf(def.clench_close_s, 0.01))
+	_slack_u = move_toward(_slack_u, slack_to, delta / maxf(def.slack_s, 0.01))
 	_wobble_t += delta
 	var mass_y: float = 0.0
 	var teeth_z: float = 0.0
@@ -299,7 +396,7 @@ func _physics_process(delta: float) -> void:
 	var shake: float = sin(_wobble_t * def.clench_wobble_hz * TAU) * _cm(def.clench_wobble_cm) if _wobbling else 0.0
 	for i: int in _teeth.size():
 		var upper: bool = String(_teeth[i].get_meta("row")) == "upper"
-		_teeth[i].position = _tooth_home[i] + Vector3(shake, -close if upper else close, teeth_z)
+		_teeth[i].position = _tooth_home[i] + Vector3(shake, -close if upper else close - _cm(def.slack_drop_cm) * _slack_u, teeth_z)
 
 
 ## The yolks ease toward `target` (a world point: him, or the spot inside the pan while he is inside), each eye from where it is.

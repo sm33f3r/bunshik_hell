@@ -1827,6 +1827,7 @@ static func arena_fight_problems(def: Resource, layout: MapLayoutScript, placed:
 		if tx < burner_spare.left or tx > burner_spare.right or String(tin.drop_platform_id) != burner_spare.def.id:
 			out.append("arena: the tin is not over the spare burner it drops on")
 	out.append_array(arena_lid_problems(def, layout, placed, reach, lid, counter, stove, wall_l, wall_r))
+	out.append_array(arena_cup_problems(def, layout, placed, reach, lid, counter, stove, wall_l))
 	# Empty slots for 3d: between slot_min and slot_max markers, each on a part of the arena, nothing placed at them.
 	var slots: Array[Resource] = []
 	var section: MapSectionScript = null
@@ -1968,6 +1969,76 @@ static func arena_lid_solid_problems(layout: MapLayoutScript, placed: Array[Layo
 		var back: Array[LayoutGeometryScript.Placed] = hop_reach(wall_l, placed, reach, skip, [top, far_side, near_side])
 		if not back.has(top) or not back.has(near_side):
 			out.append("arena: from the pan's near rim '%s' he cannot get back over the lid to the counter left of it" % wall_l.def.id)
+	return out
+
+
+## The water cup (task 3d-3a; BossWaterCupDef) never blocks the way: its size is its real one, low enough to hop onto from the counter either side and to hop over, the slot between the lid and it is wide
+## enough to stand in, it lies clear of the pan's wall when tipped (it is as long as it is high), it is not on a checkpoint, and with its top as a place in the lane he still gets from the counter left of
+## the lid over the lid and the cup to the pan's near rim and back.
+static func arena_cup_problems(def: Resource, layout: MapLayoutScript, placed: Array[LayoutGeometryScript.Placed], reach: JumpReachScript, lid: Resource,
+		counter: LayoutGeometryScript.Placed, stove: LayoutGeometryScript.Placed, wall_l: LayoutGeometryScript.Placed) -> Array[String]:
+	var out: Array[String] = []
+	var cup: Resource = def.water_cup
+	if cup == null or lid == null:
+		return out
+	var m: float = reach.m_per_cm
+	var width: float = float(cup.cup_width_cm) * m
+	var height: float = float(cup.cup_height_cm) * m
+	var gap: float = float(cup.gap_to_pan_m)
+	var right_edge: float = wall_l.left - gap
+	var left_edge: float = right_edge - width
+	var boss: Resource = def.boss
+	var body: float = float(boss.body_half_width_m) * 2.0 if boss != null else 0.96
+	if height > reach.max_rise("jump") + LayoutGeometryScript.EPS:
+		out.append("arena: the water cup is %.2f m high, more than the %.2f m he can safely hop onto" % [height, reach.max_rise("jump")])
+		return out
+	if gap < height:
+		out.append("arena: the water cup is %.2f m from the pan's wall, less than the %.2f m it is long: tipped over it would lie on the wall" % [gap, height])
+	var lx: float = LayoutGeometryScript.item_x(placed, lid, layout)
+	var lid_left: float = lx - float(lid.width_cm) * m * 0.5
+	var lid_right: float = lx + float(lid.width_cm) * m * 0.5
+	if left_edge - lid_right < body + LayoutGeometryScript.EPS:
+		out.append("arena: the slot between the lid (to %.2f m) and the water cup (from %.2f m) is %.2f m, less than the %.2f m he is wide" % [lid_right, left_edge, left_edge - lid_right, body])
+		return out
+	if right_edge > wall_l.left - LayoutGeometryScript.EPS:
+		out.append("arena: the water cup stands on the pan's wall")
+	for cp_id: String in [def.respawn_id, def.debug_start_id]:
+		var cp: Resource = layout.find_checkpoint(String(cp_id))
+		if cp == null:
+			continue
+		var cx: float = LayoutGeometryScript.checkpoint_position(placed, cp).x
+		if cx + body * 0.5 > left_edge and cx - body * 0.5 < right_edge:
+			out.append("arena: the water cup stands on the checkpoint '%s' (x %.2f m)" % [cp_id, cx])
+	var lid_top: LayoutGeometryScript.Placed = _stove_place("arena_lid_top", lid_left, lid_right, counter.top + float(lid.height_cm) * m, counter.section_id)
+	var cup_top: LayoutGeometryScript.Placed = _stove_place("arena_cup_top", left_edge, right_edge, counter.top + height, counter.section_id)
+	var near_side: LayoutGeometryScript.Placed = lane_part(counter, counter.left, lid_left)
+	var slot: LayoutGeometryScript.Placed = lane_part(counter, lid_right, left_edge)
+	var beyond: LayoutGeometryScript.Placed = lane_part(counter, right_edge, wall_l.left)
+	var extra: Array[LayoutGeometryScript.Placed] = [lid_top, cup_top, slot]
+	if beyond.right - beyond.left > body:
+		extra.append(beyond)
+	var skip: Array[String] = [counter.def.id, stove.def.id]
+	for pair: Array in [[slot, "slot"], [beyond, "strip between it and the pan"]]:
+		var side: LayoutGeometryScript.Placed = pair[0]
+		if side.right - side.left <= body:
+			continue
+		if not LayoutGeometryScript.can_hop(side, cup_top, reach):
+			out.append("arena: no hop from the %s up onto the water cup (%.2f m)" % [pair[1], height])
+		if not LayoutGeometryScript.can_hop(cup_top, side, reach):
+			out.append("arena: no way from the water cup down to the %s" % pair[1])
+	var there: Array[LayoutGeometryScript.Placed] = hop_reach(near_side, placed, reach, skip, extra)
+	for want: LayoutGeometryScript.Placed in [lid_top, slot, cup_top]:
+		if not there.has(want):
+			out.append("arena: from the counter left of the lid he cannot reach '%s' past the water cup" % want.def.id)
+	var rim_found: bool = false
+	for p: LayoutGeometryScript.Placed in there:
+		if p.def.id == wall_l.def.id:
+			rim_found = true
+	if not rim_found:
+		out.append("arena: from the counter left of the lid, with the water cup in the lane, no hop leads on to the pan's near rim '%s'" % wall_l.def.id)
+	var back: Array[LayoutGeometryScript.Placed] = hop_reach(wall_l, placed, reach, skip, extra)
+	if not back.has(near_side) and not back.has(lid_top):
+		out.append("arena: from the pan's near rim '%s' he cannot get back past the water cup to the counter left of the lid" % wall_l.def.id)
 	return out
 
 

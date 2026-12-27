@@ -165,6 +165,13 @@ func hop_route(ids: Array[String], max_frames: int = 1800, stop_over: float = 0.
 			Input.action_release("move_right") # over the step he is hopping onto: stop pushing, so he lands on it
 		if grounded and i - since > 27:
 			var feet: float = feet_y()
+			var cup: Node = arena().call("water_cup") if arena() != null else null # (task 3d-3a: the water cup stands between the lid and the pan, 1.31 m wide and 1.40 m high: a plain hop over it)
+			if cup != null and bool(cup.call("is_solid")):
+				var cs: Vector2 = cup.call("span")
+				if cs.x - x < 1.3 and cs.y - x > 0.0 and float(cup.call("top")) + float((cup.call("cup_size") as Vector2).y) > feet + 0.05:
+					Input.action_press("jump")
+					since = i
+					continue
 			for id: String in ids:
 				var p: LayoutGeometryScript.Placed = plat(id)
 				if p.top > feet + 0.05 and (p.left - x) < 1.5 and (p.right - x) > 0.3 and p.top - feet < 2.0:
@@ -211,6 +218,9 @@ func cross_the_lid(gap: float = 1.0) -> bool:
 	Input.action_release("move_right")
 	if not arrived:
 		return false
+	var cup: Node = arena().call("water_cup") if arena() != null else null # (task 3d-3a: the water cup stands 1.16 m past the lid and stops him 0.33 m short of a gap of 1.0 m)
+	if cup != null and bool(cup.call("is_solid")):
+		gap = minf(gap, 0.55)
 	return await walk_to(right + gap, 0.3)
 
 
@@ -810,7 +820,7 @@ func press_everything(n: int) -> float:
 
 ## From the range's start: onto the pan's near rim, then pushing right against the stand-in. Returns how far past the rim's inner edge his centre got (<= 0.05 = blocked).
 func push_against_the_pan() -> float:
-	await put_on("arena_stove", 0.5)
+	await put_on("arena_stove", 2.2) # (past the water cup of task 3d-3a: it stands 0.2 to 1.5 m along the range)
 	if not await hop_route(["arena_pan_wall_l"], 1800, 0.1):
 		return INF
 	Input.action_press("move_right")
@@ -961,7 +971,7 @@ func test_with_the_boss_beaten_a_crust_and_loose_rice_cakes_replace_the_stand_in
 	check(await cross_the_lid(0.4), "he hops over the lid (solid since task 3d-2b) and lands 0.4 m past it: " + describe())
 	check(await walk_right_hopping(zone.position.x - 0.6), "he walks right up to the spill: " + describe())
 	await frames(20)
-	check(asked.is_empty() and not player.get("controlled"), "outside the zone nothing happens")
+	check(asked.is_empty() and not player.get("controlled"), "outside the zone nothing happens: x %.2f zone %.2f..%.2f asked %s" % [player.global_position.x, zone.position.x, zone.end.x, str(asked)])
 	check(await walk_right_hopping(zone.position.x + 0.4), "and into it: " + describe())
 	await frames(2)
 	check_eq(asked, ["delivery"] as Array[String], "cutscene_requested('delivery') once")
@@ -1026,7 +1036,7 @@ func is_inside() -> bool:
 ## Real input: on the range's top beside the pan (left: before the near rim; right: past the far rim), then onto the rim by hopping.
 func stand_on_rim(left: bool) -> bool:
 	if left:
-		await put_on("arena_stove", 0.5)
+		await put_on("arena_stove", 2.2) # (past the water cup of task 3d-3a: it stands 0.2 to 1.5 m along the range)
 		return await hop_route(["arena_pan_wall_l"], 1800, 0.1)
 	await put_on("arena_stove", 14.5)
 	return await climb_route(["arena_pan_wall_r"], 1800, true)
@@ -1179,7 +1189,7 @@ func test_walking_or_a_roll_not_from_a_rim_into_the_stand_in_does_not_take_him_i
 	check(past <= 0.05 and not is_inside() and player.visible, "walking into the mass from the rim only blocks (%.2f m past the edge)" % past)
 	check(player.get("held_by") == null and not player.get("controlled"), "he is free")
 	# A roll along the range's top into the pan's wall (not from a rim): the wall stops him.
-	await put_on("arena_stove", 0.5)
+	await put_on("arena_stove", 2.2) # (past the water cup of task 3d-3a: it stands 0.2 to 1.5 m along the range)
 	await roll_toward(1.0)
 	await frames(60)
 	check(not is_inside() and player.visible and player.global_position.x < wall_l.left, "a roll from the range's top is stopped by the pan's wall, nobody inside (x %.2f, the wall %.2f)" % [player.global_position.x, wall_l.left])

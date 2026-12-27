@@ -16,6 +16,7 @@ recovery_s = 0.7
 damage = 2
 range_m = 9.0
 weight = 1.0
+needs_noodles = true
 runner = ExtResource("2_run")
 hit_width_m = 1.5
 hit_height_m = 0.7

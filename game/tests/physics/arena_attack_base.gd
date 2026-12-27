@@ -211,15 +211,78 @@ func get_on_lid(x_from_right: float) -> bool:
 	return await walk_to(s.y - x_from_right)
 
 
-## ... and on to the counter right of the lid (a walk off its right edge), `gap` metres from the edge.
+## ... and on to the counter right of the lid (a walk off its right edge), `gap` metres from the edge. The water cup (task 3d-3a) stands 1.16 m beyond the lid's edge: with it there he stands in the slot
+## between them (at most `gap` from the edge, and no farther than the cup lets him).
 func get_off_lid_right(gap: float) -> bool:
 	var s: Vector3 = lid_span()
-	return await walk_to(s.y + gap)
+	var cup: Vector3 = cup_span()
+	if cup.x != INF:
+		gap = minf(gap, (cup.x - s.y) * 0.5)
+	var ok: bool = await walk_to(s.y + gap)
+	await until(func() -> bool: return player.get("grounded"), 60) # (down off the lid's edge)
+	await frames(6)
+	return ok
+
+
+## The water cup's span and top as (left, right, top), or INF in x when there is none standing (a tipped cup lies flat and is not in his way).
+func cup_span() -> Vector3:
+	var node: Node = arena()
+	var cup: Node = node.call("water_cup") if node != null else null
+	if cup == null or not bool(cup.call("is_solid")):
+		return Vector3(INF, INF, INF)
+	var span: Vector2 = cup.call("span")
+	var size: Vector2 = cup.call("cup_size")
+	return Vector3(span.x, span.y, float(cup.call("top")) + size.y)
+
+
+## From the slot between the lid and the cup (`dir` 1) or from the strip between the cup and the pan (`dir` -1): a hop up and over the cup (a plain jump with the walk key held, as a player does it: the
+## cup is only 1.31 m wide, so he lands beside it, or on the lid or the cup) and then to the middle of the slot (the way back) or the strip (the way on).
+func over_the_cup(dir: float) -> bool:
+	var c: Vector3 = cup_span()
+	if c.x == INF:
+		return true
+	var walk: String = "move_right" if dir > 0.0 else "move_left"
+	var s: Vector3 = lid_span()
+	var floor_y: float = plat("arena_counter").top
+	var since: int = -100
+	var arrived: bool = false
+	Input.action_press(walk)
+	for i: int in 400:
+		await tree.physics_frame
+		var x: float = player.global_position.x
+		var past: bool = (x > c.y + 0.35) if dir > 0.0 else (x < c.x - 0.35)
+		if player.get("grounded") and past and (absf(feet_y() - floor_y) < 0.2 or (dir < 0.0 and absf(feet_y() - s.z) < 0.2)):
+			arrived = true
+			break
+		if i - since == 26:
+			Input.action_release("jump")
+		if player.get("grounded") and i - since > 27 and not past:
+			var ahead: float = (c.x - x) if dir > 0.0 else (x - c.y)
+			if ahead < 1.2 and ahead > -0.3:
+				Input.action_press("jump")
+				since = i
+	Input.action_release("jump")
+	Input.action_release(walk)
+	if not arrived:
+		return false
+	if dir > 0.0:
+		return await walk_to(c.y + (wall_l().left - c.y) * 0.5, 0.3)
+	return await get_off_lid_right(0.55) # (from the lid he walks off its edge into the slot; already in the slot, nothing to do)
+
+## From the debug start: onto the lid, off its right edge into the slot, over the cup and into the strip between it and the pan's near rim (the way to the rim).
+func get_to_the_rim_strip() -> bool:
+	if not await get_on_lid(2.5):
+		return false
+	if not await get_off_lid_right(0.55):
+		return false
+	return await over_the_cup(1.0)
 
 
 ## From the lid: over the pan's near rim and through the boss (a roll in, a roll out to the right): he ends on the range's top right of the pan. Real input all the way.
 func get_right_of_pan() -> bool:
 	if not await get_off_lid_right(1.2):
+		return false
+	if not await over_the_cup(1.0):
 		return false
 	var rim: LayoutGeometryScript.Placed = wall_l()
 	if not await hop_onto(rim.left, rim.right, rim.top, 1.0):

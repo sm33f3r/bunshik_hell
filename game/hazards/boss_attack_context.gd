@@ -118,3 +118,84 @@ func half_width(body: Node3D) -> float:
 
 func half_height(body: Node3D) -> float:
 	return float(body.get("body_half_height"))
+
+
+# --- Task 3d-3a: sauce on the eyes (blind aim), the puddles and the cup ----------------------------------------
+
+## The boss's sight (boss_sight.gd, null when there is none), the puddle pool (boss_puddles.gd) and a callable that gives the cup's span (x of its left and right edge: Vector2, or Vector2(INF, INF) when it is
+## not standing). The seeded draws of the blind aim.
+var sight: Object = null
+## The fight (boss_fight.gd): the noodles hang limp when it says so (task 3d-3a).
+var fight: Object = null
+var puddles: Object = null
+var cup_span_fn: Callable = Callable()
+var aim_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func is_blind() -> bool:
+	return sight != null and is_instance_valid(sight) and bool(sight.call("is_blind"))
+
+
+## The spans of the standing cup and the solid lid (x ranges): nothing aims there.
+func blocked_spans() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var lid_s: Vector3 = lid_span()
+	if lid_s.x != INF:
+		out.append(Vector2(lid_s.x, lid_s.y))
+	if cup_span_fn.is_valid():
+		var cup: Vector2 = cup_span_fn.call()
+		if cup.x != INF:
+			out.append(cup)
+	return out
+
+
+## Where a blind boss aims when he is at `from_x`: a spot on the fight level (the counter's and the range's top) in the attack's reach (`reach_m` of the pan's outer wall, 0 = no limit), at least
+## `blind_min_distance_m` from him, not on the lid or the cup.
+func blind_spot(from_x: float, reach_m: float) -> float:
+	var ranges: Array[Vector2] = landing_ranges(boss_def.puddle_margin_m)
+	if reach_m > 0.0:
+		var left: float = float(wall_l.get("left")) - reach_m
+		var right: float = float(wall_r.get("right")) + reach_m
+		for i: int in ranges.size():
+			ranges[i] = Vector2(maxf(ranges[i].x, left), minf(ranges[i].y, right))
+	return pick_spot(ranges, blocked_spans(), from_x, boss_def.blind_min_distance_m, aim_rng)
+
+
+## Of `ranges` (x from, x to) minus `blocked` and minus `min_distance` either side of `from_x`: a spot, drawn evenly over what is left. When nothing is left: the end of a range farthest from `from_x`.
+static func pick_spot(ranges: Array[Vector2], blocked: Array[Vector2], from_x: float, min_distance: float, rng: RandomNumberGenerator) -> float:
+	var open: Array[Vector2] = []
+	for r: Vector2 in ranges:
+		if r.y > r.x:
+			open.append(r)
+	var cuts: Array[Vector2] = blocked.duplicate()
+	cuts.append(Vector2(from_x - min_distance - 0.01, from_x + min_distance + 0.01))
+	for cut: Vector2 in cuts:
+		var next: Array[Vector2] = []
+		for r: Vector2 in open:
+			if cut.y <= r.x or cut.x >= r.y:
+				next.append(r)
+				continue
+			if cut.x > r.x:
+				next.append(Vector2(r.x, cut.x))
+			if cut.y < r.y:
+				next.append(Vector2(cut.y, r.y))
+		open = next
+	var total: float = 0.0
+	for r: Vector2 in open:
+		total += r.y - r.x
+	if total <= 0.001:
+		var best: float = from_x
+		var best_d: float = -1.0
+		for r: Vector2 in ranges:
+			for edge: float in [r.x, r.y]:
+				if absf(edge - from_x) > best_d:
+					best_d = absf(edge - from_x)
+					best = edge
+		return best
+	var roll: float = rng.randf() * total
+	for r: Vector2 in open:
+		roll -= r.y - r.x
+		if roll <= 0.0:
+			return r.y + roll
+	var last: Vector2 = open[open.size() - 1]
+	return lerpf(last.x, last.y, rng.randf())

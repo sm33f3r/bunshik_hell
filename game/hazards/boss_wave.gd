@@ -89,6 +89,8 @@ func step_active(t: float, delta: float) -> void:
 			var front: float = float(wave["x"]) + float(wave["dir"]) * _d.width_m * 0.5
 			if (float(wave["end"]) - front) * float(wave["dir"]) <= 0.0:
 				wave["fade"] = 0.0 # its front is at the wall: it fades out where it is
+				if ctx.puddles != null and is_instance_valid(ctx.puddles):
+					ctx.puddles.call("leave", ctx, float(wave["dir"]), ctx.boss_def.puddle_count) # (task 3d-3a) it leaves small sauce puddles on its side
 			_hit(wave)
 		else:
 			wave["fade"] = float(wave["fade"]) + delta

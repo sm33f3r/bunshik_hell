@@ -73,6 +73,8 @@ func reach_rim(left: bool) -> bool:
 	if left:
 		if not await get_off_lid_right(1.2):
 			return false
+		if not await over_the_cup(1.0):
+			return false
 	elif not await get_right_of_pan():
 		return false
 	else:
@@ -343,6 +345,13 @@ func test_a_cool_tteok_knocked_back_during_the_clench_takes_a_tooth() -> void:
 	await open_arena(SPIT, true)
 	check(await get_on_lid(2.5), "on the lid: " + describe())
 	check(await get_off_lid_right(1.2), "on the counter beside the lid: " + describe())
+	# The water cup of task 3d-3a would stand in the way of the roll back: a real roll into it tips it (it lies flat and is not solid for 25 s), and the limp noodles dry within 8 s (the clench needs them firm).
+	var cup_node: Node = arena().call("water_cup")
+	await roll_toward(1.0)
+	check(await until(func() -> bool: return not bool(cup_node.call("is_standing")), 30), "he tips the water cup")
+	check(await until(func() -> bool: return bool(fight_node().call("is_limp")), 60), "the water lands: the noodles hang limp")
+	check(await until(func() -> bool: return not bool(fight_node().call("is_limp")), 700), "and the noodles dry: " + describe())
+	await settle()
 	release()
 	check(await at_phase("telegraph", 400), "the spit begins")
 	check(await until(func() -> bool: return phase() == "idle" and runner() == null, 900), "it ends")

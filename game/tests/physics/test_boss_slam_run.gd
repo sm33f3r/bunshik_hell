@@ -158,6 +158,7 @@ func test_rolling_into_the_boss_in_the_telegraph_cancels_the_slam_and_leaves_not
 	await open_arena(SLAM)
 	check(await get_on_lid(2.5), "he is on the lid")
 	check(await get_off_lid_right(1.2), "off its right edge")
+	check(await over_the_cup(1.0), "over the water cup")
 	var rim: LayoutGeometryScript.Placed = wall_l()
 	check(await hop_onto(rim.left, rim.right, rim.top, 1.0), "he stands on the near rim: " + describe())
 	release()

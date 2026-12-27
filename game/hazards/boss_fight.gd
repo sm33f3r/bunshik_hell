@@ -32,6 +32,9 @@ var melt_t: float = 0.0
 ## Task 3d-2c: the mouth is clenched after he comes out (the seconds it still is), and whether the entry's invulnerability may still be passed by the first mid-air roll.
 var clench_left: float = 0.0
 var _entry_grace: bool = false
+## Task 3d-3a: the noodles hang limp (water) for this many more seconds, and the boss's sight (set by the arena; null = none), which makes the yolks swing while he is blind.
+var limp_left: float = 0.0
+var sight: Object = null
 
 var _arena: ArenaDefScript
 var _boss: BossScript
@@ -148,8 +151,23 @@ func hit(source: String, from_side: float) -> bool:
 	return true
 
 
-## He is out: the mouth clenches for `clench_s`.
+## Task 3d-3a: water on the noodles. They hang limp for `seconds` (a new soaking starts the time again) and the mouth hangs slack: a clench ends at once, and none starts while they are limp.
+func soak(seconds: float) -> void:
+	if not enabled or is_beaten() or not is_instance_valid(_boss) or _boss.rise < 0.999:
+		return
+	limp_left = maxf(seconds, 0.0)
+	_boss.set_limp(limp_left > 0.0)
+	_end_clench()
+
+
+func is_limp() -> bool:
+	return limp_left > 0.0
+
+
+## He is out: the mouth clenches for `clench_s` (not while it hangs slack).
 func _on_left(_side: float) -> void:
+	if limp_left > 0.0:
+		return
 	clench_left = def.clench_s
 	if is_instance_valid(_boss):
 		_boss.set_clench(true, false)
@@ -267,6 +285,7 @@ func _physics_process(delta: float) -> void:
 	_watch_player()
 	_step_flight(delta)
 	_step_clench(delta)
+	_step_limp(delta)
 	if invulnerable_left > 0.0:
 		invulnerable_left = maxf(invulnerable_left - delta, 0.0)
 		if invulnerable_left <= 0.0:
@@ -279,6 +298,15 @@ func _physics_process(delta: float) -> void:
 	_aim_eyes(delta)
 	_step_absorb(delta)
 	_update_ghost(is_instance_valid(_inside) and _inside.inside and is_instance_valid(_player))
+
+
+## Task 3d-3a: the soaked noodles dry (or the boss is beaten and they are as they were).
+func _step_limp(delta: float) -> void:
+	if limp_left <= 0.0:
+		return
+	limp_left = 0.0 if is_beaten() else maxf(limp_left - delta, 0.0)
+	if limp_left <= 0.0 and is_instance_valid(_boss):
+		_boss.set_limp(false)
 
 
 func _step_clench(delta: float) -> void:
@@ -308,6 +336,9 @@ func _exit_tree() -> void:
 
 
 func _aim_eyes(delta: float) -> void:
+	if sight != null and is_instance_valid(sight) and bool(sight.call("is_blind")):
+		_boss.swing_eyes(float(sight.get("blind_t"))) # blind: the yolks swing about wildly (task 3d-3a)
+		return
 	var target: Vector3 = Vector3(_boss.centre_x(), _boss.sauce_y() + 1.0, 0.0)
 	if is_instance_valid(_inside) and _inside.inside and is_instance_valid(_player):
 		target = _inside.inside_spot(_player) # (the spot inside the pan, whatever his hop)

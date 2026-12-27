@@ -64,3 +64,34 @@ clench_wobble_hz = 22.0
 clench_bounce_m_s = Vector2(1.5, 5)
 attack_after_exit_min_s = 0.5
 attack_after_exit_max_s = 1.0
+
+; Task 3d-3a (all 🟡 until a playtest): sauce on the eyes. A flick from within 8.0 m of the pan's outer wall (the flick's own range) arcs up to an uncovered eye in 0.35 s; a covered eye clears after
+; 6.0 s; both covered = blind for 5.0 s, then 6.0 s in which no eye can be covered. Blind, the lash, the slam and the spit aim at a spot at least 4.0 m from him.
+eye_reach_m = 8.0
+eye_cover_s = 6.0
+blind_s = 5.0
+blind_immune_s = 6.0
+blind_min_distance_m = 4.0
+sauce_shot_s = 0.35
+sauce_shot_arc_m = 1.2
+splat_scale = 1.2
+splat_color = Color(0.75, 0.12, 0.08, 1)
+blind_swing_cm = 1.6
+blind_swing_hz = 2.5
+; Each wave leaves 2 small puddles on its side when it fades: 8.0 s, +1 sauce when he touches one, at most 4, 0.6 m clear of the pan, the steps, the lid and the cup.
+puddle_count = 2
+puddle_life_s = 8.0
+puddle_max = 4
+puddle_gain = 1
+puddle_width_cm = 4.0
+puddle_height_cm = 0.3
+puddle_margin_m = 0.6
+puddle_gap_m = 1.2
+puddle_fade_s = 0.5
+puddle_color = Color(0.78, 0.10, 0.07, 1)
+; Soaked noodles: thicker, shorter, drooping and pale; the mouth hangs slack (the lower row 1.2 cm lower).
+limp_scale = Vector3(1.4, 0.6, 1.4)
+limp_droop_cm = 1.5
+limp_color = Color(0.98, 0.95, 0.80, 1)
+slack_drop_cm = 1.2
+slack_s = 0.25

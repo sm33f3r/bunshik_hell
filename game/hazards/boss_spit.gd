@@ -69,7 +69,7 @@ func step_active(t: float, _delta: float) -> void:
 func _fire() -> void:
 	fired += 1
 	var body: Node3D = ctx.player()
-	var aim: float = body.global_position.x if body != null else origin().x
+	var aim: float = aim_x(body.global_position.x, true) if body != null else origin().x
 	if ctx.spat != null:
 		ctx.spat.call("launch", ctx, _d, origin(), aim, _id)
 

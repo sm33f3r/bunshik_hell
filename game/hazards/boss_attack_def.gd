@@ -16,6 +16,8 @@ extends Resource
 @export var range_m: float = 0.0
 ## How likely it is to be picked, next to the others (0 = never).
 @export var weight: float = 1.0
+## Task 3d-3a: it uses the boss's noodles (the lash). While they hang limp (water on them) it is never picked, and one that runs is cancelled.
+@export var needs_noodles: bool = false
 ## The script that runs it (extends boss_attack_runner.gd).
 @export var runner: Script
 

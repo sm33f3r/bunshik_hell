@@ -88,14 +88,16 @@ func _set_origin() -> void:
 	_origin = Vector3(ctx.boss.centre_x() + side * half * _d.origin_frac, ctx.boss.sauce_y() + ctx.boss.full_height() * 0.8, 0.0)
 
 
-## The shadow goes under him: the surface he stands on (or would land on).
+## The shadow goes under him: the surface he stands on (or would land on). A blind boss puts it on a spot at least `blind_min_distance_m` from him instead, and the slam lands there.
 func _follow_him() -> void:
 	var body: Node3D = ctx.player()
 	if body == null:
 		return
 	var feet: float = body.global_position.y - ctx.half_height(body)
 	var top: float = feet if bool(body.get("grounded")) else ctx.surface_at(body.global_position.x, feet)
-	locked_x = body.global_position.x
+	locked_x = aim_x(body.global_position.x)
+	if locked_x != body.global_position.x:
+		top = ctx.floor_at(locked_x)
 	locked_top = top
 	_shadow.position = Vector3(locked_x, locked_top + _d.shadow_height_m * 0.5, 0.0)
 

@@ -14,6 +14,20 @@ func setup(def: AttackDefScript, context: ContextScript) -> void:
 	ctx = context
 
 
+## Task 3d-3a: a blind boss aims at a spot, not at him: the x this attack aims at. His own x while the boss sees; else a spot at least `blind_min_distance_m` from him on the fight level and in this attack's
+## reach, kept for the attack (drawn again when he has come within that distance of it, or when `fresh` asks for a new one: each rice cake of the spit).
+var _blind_x: float = INF
+
+
+func aim_x(him_x: float, fresh: bool = false) -> float:
+	if ctx == null or not ctx.is_blind():
+		_blind_x = INF
+		return him_x
+	if fresh or _blind_x == INF or absf(_blind_x - him_x) < ctx.boss_def.blind_min_distance_m:
+		_blind_x = ctx.blind_spot(him_x, attack.range_m)
+	return _blind_x
+
+
 func begin_telegraph() -> void:
 	pass
 

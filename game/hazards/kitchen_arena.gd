@@ -22,6 +22,9 @@ const InsideScript := preload("res://hazards/boss_inside.gd")
 const FightScript := preload("res://hazards/boss_fight.gd")
 const AttacksScript := preload("res://hazards/boss_attacks.gd")
 const SpatScript := preload("res://hazards/boss_spat.gd")
+const SightScript := preload("res://hazards/boss_sight.gd")
+const PuddlesScript := preload("res://hazards/boss_puddles.gd")
+const WaterCupScript := preload("res://hazards/boss_water_cup.gd")
 
 ## A cutscene is asked for by its data id ("boss_emerge", "delivery"). A real cutscene listens for this and sets `placeholder_cutscenes` false.
 signal cutscene_requested(cutscene_id: String)
@@ -52,6 +55,9 @@ var _inside: InsideScript = null
 var _fight: FightScript = null
 var _attacks: AttacksScript = null
 var _spat: SpatScript = null
+var _sight: SightScript = null
+var _puddles: PuddlesScript = null
+var _cup: WaterCupScript = null
 var _lid: Node3D = null
 ## The lid is the pan's cover (solid on it, or on its way off it) and has not yet arrived on the counter.
 var _lid_covering: bool = false
@@ -134,6 +140,12 @@ func set_enabled(on: bool) -> void:
 		_attacks.set_enabled(on)
 	if _spat != null:
 		_spat.set_enabled(on)
+	if _sight != null:
+		_sight.set_enabled(on)
+	if _puddles != null:
+		_puddles.set_enabled(on)
+	if _cup != null:
+		_cup.set_enabled(on)
 	if _card != null:
 		_card.set_physics_process(on)
 
@@ -174,6 +186,24 @@ func fight() -> FightScript:
 	return _fight
 
 
+## The boss's sight (the sauce on its eyes; null before the stand-in has risen), the sauce puddles and the water cup (null before they are built, and after the boss is beaten).
+func sight() -> SightScript:
+	return _sight
+
+
+func puddles() -> PuddlesScript:
+	return _puddles
+
+
+func water_cup() -> WaterCupScript:
+	return _cup
+
+
+## The cup's span (x of its left and right edge), or INF when there is none: where nothing aims and no puddle lies.
+func cup_span() -> Vector2:
+	return _cup.span() if _cup != null and is_instance_valid(_cup) else Vector2(INF, INF)
+
+
 func label_text() -> String:
 	if _label_layer == null or not _label_layer.visible:
 		return ""
@@ -200,12 +230,32 @@ func _build_boss() -> void:
 	if not _is_defeated() and _game_state != null and _game_state.boss_emerge_played:
 		_make_stand_in()
 		_boss.set_rise(1.0)
+		_make_cup()
 		_arm_attacks() # the emerge has played already: its wait starts with the life
+
+
+## The water cup (task 3d-3a): it stands from the emerge's end on (a death builds a full one), never once the boss is beaten.
+func _make_cup() -> void:
+	if _cup != null or _builder == null or def == null or def.water_cup == null or _is_defeated():
+		return
+	_cup = WaterCupScript.new()
+	_cup.name = "WaterCup"
+	_cup.enabled = enabled
+	add_child(_cup)
+	if not _cup.build(_builder, def, def.water_cup, _game_state, Callable(self, "fight")):
+		_cup.queue_free()
+		_cup = null
 
 
 func _clear_boss() -> void:
 	_free_inside()
 	_free_attacks()
+	for node: Node in [_sight, _puddles, _cup]:
+		if node != null:
+			node.queue_free()
+	_sight = null
+	_puddles = null
+	_cup = null
 	if _spat != null:
 		_spat.clear_all()
 		_spat.queue_free()
@@ -252,11 +302,25 @@ func _make_stand_in() -> void:
 	_spat.enabled = enabled
 	add_child(_spat)
 	_spat.build(_boss, _fight, _game_state, float(_builder.get("m_per_cm")))
+	_sight = SightScript.new()
+	_sight.name = "Sight"
+	_sight.enabled = enabled
+	add_child(_sight)
+	if _sight.build(_builder, def, def.boss, _boss, _inside, _game_state):
+		_fight.sight = _sight
+	else:
+		_sight.queue_free()
+		_sight = null
+	_puddles = PuddlesScript.new()
+	_puddles.name = "Puddles"
+	_puddles.enabled = enabled
+	add_child(_puddles)
+	_puddles.build(def.boss, _inside, _game_state, float(_builder.get("m_per_cm")))
 	_attacks = AttacksScript.new()
 	_attacks.name = "Attacks"
 	_attacks.enabled = enabled
 	add_child(_attacks)
-	if not _attacks.build(_builder, def, def.boss, _boss, _inside, _cooking, _game_state, _spat, Callable(self, "lid")):
+	if not _attacks.build(_builder, def, def.boss, _boss, _inside, _cooking, _game_state, _spat, Callable(self, "lid"), _fight, _sight, _puddles, Callable(self, "cup_span")):
 		_attacks.queue_free()
 		_attacks = null
 
@@ -459,6 +523,7 @@ func _finish_emerge() -> void:
 	_end_lid()
 	if _cooking != null:
 		_cooking.set_agitation(0.0)
+	_make_cup()
 	_arm_attacks()
 	_show_label(false)
 	_release_camera()
@@ -530,6 +595,9 @@ func _flow_signal(signal_name: String, args: Array) -> void:
 ## The boss is beaten while the arena stands: the stand-in goes and the defeated picture shows.
 func _show_defeat_now() -> void:
 	_free_inside()
+	for node: Object in [_sight, _puddles, _cup]:
+		if node != null and is_instance_valid(node):
+			node.call("clear") # the eyes clear, the puddles and the cup gone (task 3d-3a)
 	if _boss != null:
 		_boss.queue_free()
 		_boss = null
