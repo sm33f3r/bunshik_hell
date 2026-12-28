@@ -97,9 +97,9 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: DefScript, boss: 
 		teeth = mini(debug_teeth, def.teeth_total) # --boss-teeth=N (debug builds): the fight starts with N
 	_boss.set_teeth_left(teeth)
 	if debug_teeth >= 1 and order_def != null and teeth <= int(order_def.get("teeth_trigger")):
-		order_done = true # --boss-teeth=N of the trigger or fewer: phase 2 from the start, the cheese on, no scene
+		order_done = true # --boss-teeth=N of the trigger or fewer: phase 2 from the start, the cheese on and fully melted, no scene
 		phase = int(order_def.get("phase_after"))
-		_boss.set_cheese_cover(order_def, 1.0)
+		_boss.set_cheese_done(order_def) # (all poured and fully melted: the melt value is 1)
 	_build_ghost()
 	if _inside != null:
 		_inside.fight = self

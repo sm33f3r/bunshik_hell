@@ -13,6 +13,7 @@ extends Node3D
 ## A death builds the arena anew, and so the fight starts over. At 0 teeth GameState.boss_defeated is set and the defeated picture replaces the stand-in (the loose teeth stay on the counter).
 ## Task 3d-3b: the special beside the lid (2 나트륨) stuns the boss (BossLid: the lid arcs onto the mass for 4 s, then back home); without a boss in the life the lid is the plain pushable object. And the hidden
 ## 간장 shelf above the spice shelf: the same 간장 bottle as the dining room's stands on it (this piece makes it, anew with every life) and a slow drip (SoyDrip) falls from it as a clue.
+## Task 3d-4b: the kitchen behind the lane (KitchenBackdrop, data/arena/kitchen_backdrop.tres) replaces the empty background; the cheese is shredded mozzarella (CheeseTopping) and the manager has a body.
 ## Task 3d-4: the cheese order at 50% (BossCheeseOrder, data/arena/cheese_order.tres, cutscene id "cheese_order"): this piece makes it with the stand-in and holds the fight while it plays (`order_freeze`:
 ## the running attack is cancelled, the waves and the flying rice cakes are cleared, the lid goes home, he is spat out if he was inside, every fight piece is switched off) and the camera (`order_camera`).
 
@@ -32,6 +33,7 @@ const WaterCupScript := preload("res://hazards/boss_water_cup.gd")
 const LidStunScript := preload("res://hazards/boss_lid.gd")
 const SoyDripScript := preload("res://hazards/soy_drip.gd")
 const OrderScript := preload("res://hazards/boss_cheese_order.gd")
+const BackdropScript := preload("res://hazards/kitchen_backdrop.gd")
 
 ## A cutscene is asked for by its data id ("boss_emerge", "delivery"). A real cutscene listens for this and sets `placeholder_cutscenes` false.
 signal cutscene_requested(cutscene_id: String)
@@ -69,6 +71,8 @@ var _lid: Node3D = null
 var _lid_stun: LidStunScript = null
 var _drip: SoyDripScript = null
 var _order: OrderScript = null
+## Task 3d-4b: the kitchen seen behind the lane (a picture; null without its data).
+var _backdrop: BackdropScript = null
 ## The fight's pieces are held for the cheese order (they stay switched off whatever `set_enabled` says).
 var _order_hold: bool = false
 var _soy_bottle: Node3D = null
@@ -116,6 +120,7 @@ func bind_section(builder: Node, _section_id: String, _life: int) -> void:
 		add_child(_cooking)
 		_cooking.build(builder)
 	_builder = builder
+	_build_backdrop()
 	_find_lid()
 	_build_boss()
 	if _emerge_pending():
@@ -168,6 +173,8 @@ func set_enabled(on: bool) -> void:
 		_drip.set_enabled(on)
 	if _order != null:
 		_order.set_enabled(on)
+	if _backdrop != null:
+		_backdrop.set_enabled(on)
 	if _order_hold:
 		_hold_fight(true)
 	if _card != null:
@@ -232,6 +239,26 @@ func lid_stun() -> LidStunScript:
 ## The cheese order (null before the stand-in has risen, and without its data).
 func order() -> OrderScript:
 	return _order
+
+
+## The kitchen behind the arena (null without its data).
+func backdrop() -> BackdropScript:
+	return _backdrop
+
+
+func _build_backdrop() -> void:
+	if _backdrop != null:
+		_backdrop.queue_free()
+		_backdrop = null
+	if _builder == null or def == null or def.backdrop == null:
+		return
+	_backdrop = BackdropScript.new()
+	_backdrop.name = "Backdrop"
+	_backdrop.enabled = enabled
+	add_child(_backdrop)
+	if not _backdrop.build(_builder, def, def.backdrop):
+		_backdrop.queue_free()
+		_backdrop = null
 
 
 func soy_bottle() -> Node3D:

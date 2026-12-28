@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://data/arena/lid_stun.tres" id="5_lid"]
 [ext_resource type="Resource" path="res://data/arena/soy_drip.tres" id="6_drip"]
 [ext_resource type="PackedScene" path="res://items/ganjang_bottle.tscn" id="7_bottle"]
+[ext_resource type="Resource" path="res://data/arena/kitchen_backdrop.tres" id="8_backdrop"]
 
 ; Tasks 3c-iii-b1, b2a and b2b-1: the kitchen's boss arena in gray box (hazards/kitchen_arena.gd, hazards/arena_def.gd). It is a section of its own, "kitchen_boss_arena" (the platforms
 ; are in map01_layout.tres), reached only by the manager's throw (data/arena/manager_throw.tres). A floor of about 47 m 🟡 is shut in on both sides by real objects too high to climb
@@ -220,6 +221,7 @@ steam_rise_m = 4.5
 steam_period_s = 3.5
 steam_puff_m = 0.5
 boss = ExtResource("3_boss")
+backdrop = ExtResource("8_backdrop")
 water_cup = ExtResource("4_cup")
 lid_stun = ExtResource("5_lid")
 soy_shelf_id = "arena_soy_shelf"

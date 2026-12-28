@@ -12,6 +12,7 @@ const BossDefScript := preload("res://hazards/boss_stand_in_def.gd")
 const WaterCupDefScript := preload("res://hazards/boss_water_cup_def.gd")
 const LidStunDefScript := preload("res://hazards/boss_lid_def.gd")
 const SoyDripDefScript := preload("res://hazards/soy_drip_def.gd")
+const BackdropDefScript := preload("res://hazards/kitchen_backdrop_def.gd")
 
 ## Game metres per real metre (the world scale): his 5.5 cm length is 0.96 m.
 const GAME_M_PER_REAL_M: float = 17.45
@@ -87,6 +88,10 @@ const SIZE_TOLERANCE: float = 0.01
 @export_group("The boss's stand-in (task 3c-iii-b2b-2)")
 ## The gray-box boss that rises out of the pan after the throw, the defeated placeholder and the two placeholder cutscenes (data/arena/boss_stand_in.tres). null = none.
 @export var boss: BossDefScript
+
+@export_group("The kitchen behind the arena (task 3d-4b)")
+## The snack-shop kitchen seen behind the lane (data/arena/kitchen_backdrop.tres): picture only. null = none.
+@export var backdrop: BackdropDefScript
 
 @export_group("The water cup (task 3d-3a)")
 ## The steel water cup on the counter between the lid and the pan (data/arena/water_cup.tres). null = none.

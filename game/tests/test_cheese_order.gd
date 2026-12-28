@@ -127,7 +127,8 @@ func test_the_briefs_numbers() -> void:
 	check(order.cutscene.skip_guard_s > 0.0, "the skip input has a guard")
 	check(order.arm != null and order.arm.pose("reach") != null, "the hand has the arm's data")
 	check(order.pose_hold != null and order.pose_shake != null, "and its two poses")
-	check(order.melt_delay_s + order.melt_s <= order.shake_s + 0.0001, "the cheese has melted by the end of the shake")
+	check(order.melt_s >= 11.0 and order.melt_s <= 13.0, "the cheese melts over about 12 s (%.1f s)" % order.melt_s)
+	check_eq(order.head_scale, 3.0, "the head is drawn 3 times its real size (the one deliberate exception)")
 	check(order.grow_delay_s + order.grow_s <= order.shake_s + 0.0001, "and the teeth are back by then")
 	var boss: BossDefScript = load(BOSS_PATH) as BossDefScript
 	check(boss.cheese_order == order, "the boss's data names the order")
@@ -146,12 +147,12 @@ func test_a_line_lasts_as_long_as_its_audio_but_at_least_a_second_and_a_missing_
 
 # --- The face ------------------------------------------------------------------------------------------------
 
-func test_the_face_is_a_head_24_cm_high_that_turns_aside_and_whose_mouth_opens() -> void:
+func test_the_face_is_a_head_24_cm_high_times_the_head_scale_that_turns_aside_and_whose_mouth_opens() -> void:
 	var order: OrderDefScript = _order()
 	var face: FaceScript = FaceScript.new()
 	_nodes.append(face)
 	face.build(order, M)
-	check(absf(face.head_height_m() - 24.0 * M) < 0.001, "the head is 24 cm times the world scale: %.3f m" % face.head_height_m())
+	check(absf(face.head_height_m() - 24.0 * order.head_scale * M) < 0.001, "the head is 24 cm times the head scale times the world scale: %.3f m" % face.head_height_m())
 	for kind: String in ["head", "eye_white", "pupil", "nose", "jowl", "mouth"]:
 		var found: int = 0
 		for child: Node in face.get_node("Head").get_children():

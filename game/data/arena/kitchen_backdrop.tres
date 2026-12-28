@@ -1,0 +1,65 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/kitchen_backdrop_def.gd" id="1_def"]
+
+; Task 3d-4b: the boss arena's background (hazards/kitchen_backdrop_def.gd explains every field; hazards/kitchen_backdrop.gd builds it). A small Korean snack-shop kitchen far behind the lane:
+; a tiled wall 150 cm behind the lane's back edge (26 m 🟡), a steel extractor hood, a rail with hanging ladles and strainers, two shelves with stacked steel bowls and pots, a gas pipe with a valve and a small
+; steamed-up window that gives soft light. Picture only (no collider), no text of any kind, darker and less saturated than the fight. Real sizes 🔍 (real cm x 17.45 game m per real m): a 270 cm ceiling,
+; 15 cm wall tiles, a 90 cm hood, a 90 cm worktop, a 22 cm bowl, a 24 cm pot. Every position and colour is 🟡 until a playtest.
+
+[resource]
+script = ExtResource("1_def")
+wall_gap_cm = 200.0
+ceiling_cm = 270.0
+margin_m = 100.0
+front_reach_m = 30.0
+wall_color = Color(0.37, 0.4, 0.39, 1)
+floor_color = Color(0.2, 0.2, 0.19, 1)
+ceiling_color = Color(0.16, 0.16, 0.15, 1)
+tile_cm = 15.0
+grout_cm = 0.4
+grout_color = Color(0.2, 0.21, 0.2, 1)
+tile_variation = 0.04
+tile_seed = 5
+counter_cm = Vector3(380.0, 90.0, 60.0)
+counter_color = Color(0.3, 0.31, 0.32, 1)
+hood_x_m = 10.0
+hood_cm = Vector3(90.0, 30.0, 55.0)
+hood_bottom_cm = 150.0
+chimney_cm = 30.0
+steel_color = Color(0.42, 0.43, 0.44, 1)
+dark_steel_color = Color(0.27, 0.28, 0.29, 1)
+rail_x_m = 58.0
+rail_length_cm = 110.0
+rail_height_cm = 175.0
+rail_radius_cm = 0.8
+ladle_count = 4
+strainer_count = 3
+ladle_cm = Vector2(32.0, 9.0)
+strainer_cm = Vector2(16.0, 24.0)
+shelf_a_x_m = 36.0
+shelf_b_x_m = -10.0
+shelf_a_height_cm = 115.0
+shelf_b_height_cm = 135.0
+shelf_cm = Vector2(120.0, 25.0)
+shelf_thickness_cm = 3.0
+bowl_cm = Vector2(22.0, 7.0)
+bowl_stack = 4
+pot_cm = Vector2(24.0, 20.0)
+pipe_x_m = -3.0
+pipe_radius_cm = 2.0
+pipe_run_height_cm = 105.0
+pipe_run_cm = 150.0
+valve_cm = Vector3(9.0, 4.0, 4.0)
+pipe_color = Color(0.38, 0.34, 0.24, 1)
+valve_color = Color(0.36, 0.2, 0.18, 1)
+window_x_m = 40.0
+window_cm = Vector2(80.0, 60.0)
+window_sill_cm = Vector2(125.0, 4.0)
+frame_color = Color(0.22, 0.22, 0.21, 1)
+pane_color = Color(0.62, 0.66, 0.64, 1)
+pane_glow = 0.55
+light_color = Color(0.85, 0.9, 0.88, 1)
+light_energy = 1.2
+light_range_m = 60.0
+light_layer = 20

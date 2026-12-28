@@ -4,7 +4,8 @@ extends Node3D
 ## sent home, he is spat out if he was inside, every fight timer stops). He is held (his `held_by` is this node: no input, nothing hurts him) and put on his feet if he was in the air.
 ## Parts 1 and 2 play once per session (GameState.cheese_order_played): the camera tilts up to the manager's face, a customer (never seen) and the manager say four lines (voice on the Dialogue bus, a subtitle
 ## in the style of the manager's first line), and the skip input (ui_accept, as the other cutscenes) jumps to part 3. Part 3 plays on every life: the camera returns, the manager's hand shakes out a bag of
-## shredded cheese, which melts over the mass as thick drapes that stay, 4 teeth grow back held in cheese, and the fight goes on in phase 2 (the boss fight's `phase`).
+## shredded mozzarella (task 3d-4b: several hundred thin strips that fall onto the mass and stay shreds), 4 teeth grow back held by strings of cheese, and the fight goes on in phase 2 (the boss fight's `phase`).
+## The cheese then melts by itself over `melt_s` seconds into one glossy skin (BossStandIn.start_cheese_melt; the melt value is the stand-in's).
 ## Time runs in physics ticks, so a paused game holds the scene and its audio (the voice player pauses with the tree). A death frees this node with the arena. Gray box; `set_enabled(false)` holds it still.
 
 signal started(cutscene_id: String)
@@ -60,11 +61,6 @@ var _gap_left: float = 0.0
 var _voice_ours: bool = false
 var _subtitle_layer: CanvasLayer = null
 var _subtitle_label: Label = null
-var _shreds: Array[Dictionary] = []
-var _shred_acc: float = 0.0
-var _shred_mesh: CapsuleMesh = null
-var _shred_mat: StandardMaterial3D = null
-var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _grown: Array[int] = []
 var _map: Node = null
 
@@ -89,7 +85,6 @@ func build(order_def: DefScript, arena_def: ArenaDefScript, builder: Node, boss:
 	_m = float(builder.get("m_per_cm"))
 	_depth = float(builder.get("depth_m"))
 	_rim_y = maxf(float(wall_l.get("top")), float(wall_r.get("top")))
-	_rng.seed = def.drape_seed
 	return true
 
 
@@ -114,8 +109,10 @@ func arm() -> ArmScript:
 	return _arm
 
 
+## The strips in the air now (the stand-in's cheese holds them; 0 before the cheese exists).
 func shred_count() -> int:
-	return _shreds.size()
+	var cheese: Object = _boss.call("cheese_topping") if is_instance_valid(_boss) else null
+	return int(cheese.call("falling_count")) if cheese != null else 0
 
 
 func subtitle_visible() -> bool:
@@ -193,7 +190,6 @@ func _physics_process(delta: float) -> void:
 			_step_dump(delta)
 		Part.TAIL:
 			_step_tail()
-	_step_shreds(delta)
 
 
 ## The skip input (the same as the other cutscenes': ui_accept, ignored for the cutscene's skip guard) jumps to part 3.
@@ -255,7 +251,7 @@ func _build_face() -> void:
 	_face.name = "ManagerFace"
 	add_child(_face)
 	_face.build(def, _m)
-	var rz: float = def.head_depth_cm * _m * 0.5
+	var rz: float = def.head_depth_cm * def.head_scale * _m * 0.5
 	_face.global_position = Vector3(_boss.centre_x(), _rim_y + def.face_above_rim_cm * _m, -(_depth * 0.5 + def.face_back_m + rz))
 
 
@@ -402,7 +398,6 @@ func _step_return() -> void:
 		_set_pitch(0.0)
 		if _face != null:
 			_face.visible = false
-		_shred_acc = 0.0
 		_enter(Part.DUMP)
 
 
@@ -421,12 +416,6 @@ func _build_hand() -> void:
 	_bag.material_override = SetScript.material(def.bag_color)
 	_bag.set_meta("real_cm", Vector2(def.bag_cm.x, def.bag_cm.y))
 	add_child(_bag)
-	_shred_mesh = CapsuleMesh.new()
-	_shred_mesh.radius = def.shred_diameter_cm * _m * 0.5
-	_shred_mesh.height = maxf(def.shred_length_cm * _m, def.shred_diameter_cm * _m)
-	_shred_mesh.radial_segments = 6
-	_shred_mesh.rings = 2
-	_shred_mat = SetScript.material(def.shred_color)
 	_place_hand(def.hand_in_m, 0.0)
 
 
@@ -448,14 +437,10 @@ func pour_point() -> Vector3:
 	return _bag.global_position + Vector3(0.0, -def.bag_cm.y * _m * 0.5, 0.0) if _bag != null else Vector3.ZERO
 
 
-func _step_dump(delta: float) -> void:
+func _step_dump(_delta: float) -> void:
 	var shake: float = 0.5 + 0.5 * sin(t * def.shake_hz * TAU)
 	_place_hand(0.0, shake)
-	_shred_acc += def.shred_per_s * delta
-	while _shred_acc >= 1.0:
-		_shred_acc -= 1.0
-		_spawn_shred()
-	_boss.set_cheese_cover(def, smooth((t - def.melt_delay_s) / maxf(def.melt_s, 0.01)) if t > def.melt_delay_s else 0.0)
+	_boss.set_cheese_cover(def, t / maxf(def.shake_s, 0.01)) # (the strips fall in turn: the pour is the shake's own progress)
 	if t >= def.grow_delay_s:
 		if _grown.is_empty():
 			_grown = _boss.begin_regrow(def.teeth_regrow, def)
@@ -464,39 +449,10 @@ func _step_dump(delta: float) -> void:
 		_finish()
 
 
-func _spawn_shred() -> void:
-	var node: MeshInstance3D = MeshInstance3D.new()
-	node.name = "Shred"
-	node.mesh = _shred_mesh
-	node.material_override = _shred_mat
-	node.set_meta("kind", "shred")
-	node.set_meta("real_cm", Vector2(def.shred_length_cm, def.shred_diameter_cm))
-	add_child(node)
-	var spread: float = def.bag_cm.x * _m * 0.5
-	node.global_position = pour_point() + Vector3(_rng.randf_range(-spread, spread), 0.0, _rng.randf_range(-0.2, 0.2))
-	node.rotation.z = _rng.randf_range(0.0, PI)
-	_shreds.append({"node": node, "vx": _rng.randf_range(-0.8, 0.8)})
-
-
-func _step_shreds(delta: float) -> void:
-	if _shreds.is_empty():
-		return
-	var still: Array[Dictionary] = []
-	for shred: Dictionary in _shreds:
-		var node: MeshInstance3D = shred["node"]
-		if not is_instance_valid(node):
-			continue
-		node.global_position += Vector3(float(shred["vx"]) * delta, -def.shred_speed_m_s * delta, 0.0)
-		if node.global_position.y <= _boss.top_y() - 0.2:
-			node.queue_free() # (it has landed in the cheese)
-			continue
-		still.append(shred)
-	_shreds = still
-
-
-## The shake is over: the cheese stays, the teeth are back, it is phase 2, the fight goes on and he has his input.
+## The shake is over: the shreds lie on the mass, the teeth are back, it is phase 2, the fight goes on and he has his input, and the cheese starts to melt.
 func _finish() -> void:
 	_boss.set_cheese_cover(def, 1.0)
+	_boss.start_cheese_melt()
 	if _grown.is_empty():
 		_grown = _boss.begin_regrow(def.teeth_regrow, def)
 	_boss.finish_regrow()

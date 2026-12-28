@@ -2,7 +2,7 @@ extends "res://tests/physics/cheese_order_base.gd"
 ## Task 3d-4 (the cheese order at 50%) in the real arena, real input and NO teleport (cheese_order_base.gd: from the debug start with --boss-teeth=N he hops onto the lid, over the cup, onto the pan's rim and
 ## rolls into the boss). From 13 teeth a real roll in takes the 13th tooth and the scene starts: he is put out of the boss, input is ignored and nothing hurts him from the hit to the end, the camera tilts up
 ## over 1.0 s to the manager's face, the four lines play in order 0.3 s apart (subtitle, voice on the Dialogue bus, the face turning aside for the customer and the mouth working for the manager), the camera
-## returns over 0.6 s, the hand shakes out the cheese for 1.5 s, it melts over the mass as drapes that stay, 4 teeth grow back held in cheese (16 in all), the boss is in phase 2, his input is back at once
+## returns over 0.6 s, the hand shakes out the cheese for 1.5 s (shredded mozzarella that falls onto the mass and stays shreds, then melts: test_cheese_melt_run.gd), 4 teeth grow back held by strings of cheese (16 in all), the boss is in phase 2, his input is back at once
 ## and the next attack starts within 1.0 s. Then: the skip input jumps to the dump (and is ignored in its first 0.25 s); a death resets the fight (24 teeth, phase 1, no cheese) and the second time plays
 ## only the dump (no face, no lines, no tilt); a boss that starts with 12 or fewer teeth (--boss-teeth) is in phase 2 with the cheese on and no scene.
 ## SET-UP POKES (not the thing under test): the autoload's debug option of the teeth is set before a death, to say what the next life starts with; the probe that nothing hurts him calls his hurt().
@@ -132,7 +132,7 @@ func test_a_hit_at_13_teeth_starts_the_scene_input_is_ignored_the_lines_play_in_
 	check(absi(tick_frames(parts, "dump", "tail") - 90) <= 2, "the bag shakes for 1.5 s (%d frames)" % tick_frames(parts, "dump", "tail"))
 	check(arm_seen, "the manager's hand is there")
 	check(shreds_max > 10, "shreds of cheese fall (%d at most at once)" % shreds_max)
-	check(cover_max > 0.99, "the cheese melts over the mass")
+	check(cover_max > 0.99, "all of the cheese is poured on the mass")
 	check_eq(teeth_left(), 16, "16 teeth in the mouth")
 	check_eq(int(fight().get("teeth")), 16, "and the fight counts 16")
 	check_eq(int(fight().get("phase")), 2, "the boss is in phase 2")
@@ -140,8 +140,9 @@ func test_a_hit_at_13_teeth_starts_the_scene_input_is_ignored_the_lines_play_in_
 	check_eq(boss().call("held_teeth").size(), 4, "4 teeth grew back")
 	for index: int in boss().call("held_teeth"):
 		check(bool(boss().call("is_held_in_cheese", index)), "tooth %d is held in cheese" % index)
-	var drapes: Array = boss().call("drapes")
-	check(drapes.size() >= 5, "thick cheese drapes hang on the mass (%d)" % drapes.size())
+	var topping: Node = boss().call("cheese_topping")
+	check(topping != null and int(topping.call("shred_count")) >= 300, "several hundred shreds of mozzarella lie on the mass (%d)" % (int(topping.call("shred_count")) if topping != null else 0))
+	check(float(boss().call("cheese_melt")) < 0.05, "and they are still shreds as the fight resumes (melt %.3f)" % float(boss().call("cheese_melt")))
 	# Input is back at once.
 	check(not bool(player.get("controlled")) and player.get("held_by") == null, "he is let go")
 	var y0: float = player.global_position.y
@@ -157,8 +158,8 @@ func test_a_hit_at_13_teeth_starts_the_scene_input_is_ignored_the_lines_play_in_
 	check(await until(func() -> bool: return phase() != "idle", 62 - since), "the next attack starts within 1.0 s of the scene's end")
 	# The cheese stays for the rest of the fight.
 	await frames(180)
-	check_eq(drapes.size(), (boss().call("drapes") as Array).size(), "the drapes are still all there")
-	check(boss().call("cheese_cover") == 1.0 and (drapes[0] as Node3D).visible, "and still show")
+	check(boss().call("cheese_topping") == topping and boss().call("cheese_cover") == 1.0 and bool((topping.call("shreds") as Node3D).visible), "the cheese is still all there and shows")
+	check(float(boss().call("cheese_melt")) > 0.1 and float(boss().call("cheese_melt")) < 0.4, "melting (%.2f after 3 s)" % float(boss().call("cheese_melt")))
 	check_eq(teeth_left(), 16, "the teeth stayed")
 
 
@@ -213,7 +214,7 @@ func test_a_death_resets_the_fight_and_the_second_time_plays_only_the_dump() -> 
 	check_eq(teeth_left(), 24, "a death resets the boss to 24 teeth")
 	check_eq(int(fight().get("phase")), 1, "to phase 1")
 	check_eq(float(boss().call("cheese_cover")), 0.0, "with no cheese")
-	check((boss().call("drapes") as Array).is_empty() and (boss().call("held_teeth") as Array).is_empty(), "and no drapes or cheese on the teeth")
+	check(boss().call("cheese_topping") == null and float(boss().call("cheese_melt")) == 0.0 and (boss().call("held_teeth") as Array).is_empty(), "and no cheese on the mass or the teeth, and the melt back at 0")
 	check_eq(order_part(), "idle", "no scene")
 	check(bool(gs.get("cheese_order_played")), "(the session has seen it)")
 	# The next life: down to 13 again (a poke), and a real hit.
@@ -253,7 +254,7 @@ func test_a_boss_that_starts_with_12_or_fewer_teeth_is_in_phase_2_with_the_chees
 	check_eq(teeth_left(), 12, "12 teeth")
 	check_eq(int(fight().get("phase")), 2, "phase 2 from the start")
 	check_eq(float(boss().call("cheese_cover")), 1.0, "the cheese is on")
-	check((boss().call("drapes") as Array).size() >= 5, "as thick drapes")
+	check(float(boss().call("cheese_melt")) == 1.0 and not (boss().call("drips") as Array).is_empty(), "fully melted, with its drips")
 	check_eq(order_part(), "idle", "no scene")
 	check(not bool(gs.get("cheese_order_played")), "and it is not counted as seen")
 	check(await to_near_rim(), "on the near rim: " + describe())
