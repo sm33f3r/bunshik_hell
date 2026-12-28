@@ -2,7 +2,7 @@ class_name GameplayInput
 extends RefCounted
 ## Gameplay reads its button presses through here. When a menu (the popup, the inventory screen)
 ## closes, the press that closed it is still "just pressed" for the next physics tick or two:
-## the cross is jump, the circle is roll, the square is the flick, Space is jump. Input.
+## the cross is jump, the circle is roll, R2 is the flick, Space is jump. Input.
 ## action_release() does not clear that, so the menu calls swallow() and gameplay ignores every
 ## fresh press for BLOCK_TICKS physics ticks. Held movement (get_axis) is not affected.
 

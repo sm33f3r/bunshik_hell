@@ -55,6 +55,13 @@ var _stunned: bool = false
 var _press: float = 0.0
 var _base_scale: Vector2 = Vector2.ONE
 var _surfaces: Array[Dictionary] = [] # {"c": Vector3, "r": Vector3} in the body's frame
+## Task 3d-4: the thick cheese drapes that melt over the mass (pivots hanging from the surface; empty until the cheese order), how far they have melted (0..1), their materials, the teeth that grow
+## back (indices), and the lump of cheese that holds each regrown tooth (index -> mesh, a child of the tooth).
+var _drapes: Array[Node3D] = []
+var _drape_mats: Array[StandardMaterial3D] = []
+var _cheese_u: float = 0.0
+var _regrow: Array[int] = []
+var _hold_blobs: Dictionary = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -180,6 +187,185 @@ func knock_tooth() -> Vector3:
 			_teeth[index].visible = false
 			return _body.to_global(_teeth[index].position)
 	return Vector3.INF
+
+
+# --- The cheese order (task 3d-4) --------------------------------------------------------------------------
+
+## How far the cheese has melted over the mass: 0 = none, 1 = all of it (it stays).
+func cheese_cover() -> float:
+	return _cheese_u
+
+
+## The cheese drapes (pivots; their mesh is a child named "Cheese", kind "cheese_drape").
+func drapes() -> Array[Node3D]:
+	return _drapes
+
+
+## The mass is covered in thick melted cheese drapes, `u` (0..1) of the way: they grow down the mass from where they hang. They are made on the first call from `order`'s data (CheeseOrderDef) with their
+## own random draw, and keep clear of the mouth and the eyes.
+func set_cheese_cover(order: Resource, u: float) -> void:
+	if _body == null or order == null:
+		return
+	if _drapes.is_empty() and u > 0.0:
+		_build_drapes(order)
+	_cheese_u = clampf(u, 0.0, 1.0)
+	var e: float = _cheese_u * _cheese_u * (3.0 - 2.0 * _cheese_u)
+	var thick: float = float(order.get("drape_thickness_frac"))
+	for pivot: Node3D in _drapes:
+		pivot.visible = e > 0.0
+		var side: float = lerpf(0.35, 1.0, e)
+		pivot.scale = Vector3(side, maxf(e, 0.001), maxf(side * thick, 0.01))
+
+
+func _build_drapes(order: Resource) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(order.get("drape_seed"))
+	var width_cm: float = float(order.get("drape_width_cm"))
+	var max_cm: float = float(order.get("drape_length_cm"))
+	var min_cm: float = float(order.get("drape_min_length_cm"))
+	var material: StandardMaterial3D = PrologueSetScript.material(order.get("cheese_color"))
+	var wanted: int = int(order.get("drape_count"))
+	var blocked: Array[Rect2] = _drape_blockers(_cm(float(order.get("drape_margin_cm"))))
+	var kept: Array[Vector3] = [] # (x, top y, length) of the drapes so far, body frame
+	var tries: int = 0
+	while _drapes.size() < wanted and tries < wanted * 80:
+		tries += 1
+		var surface: Dictionary = _surfaces[tries % _surfaces.size()]
+		var c: Vector3 = surface["c"]
+		var r: Vector3 = surface["r"]
+		var lon: float = rng.randf_range(-1.2, 1.2)
+		var lat: float = rng.randf_range(0.5, 1.35)
+		var p: Vector3 = Vector3(r.x * cos(lat) * sin(lon), r.y * sin(lat), r.z * cos(lat) * cos(lon))
+		var n: Vector3 = Vector3(p.x / (r.x * r.x), p.y / (r.y * r.y), p.z / (r.z * r.z)).normalized()
+		var top: Vector3 = c + p
+		# It hangs from here down to its full length, or until it would reach the mouth or an eye (a drape never covers either): shorter there, none if it starts inside one.
+		var length: float = _cm(max_cm)
+		var inside_blocker: bool = false
+		for rect: Rect2 in blocked:
+			if rect.position.x < top.x + _cm(width_cm) * 0.5 and rect.end.x > top.x - _cm(width_cm) * 0.5:
+				if top.y >= rect.position.y and top.y <= rect.end.y:
+					inside_blocker = true
+				elif rect.end.y < top.y:
+					length = minf(length, top.y - rect.end.y)
+		if inside_blocker or length < _cm(min_cm):
+			continue
+		var crowded: bool = false
+		for other: Vector3 in kept:
+			if absf(other.x - top.x) < _cm(width_cm) * 0.8 and absf(other.y - top.y) < maxf(other.z, length) * 0.8:
+				crowded = true
+				break
+		if crowded:
+			continue
+		kept.append(Vector3(top.x, top.y, length))
+		var down: Vector3 = Vector3.DOWN - n * Vector3.DOWN.dot(n)
+		if down.length() < 0.001:
+			down = n.cross(Vector3.RIGHT)
+		down = down.normalized()
+		var pivot: Node3D = Node3D.new()
+		pivot.name = "CheeseDrape_%d" % _drapes.size()
+		_body.add_child(pivot)
+		pivot.basis = Basis(down.cross(n).normalized(), down, n)
+		pivot.position = top + n * _cm(width_cm) * 0.25
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.name = "Cheese"
+		piece.mesh = _capsule(length, _cm(width_cm))
+		piece.material_override = material.duplicate() as StandardMaterial3D
+		piece.set_meta("kind", "cheese_drape")
+		piece.set_meta("real_cm", Vector2(width_cm, length / _m))
+		pivot.add_child(piece)
+		piece.position = Vector3(0.0, length * 0.5, 0.0) # (local y points down the mass: it hangs from the pivot)
+		_drapes.append(pivot)
+		_drape_mats.append(piece.material_override as StandardMaterial3D)
+		_pieces.append(piece)
+	_fade_drapes()
+
+
+## The rectangles (body frame, x and y) the drapes keep clear of: the mouth and the eyes, each `margin` wider.
+func _drape_blockers(margin: float) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var parts: Array[MeshInstance3D] = [_mouth]
+	parts.append_array(pieces_of("egg_white"))
+	for part: MeshInstance3D in parts:
+		if part == null:
+			continue
+		var half: Vector3 = part.scale
+		out.append(Rect2(part.position.x - half.x - margin, part.position.y - half.y - margin, (half.x + margin) * 2.0, (half.y + margin) * 2.0))
+	return out
+
+
+## The drapes follow the front of the mass in turning see-through while he is inside.
+func _fade_drapes() -> void:
+	for mat: StandardMaterial3D in _drape_mats:
+		var colour: Color = mat.albedo_color
+		colour.a = def.inside_front_alpha if _see_through else 1.0
+		mat.albedo_color = colour
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if _see_through else BaseMaterial3D.TRANSPARENCY_DISABLED
+
+
+## The teeth that will grow back: the `n` most recently knocked out (made ready, still hidden), each with a lump of cheese round its root. Their indices.
+func begin_regrow(n: int, order: Resource) -> Array[int]:
+	_regrow.clear()
+	for k: int in range(_knock_order.size() - 1, -1, -1):
+		var index: int = _knock_order[k]
+		if _regrow.size() >= n:
+			break
+		if not _tooth_in[index]:
+			_regrow.append(index)
+	var length: float = _cm(def.tteok_length_cm)
+	var width: float = _cm(def.tteok_diameter_cm)
+	for index: int in _regrow:
+		var tooth: MeshInstance3D = _teeth[index]
+		tooth.visible = false
+		if _hold_blobs.has(index):
+			continue
+		var blob: MeshInstance3D = MeshInstance3D.new()
+		blob.name = "HeldInCheese"
+		var sphere: SphereMesh = SphereMesh.new()
+		sphere.radius = 1.0
+		sphere.height = 2.0
+		sphere.radial_segments = 12
+		sphere.rings = 6
+		blob.mesh = sphere
+		blob.material_override = PrologueSetScript.material(order.get("cheese_color"))
+		var hold: Vector3 = order.get("hold_cm")
+		blob.scale = Vector3(_cm(hold.x), _cm(hold.y), _cm(hold.z)) * 0.5
+		blob.set_meta("kind", "tooth_cheese")
+		blob.set_meta("real_cm", Vector2(hold.x, hold.y))
+		tooth.add_child(blob)
+		var upper: bool = String(tooth.get_meta("row")) == "upper"
+		blob.position = Vector3(0.0, length * 0.5 * (1.0 if upper else -1.0), width * 0.3) # (the root end: the lip the tooth hangs from or stands on)
+		_hold_blobs[index] = blob
+	return _regrow.duplicate()
+
+
+## The teeth grow back, `u` (0..1) of the way (from nothing to their size, the cheese with them).
+func set_regrow(u: float) -> void:
+	var e: float = clampf(u, 0.0, 1.0)
+	for index: int in _regrow:
+		_teeth[index].visible = e > 0.0
+		_teeth[index].scale = Vector3.ONE * maxf(e, 0.001)
+
+
+## They are back: in the mouth and counted.
+func finish_regrow() -> void:
+	set_regrow(1.0)
+	for index: int in _regrow:
+		_tooth_in[index] = true
+		_teeth[index].visible = true
+	_regrow.clear()
+
+
+## True when tooth `index` is in the mouth with cheese round its root.
+func is_held_in_cheese(index: int) -> bool:
+	return _hold_blobs.has(index) and index >= 0 and index < _tooth_in.size() and _tooth_in[index]
+
+
+## The indices of the teeth that have grown back (held in cheese).
+func held_teeth() -> Array[int]:
+	var out: Array[int] = []
+	for index: int in _hold_blobs.keys():
+		out.append(index)
+	return out
 
 
 ## Where the mouth is now (world): the dark patch's middle on the head's face.
@@ -328,6 +514,7 @@ func set_see_through(on: bool) -> void:
 	if on == _see_through or _body == null:
 		return
 	_see_through = on
+	_fade_drapes()
 	for node: Node in _body.get_children():
 		var mesh: MeshInstance3D = node as MeshInstance3D
 		if mesh == null or not mesh.has_meta("kind"):

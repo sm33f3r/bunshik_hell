@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://hazards/boss_attack_def.gd" id="6_attack"]
 [ext_resource type="Resource" path="res://data/arena/attacks/tteok_spit.tres" id="7_spit"]
 [ext_resource type="Resource" path="res://data/arena/attacks/egg_slam.tres" id="8_slam"]
+[ext_resource type="Resource" path="res://data/arena/cheese_order.tres" id="9_order"]
 
 ; Task 3c-iii-b2b-2: the boss's gray-box stand-in and its placeholder cutscenes (hazards/boss_stand_in_def.gd explains every field). Real sizes (real cm x 17.45 game m per real m):
 ; strand 20 x 0.2 cm, rice cake 5 x 1.5 cm, egg half 4 x 5.5 cm (2 cm deep), yolk 2.2 x 2.6 cm. Everything else is a guess until a playtest: the mass rises 45 cm over the pan's rim.
@@ -17,6 +18,7 @@
 script = ExtResource("1_def")
 emerge_cutscene = ExtResource("2_emerge")
 delivery_cutscene = ExtResource("3_delivery")
+cheese_order = ExtResource("9_order")
 lid_push_from_u = 0.15
 lid_push_to_u = 0.75
 lid_lift_cm = 14.0

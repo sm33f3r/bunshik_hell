@@ -45,6 +45,8 @@ var flow: MapFlowScript
 
 ## A node the camera follows instead of him while a scene holds on something (the boss's emerge); null = him.
 var camera_focus: Node3D = null
+## Task 3d-4: how far the camera is tilted up while a scene looks up at something (the cheese order's manager's face); 0 = level, which eases back as before.
+var camera_pitch_deg: float = 0.0
 
 var _ticks: int = 0
 var _squirm: float = 0.0
@@ -301,7 +303,10 @@ func _update_camera(delta: float) -> void:
 			_shake(delta)
 		_:
 			camera.set("target", camera_focus if is_instance_valid(camera_focus) else player)
-			camera.basis = camera.basis.slerp(Basis.IDENTITY, blend)
+			if camera_pitch_deg != 0.0:
+				camera.basis = Basis(Vector3.RIGHT, deg_to_rad(camera_pitch_deg))
+			else:
+				camera.basis = camera.basis.slerp(Basis.IDENTITY, blend)
 			camera.h_offset = 0.0
 			camera.v_offset = 0.0
 

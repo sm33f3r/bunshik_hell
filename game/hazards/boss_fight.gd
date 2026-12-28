@@ -11,6 +11,8 @@ extends Node3D
 
 signal tooth_knocked(left: int, source: String)
 signal absorbed
+## Task 3d-4: the phase changed (the cheese order is over, or a debug start began in phase 2).
+signal phase_changed(phase: int)
 
 const DefScript := preload("res://hazards/boss_stand_in_def.gd")
 const ArenaDefScript := preload("res://hazards/arena_def.gd")
@@ -37,6 +39,14 @@ var limp_left: float = 0.0
 var sight: Object = null
 ## Task 3d-3b: the lid's steam stun (hazards/boss_lid.gd; null = none). While it stuns him every hit takes `teeth_multiplier()` times its teeth (never more than are left) and no clench starts.
 var stun: Object = null
+## Task 3d-4 (the cheese order, data/arena/cheese_order.tres): the boss's phase (1, then 2 once the order is over; 3d-5 reads it). `order_def` is the order's data and `order_hook` what a hit that leaves
+## `teeth_trigger` teeth calls (both set by KitchenArena before the fight is built; with no hook no hit is held back). `order_running` = the scene is on: no hit lands and the fight's timers are held.
+## `order_done` = it has played in this life (a death builds this node anew: phase 1, all the teeth, no cheese).
+var phase: int = 1
+var order_def: Resource = null
+var order_hook: Callable = Callable()
+var order_running: bool = false
+var order_done: bool = false
 
 var _arena: ArenaDefScript
 var _boss: BossScript
@@ -86,6 +96,10 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: DefScript, boss: 
 	if debug_teeth >= 1:
 		teeth = mini(debug_teeth, def.teeth_total) # --boss-teeth=N (debug builds): the fight starts with N
 	_boss.set_teeth_left(teeth)
+	if debug_teeth >= 1 and order_def != null and teeth <= int(order_def.get("teeth_trigger")):
+		order_done = true # --boss-teeth=N of the trigger or fewer: phase 2 from the start, the cheese on, no scene
+		phase = int(order_def.get("phase_after"))
+		_boss.set_cheese_cover(order_def, 1.0)
 	_build_ghost()
 	if _inside != null:
 		_inside.fight = self
@@ -133,12 +147,15 @@ func ghost() -> MeshInstance3D:
 ## A hit on the mouth (`source`: "roll_in", "air_roll", "slam"), from the side `from_side` (-1 = left, +1 = right). False when it does nothing (invulnerable, beaten, not risen, off).
 func hit(source: String, from_side: float) -> bool:
 	var grace: bool = source == "air_roll" and _entry_grace # the roll in's invulnerability does not stop the first mid-air roll
-	if not enabled or is_beaten() or (invulnerable_left > 0.0 and not grace) or teeth <= 0 or not is_instance_valid(_boss) or _boss.rise < 0.999:
+	if not enabled or order_running or is_beaten() or (invulnerable_left > 0.0 and not grace) or teeth <= 0 or not is_instance_valid(_boss) or _boss.rise < 0.999:
 		return false
 	var per_hit: int = maxi(def.air_roll_teeth if source == "air_roll" else def.teeth_per_hit, 1)
 	if is_stunned():
 		per_hit *= maxi(int(stun.call("teeth_multiplier")), 1) # the lid's stun: double teeth (the mid-air roll 4)
 	var count: int = mini(per_hit, teeth)
+	var floor_teeth: int = order_floor()
+	if floor_teeth > 0 and teeth > floor_teeth:
+		count = mini(count, teeth - floor_teeth) # task 3d-4: no hit takes the teeth below the cheese order's trigger before it has played (below it already, nothing can be held back: a hit lands as ever)
 	for i: int in count:
 		var at: Vector3 = _boss.knock_tooth()
 		if at != Vector3.INF:
@@ -153,7 +170,43 @@ func hit(source: String, from_side: float) -> bool:
 	tooth_knocked.emit(teeth, source)
 	if teeth <= 0:
 		_game_state.set("boss_defeated", true) # KitchenArena swaps in the defeated picture; the spill's trigger is armed
+	elif floor_teeth > 0 and teeth <= floor_teeth:
+		order_running = true # the cheese order (task 3d-4): from this hit on nothing lands until it is over
+		order_hook.call()
 	return true
+
+
+# --- The cheese order (task 3d-4) ---------------------------------------------------------------------------
+
+## The teeth no hit may go below now (0 = no limit): the order's trigger until it has played, when something is there to play it.
+func order_floor() -> int:
+	if order_def == null or not order_hook.is_valid() or phase != 1 or order_done:
+		return 0
+	return int(order_def.get("teeth_trigger"))
+
+
+func is_phase_two() -> bool:
+	return phase >= 2
+
+
+## The scene starts: the mouth opens, nothing flashes, the hit's invulnerability is over, he is out of the absorb meter. (The other timers are held by KitchenArena.)
+func prepare_order() -> void:
+	invulnerable_left = 0.0
+	_entry_grace = false
+	absorb = 0.0
+	melting = false
+	if is_instance_valid(_boss):
+		_boss.set_flash(false)
+	_end_clench()
+
+
+## The scene is over: the teeth that grew back count, the phase is the next one, and hits land again.
+func complete_order(regrown: int) -> void:
+	teeth = mini(teeth + maxi(regrown, 0), def.teeth_total)
+	phase = int(order_def.get("phase_after")) if order_def != null else 2
+	order_done = true
+	order_running = false
+	phase_changed.emit(phase)
 
 
 ## Task 3d-3a: water on the noodles. They hang limp for `seconds` (a new soaking starts the time again) and the mouth hangs slack: a clench ends at once, and none starts while they are limp.

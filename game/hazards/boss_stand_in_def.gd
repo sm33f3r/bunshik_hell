@@ -6,12 +6,17 @@ extends Resource
 
 const CutsceneDefScript := preload("res://cutscenes/cutscene_def.gd")
 const AttackDefScript := preload("res://hazards/boss_attack_def.gd")
+const CheeseOrderDefScript := preload("res://hazards/cheese_order_def.gd")
 
 @export_group("Cutscenes (swappable by id)")
 ## The emerge: its duration is the whole placeholder (the heave first, then the rise); its label shows during it.
 @export var emerge_cutscene: CutsceneDefScript
 ## The delivery after the boss: a black card for its duration, then the scene below.
 @export var delivery_cutscene: CutsceneDefScript
+
+@export_group("The cheese order at 50% (task 3d-4)")
+## The scene that plays when the teeth reach its trigger (data/arena/cheese_order.tres); null = none: the fight has no phase 2 and no hit is held back.
+@export var cheese_order: CheeseOrderDefScript
 
 @export_group("The emerge")
 ## The sauce heaves and bubbles faster for this long before the mass rises; it goes on during the rise.

@@ -13,6 +13,8 @@ extends Node3D
 ## A death builds the arena anew, and so the fight starts over. At 0 teeth GameState.boss_defeated is set and the defeated picture replaces the stand-in (the loose teeth stay on the counter).
 ## Task 3d-3b: the special beside the lid (2 나트륨) stuns the boss (BossLid: the lid arcs onto the mass for 4 s, then back home); without a boss in the life the lid is the plain pushable object. And the hidden
 ## 간장 shelf above the spice shelf: the same 간장 bottle as the dining room's stands on it (this piece makes it, anew with every life) and a slow drip (SoyDrip) falls from it as a clue.
+## Task 3d-4: the cheese order at 50% (BossCheeseOrder, data/arena/cheese_order.tres, cutscene id "cheese_order"): this piece makes it with the stand-in and holds the fight while it plays (`order_freeze`:
+## the running attack is cancelled, the waves and the flying rice cakes are cleared, the lid goes home, he is spat out if he was inside, every fight piece is switched off) and the camera (`order_camera`).
 
 const DefScript := preload("res://hazards/arena_def.gd")
 const GameStateScript := preload("res://systems/game_state.gd")
@@ -29,6 +31,7 @@ const PuddlesScript := preload("res://hazards/boss_puddles.gd")
 const WaterCupScript := preload("res://hazards/boss_water_cup.gd")
 const LidStunScript := preload("res://hazards/boss_lid.gd")
 const SoyDripScript := preload("res://hazards/soy_drip.gd")
+const OrderScript := preload("res://hazards/boss_cheese_order.gd")
 
 ## A cutscene is asked for by its data id ("boss_emerge", "delivery"). A real cutscene listens for this and sets `placeholder_cutscenes` false.
 signal cutscene_requested(cutscene_id: String)
@@ -65,6 +68,9 @@ var _cup: WaterCupScript = null
 var _lid: Node3D = null
 var _lid_stun: LidStunScript = null
 var _drip: SoyDripScript = null
+var _order: OrderScript = null
+## The fight's pieces are held for the cheese order (they stay switched off whatever `set_enabled` says).
+var _order_hold: bool = false
 var _soy_bottle: Node3D = null
 ## The lid is the pan's cover (solid on it, or on its way off it) and has not yet arrived on the counter.
 var _lid_covering: bool = false
@@ -160,6 +166,10 @@ func set_enabled(on: bool) -> void:
 		_lid_stun.set_enabled(on)
 	if _drip != null:
 		_drip.set_enabled(on)
+	if _order != null:
+		_order.set_enabled(on)
+	if _order_hold:
+		_hold_fight(true)
 	if _card != null:
 		_card.set_physics_process(on)
 
@@ -219,6 +229,11 @@ func lid_stun() -> LidStunScript:
 	return _lid_stun
 
 
+## The cheese order (null before the stand-in has risen, and without its data).
+func order() -> OrderScript:
+	return _order
+
+
 func soy_bottle() -> Node3D:
 	return _soy_bottle
 
@@ -275,6 +290,10 @@ func _make_cup() -> void:
 
 
 func _clear_boss() -> void:
+	_order_hold = false
+	if _order != null:
+		_order.queue_free() # (its exit lets go of him and the camera's tilt)
+		_order = null
 	_free_inside()
 	_free_attacks()
 	if _lid_stun != null:
@@ -322,6 +341,9 @@ func _make_stand_in() -> void:
 	_fight = FightScript.new()
 	_fight.name = "Fight"
 	_fight.enabled = enabled
+	if def.boss.cheese_order != null:
+		_fight.order_def = def.boss.cheese_order # (a hit that leaves the trigger's teeth asks for the order; --boss-teeth of that or fewer starts in phase 2)
+		_fight.order_hook = Callable(self, "_on_order_hit")
 	add_child(_fight)
 	if not _fight.build(_builder, def, def.boss, _boss, _inside, _game_state):
 		_fight.queue_free()
@@ -354,6 +376,7 @@ func _make_stand_in() -> void:
 		_attacks.queue_free()
 		_attacks = null
 	_make_lid_stun()
+	_make_order()
 
 
 ## The lid's steam stun (task 3d-3b): it comes with the stand-in, when the arena has a lid and the stun's data.
@@ -372,6 +395,74 @@ func _make_lid_stun() -> void:
 	_fight.stun = _lid_stun
 	if _attacks != null:
 		_attacks.lid_stun = _lid_stun
+
+
+# --- The cheese order (task 3d-4) -------------------------------------------------------------------------------
+
+## The order's scene comes with the stand-in (when the boss's data has it).
+func _make_order() -> void:
+	if _order != null or _fight == null or _boss == null or def.boss.cheese_order == null:
+		return
+	_order = OrderScript.new()
+	_order.name = "CheeseOrder"
+	_order.enabled = enabled
+	add_child(_order)
+	if not _order.build(def.boss.cheese_order, def, _builder, _boss, _fight, _game_state, self):
+		_order.queue_free()
+		_order = null
+		_fight.order_hook = Callable() # (nothing to play it: no hit is held back)
+		return
+	_order.started.connect(_on_order_started)
+	_order.finished.connect(_on_order_finished)
+
+
+func _on_order_hit() -> void:
+	if _order != null:
+		_order.request()
+
+
+func _on_order_started(id: String) -> void:
+	cutscene_requested.emit(id)
+	_flow_signal("cutscene_started", [id])
+
+
+func _on_order_finished(was_skipped: bool) -> void:
+	_flow_signal("cutscene_finished", [_order.cutscene_id() if _order != null else "cheese_order", was_skipped])
+
+
+## The fight is held (`on`) for the order, or goes on. Held: the running attack is cancelled, the waves and the flying rice cakes cleared, the lid goes home, he is spat out of the boss, the mouth opens, and every
+## piece of the fight (hits, attacks, the 떡, the sight, the puddles, the cup, the lid's stun, the way in) is switched off, so no timer of the fight runs. Released: they run again and the next attack
+## starts `next_attack_s` later.
+func order_freeze(on: bool) -> void:
+	_order_hold = on
+	if on:
+		if _attacks != null:
+			_attacks.cancel_all()
+		if _spat != null:
+			_spat.drop_airborne()
+		if _lid_stun != null:
+			_lid_stun.send_home()
+		if _inside != null:
+			_inside.eject()
+		if _fight != null:
+			_fight.prepare_order()
+	_hold_fight(on)
+	if not on and _attacks != null and def.boss.cheese_order != null:
+		_attacks.set_idle_left(def.boss.cheese_order.next_attack_s)
+
+
+func _hold_fight(hold: bool) -> void:
+	for node: Object in [_fight, _attacks, _spat, _sight, _puddles, _cup, _lid_stun, _inside]:
+		if node != null and is_instance_valid(node):
+			node.call("set_enabled", enabled and not hold)
+
+
+## The camera holds on the mass (`on`, gliding at `speed`) or is his again.
+func order_camera(on: bool, speed: float = -1.0) -> void:
+	if on:
+		_hold_camera(speed)
+	else:
+		_release_camera()
 
 
 func _free_attacks() -> void:
@@ -637,7 +728,7 @@ func _finish_emerge() -> void:
 
 
 ## Holds the camera on the mass: the map's camera focus, and a slow follow so it glides there.
-func _hold_camera() -> void:
+func _hold_camera(speed: float = -1.0) -> void:
 	_held_map = get_tree().get_first_node_in_group("prologue_map")
 	if _held_map != null and _boss != null:
 		_held_map.set("camera_focus", _boss.focus())
@@ -645,7 +736,7 @@ func _hold_camera() -> void:
 	_held_camera = flow.get("camera") if flow != null else null
 	if _held_camera != null and _saved_follow_speed < 0.0:
 		_saved_follow_speed = float(_held_camera.get("follow_speed"))
-		_held_camera.set("follow_speed", def.boss.camera_follow_speed)
+		_held_camera.set("follow_speed", speed if speed > 0.0 else def.boss.camera_follow_speed)
 
 
 func _release_camera() -> void:

@@ -160,16 +160,19 @@ func gap_visits(left: bool) -> void:
 
 func test_jump_then_roll_with_every_gap_is_the_mid_air_roll_and_two_teeth_from_the_left() -> void:
 	await open_arena("", true)
+	fight_node().set("order_done", true) # (set-up: the cheese order, task 3d-4, starts at 12 teeth and would interrupt these visits; this test is about the attack inside, so its scene is off)
 	await gap_visits(true)
 
 
 func test_jump_then_roll_with_every_gap_is_the_mid_air_roll_and_two_teeth_from_the_right() -> void:
 	await open_arena("", true)
+	fight_node().set("order_done", true) # (set-up: the cheese order, task 3d-4, starts at 12 teeth and would interrupt these visits; this test is about the attack inside, so its scene is off)
 	await gap_visits(false)
 
 
 func test_a_roll_up_to_015_s_before_the_jump_counts_as_the_mid_air_roll_and_a_later_one_is_the_exit() -> void:
 	await open_arena("", true)
+	fight_node().set("order_done", true) # (set-up: the cheese order, task 3d-4, starts at 12 teeth and would interrupt these visits; this test is about the attack inside, so its scene is off)
 	check(await reach_rim(true), "on the near rim: " + describe())
 	for gap: int in [0, 3, 6, 8]:
 		var result: Dictionary = await attack_visit(true, 12, gap, true)

@@ -109,6 +109,8 @@ var session_respawn_snapshot: Dictionary = {}
 var manager_throw_played: bool = false
 ## The boss's emerge placeholder (task 3c-iii-b2b-2) has played in THIS session: never again, also not after a death in the arena. Never saved (like the throw).
 var boss_emerge_played: bool = false
+## The cheese order at 50% (task 3d-4) has played in full in THIS session: on later lives only its last part (the cheese dump) plays. Never saved (like the emerge).
+var cheese_order_played: bool = false
 ## The boss is beaten (this session only for now, never saved): the arena shows its defeated placeholder and the spill's trigger zone is armed. 3d sets it; the debug option --boss-defeated sets it at the start.
 var boss_defeated: bool = false
 ## DEBUG ONLY (--play-emerge): the emerge plays once in the arena also from a debug start. Never saved.
@@ -187,6 +189,7 @@ func reset() -> void:
 	clear_session_respawn()
 	manager_throw_played = false
 	boss_emerge_played = false
+	cheese_order_played = false
 	boss_defeated = false
 	debug_play_emerge = false
 	debug_boss_teeth = -1
@@ -743,6 +746,7 @@ func from_dict(data: Dictionary) -> void:
 	clear_session_respawn() # a loaded game starts at its saved respawn point, never at a session one
 	manager_throw_played = false # (and the throw is a thing of the session: it plays again from the 찜기)
 	boss_emerge_played = false # (so does what follows it; the boss is not beaten in a new session)
+	cheese_order_played = false
 	boss_defeated = false
 	debug_play_emerge = false
 	debug_boss_teeth = -1

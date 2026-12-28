@@ -1,0 +1,131 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/cheese_order_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/cheese_line_def.gd" id="2_line"]
+[ext_resource type="Script" path="res://hazards/manager_pose_def.gd" id="3_pose"]
+[ext_resource type="Resource" path="res://data/cutscenes/cheese_order.tres" id="4_cut"]
+[ext_resource type="Resource" path="res://data/arena/manager_throw.tres" id="5_arm"]
+
+; Task 3d-4: the cheese order at 50% (hazards/cheese_order_def.gd explains every field; hazards/boss_cheese_order.gd plays it). Every number is 🟡 until a playtest, except the real sizes 🔍 (real cm
+; x 17.45 game m per real m): the manager's head 24 x 21 x 20 cm, eyes 2.6 x 1.4 cm with 1.0 cm pupils, mouth 7 cm wide, a shredded-cheese strand 4 x 0.4 cm, a bag of shredded cheese 14 x 20 x 4 cm.
+; The trigger is 12 teeth (half of 24); 4 grow back (16 in all) and the boss is in phase 2. The camera tilts up over 1.0 s and back over 0.6 s; the lines are 0.3 s apart, each as long as its audio
+; (at least 1.0 s; a missing file shows its subtitle 1.5 s); the shake is 1.5 s; the next attack starts 0.8 s after the scene (within 1.0 s).
+; THE FOUR LINES are approved: copy them exactly, never edit them here (the voice files are in res://audio/voice/).
+
+[sub_resource type="Resource" id="line1"]
+script = ExtResource("2_line")
+speaker = "customer"
+text = "저기요!"
+audio_path = "res://audio/voice/cheese_order_1_customer_jeogiyo.ogg"
+
+[sub_resource type="Resource" id="line2"]
+script = ExtResource("2_line")
+speaker = "manager"
+text = "네?"
+audio_path = "res://audio/voice/cheese_order_2_manager_ne.ogg"
+
+[sub_resource type="Resource" id="line3"]
+script = ExtResource("2_line")
+speaker = "customer"
+text = "라볶이에 치즈 추가 가능할까요?"
+audio_path = "res://audio/voice/cheese_order_3_customer_chuga.ogg"
+
+[sub_resource type="Resource" id="line4"]
+script = ExtResource("2_line")
+speaker = "manager"
+text = "네, 치즈 한 개 추가!"
+audio_path = "res://audio/voice/cheese_order_4_manager_hangae_chuga.ogg"
+
+; The bag is held in a fist hanging from above the picture: the arm straight down (shoulder -95 degrees), the wrist shaking between -20 and +25.
+[sub_resource type="Resource" id="pose_hold"]
+script = ExtResource("3_pose")
+id = "cheese_hold"
+shoulder_deg = -95
+elbow_deg = 20
+wrist_deg = -20
+finger_deg = Vector3(82, 98, 68)
+thumb_deg = Vector2(38, 46)
+finger_start = 0.0
+
+[sub_resource type="Resource" id="pose_shake"]
+script = ExtResource("3_pose")
+id = "cheese_shake"
+shoulder_deg = -85
+elbow_deg = 35
+wrist_deg = 25
+finger_deg = Vector3(82, 98, 68)
+thumb_deg = Vector2(38, 46)
+finger_start = 0.0
+
+[resource]
+script = ExtResource("1_def")
+teeth_trigger = 12
+teeth_regrow = 4
+phase_after = 2
+drop_gravity_m_s2 = 30.0
+drop_max_s = 3.0
+next_attack_s = 0.8
+cutscene = ExtResource("4_cut")
+tilt_s = 1.0
+return_s = 0.6
+camera_follow_speed = 5.0
+line_gap_s = 0.3
+line_min_s = 1.0
+missing_subtitle_s = 1.5
+subtitle_font_size = 52
+subtitle_bottom_px = 120.0
+lines = Array[ExtResource("2_line")]([SubResource("line1"), SubResource("line2"), SubResource("line3"), SubResource("line4")])
+head_height_cm = 24.0
+head_width_cm = 21.0
+head_depth_cm = 20.0
+eye_gap_cm = 6.5
+eye_cm = Vector2(2.6, 1.4)
+pupil_cm = 1.0
+eye_height_frac = 0.08
+jowl_cm = Vector3(7.0, 8.0, 6.0)
+jowl_spread_cm = 7.5
+jowl_drop_frac = 0.34
+nose_cm = Vector3(3.0, 3.6, 3.0)
+mouth_cm = Vector2(7.0, 2.4)
+mouth_height_frac = 0.3
+mouth_open_frac = 1.6
+mouth_hz = 5.0
+skin_color = Color(0.9, 0.72, 0.6, 1)
+mouth_color = Color(0.25, 0.07, 0.07, 1)
+eye_white_color = Color(0.96, 0.95, 0.92, 1)
+pupil_color = Color(0.08, 0.06, 0.05, 1)
+face_above_rim_cm = 70.0
+face_back_m = 2.0
+look_side = -1.0
+look_deg = 32.0
+look_pupil_frac = 0.6
+look_ease_s = 0.25
+arm = ExtResource("5_arm")
+pose_hold = SubResource("pose_hold")
+pose_shake = SubResource("pose_shake")
+bag_cm = Vector3(14.0, 20.0, 4.0)
+bag_color = Color(0.95, 0.9, 0.7, 1)
+hand_height_m = 7.0
+hand_in_m = 6.0
+hand_z_m = 0.6
+hand_out_s = 0.4
+shake_s = 1.5
+shake_hz = 6.0
+shred_length_cm = 4.0
+shred_diameter_cm = 0.4
+shred_per_s = 40.0
+shred_speed_m_s = 9.0
+shred_color = Color(1, 0.85, 0.3, 1)
+melt_delay_s = 0.4
+melt_s = 1.1
+drape_count = 9
+drape_width_cm = 9.0
+drape_length_cm = 34.0
+drape_min_length_cm = 6.0
+drape_margin_cm = 1.0
+drape_thickness_frac = 0.8
+drape_seed = 77
+cheese_color = Color(1, 0.8, 0.18, 1)
+grow_delay_s = 1.0
+grow_s = 0.5
+hold_cm = Vector3(3.6, 2.4, 3.0)

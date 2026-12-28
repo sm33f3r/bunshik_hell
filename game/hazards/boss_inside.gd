@@ -204,6 +204,21 @@ func _leave(body: Node3D, out: float) -> void:
 	left.emit(out)
 
 
+## Task 3d-4 (the cheese order): the boss spits him out on the side he came in, onto the range's top beside the pan, not rolling and not held. No clench follows (the order is on). False when he is not inside.
+func eject() -> bool:
+	if not inside or not is_instance_valid(_body):
+		return false
+	var body: Node3D = _body
+	locked = false
+	hide_on_death = false
+	_place(body, _exit_point(body, side))
+	body.call("release_grab")
+	body.set("grounded", true)
+	body.set("facing", side)
+	_finish(false)
+	return true
+
+
 ## His hop inside the blob: the jump's speed and the world's gravity. A mid-air roll drives him toward the teeth (the front, +z) over `air_roll_duration_s`, and its end is the impact (`air_rolled`);
 ## landing first ends it the same way. The impact squashes him for `air_roll_squash_s`, and he is back at the pan's middle depth.
 func _hop(body: Node3D, floor_at: Vector3, delta: float) -> void:

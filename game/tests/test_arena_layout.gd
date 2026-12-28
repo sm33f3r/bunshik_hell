@@ -1371,6 +1371,7 @@ func test_the_lob_reaches_every_landing_slot_over_the_pan_wall_and_the_last_toot
 	var wall_r: LayoutGeometryScript.Placed = builder.platform(arena.pan_wall_right_id)
 	var step: LayoutGeometryScript.Placed = builder.platform(arena.shelf_step_ids[0])
 	check(not piece._game_state.boss_defeated, "not beaten at the start")
+	fight.order_done = true # (set-up: the cheese order, task 3d-4, would stop the 13th hit and hold the rest; this test is about the teeth's flight, so its scene is off)
 	# Every tooth, alternately from each side: each has its own place, none in the pan or past the first step, none still in the air at the end.
 	var seen_x: Array[float] = []
 	for i: int in 24:

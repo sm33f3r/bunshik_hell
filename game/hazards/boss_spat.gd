@@ -328,6 +328,17 @@ func drop_flying(owner_id: int = -1) -> void:
 	_shots = keep
 
 
+## Task 3d-4 (the cheese order): every rice cake that is in the air for any reason (spat, knocked back, dropping back) is gone; the ones that lie on a surface stay.
+func drop_airborne() -> void:
+	var keep: Array[Dictionary] = []
+	for shot: Dictionary in _shots:
+		if ["flying", "knocked", "back"].has(String(shot["state"])):
+			_free_shot(shot)
+		else:
+			keep.append(shot)
+	_shots = keep
+
+
 ## A death or the boss beaten: nothing of it is left.
 func clear_all() -> void:
 	for shot: Dictionary in _shots:

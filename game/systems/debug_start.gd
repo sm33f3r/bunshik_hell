@@ -7,7 +7,7 @@ extends RefCounted
 ##                                       the file and quits (needs a real window, not --headless)
 ## e.g. godot --path game -- --start-at=kitchen_front_start --screenshot=user://shot.png
 ##   --boss-defeated                     the boss counts as beaten from the start (GameState.boss_defeated)
-##   --boss-teeth=N                      the boss fight starts with N teeth (1..24) instead of 24 (GameState.debug_boss_teeth)
+##   --boss-teeth=N                      the boss fight starts with N teeth (1..24) instead of 24 (GameState.debug_boss_teeth); N of 12 or fewer starts in phase 2 with the cheese on and no cheese-order scene
 ##   --boss-passive                      the boss makes no attacks (GameState.debug_boss_passive)
 ##   --boss-attack=<id>                  the boss makes only that attack, e.g. noodle_lash or boil_over (GameState.debug_boss_attack)
 ##   --play-emerge                       the boss's emerge placeholder plays once in the arena, also from a debug start

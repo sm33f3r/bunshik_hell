@@ -265,6 +265,16 @@ func _nudge_player() -> void:
 	body.velocity.x = 0.0
 
 
+## Task 3d-4 (the cheese order): wherever the lid is (flying to the boss, on it, or thrown back) it goes home at once; if he stands where it lands he is moved clear, and it cannot be used again for `cooldown_s`.
+func send_home() -> void:
+	if phase == Phase.READY or not is_instance_valid(_lid):
+		return
+	_home = home_point()
+	_nudge_player()
+	_abort()
+	cooldown_left = def.cooldown_s
+
+
 ## The lid goes home at once and the mass is as it was (the boss was beaten, or this piece is leaving).
 func _abort() -> void:
 	if is_instance_valid(_boss):

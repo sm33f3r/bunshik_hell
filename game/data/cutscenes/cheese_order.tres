@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CutsceneDef" format=3]
+
+[ext_resource type="Script" path="res://cutscenes/cutscene_def.gd" id="1_def"]
+
+; Task 3d-4: the cheese order at 50% (hazards/boss_cheese_order.gd, data/arena/cheese_order.tres). Only the id and the skip guard are used: the scene's length comes from its lines (duration_s is not read).
+; The skip input (ui_accept, as the other cutscenes) is ignored for the first skip_guard_s 🟡. A real cutscene replaces it by this id.
+
+[resource]
+script = ExtResource("1_def")
+id = "cheese_order"
+duration_s = 12.0
+skip_guard_s = 0.25
+placeholder_label = "[cheese order cutscene]"
