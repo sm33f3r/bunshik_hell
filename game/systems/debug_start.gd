@@ -10,6 +10,7 @@ extends RefCounted
 ##   --boss-teeth=N                      the boss fight starts with N teeth (1..24) instead of 24 (GameState.debug_boss_teeth); N of 12 or fewer starts in phase 2 with the cheese on and no cheese-order scene
 ##   --boss-passive                      the boss makes no attacks (GameState.debug_boss_passive)
 ##   --boss-attack=<id>                  the boss makes only that attack, e.g. noodle_lash or boil_over (GameState.debug_boss_attack)
+##   --boss-shell=<melted|hard|cracked|off>  the boss fight starts in phase 2 with the cheese shell in that state (16 teeth unless --boss-teeth says); off = phase 2 has no shell (GameState.debug_boss_shell)
 ##   --play-emerge                       the boss's emerge placeholder plays once in the arena, also from a debug start
 ## They act once per run: loading the map again later (debug key 0) does not start over.
 
@@ -27,6 +28,8 @@ const PLAY_EMERGE_ARG: String = "--play-emerge"
 const BOSS_TEETH_PREFIX: String = "--boss-teeth="
 const BOSS_PASSIVE_ARG: String = "--boss-passive"
 const BOSS_ATTACK_PREFIX: String = "--boss-attack="
+const BOSS_SHELL_PREFIX: String = "--boss-shell="
+const BOSS_SHELL_STATES: Array[String] = ["melted", "hard", "cracked", "off"]
 
 static var _taken: bool = false
 static var _flags_taken: bool = false
@@ -101,22 +104,24 @@ static func take_flags() -> Dictionary:
 	return flags(OS.get_cmdline_user_args(), OS.is_debug_build())
 
 
-## {"boss_passive", "boss_attack"} from the user arguments (false and "" in a release build or when not given).
+## {"boss_passive", "boss_attack", "boss_shell"} from the user arguments (false, "" and "" in a release build or when not given; a --boss-shell that is not one of melted, hard, cracked, off is ignored).
 static func attack_flags(args: PackedStringArray, debug_build: bool) -> Dictionary:
-	var out: Dictionary = {"boss_passive": false, "boss_attack": ""}
+	var out: Dictionary = {"boss_passive": false, "boss_attack": "", "boss_shell": ""}
 	if not debug_build:
 		return out
 	out["boss_passive"] = args.has(BOSS_PASSIVE_ARG)
 	for arg: String in args:
 		if arg.begins_with(BOSS_ATTACK_PREFIX):
 			out["boss_attack"] = arg.trim_prefix(BOSS_ATTACK_PREFIX)
+		elif arg.begins_with(BOSS_SHELL_PREFIX) and BOSS_SHELL_STATES.has(arg.trim_prefix(BOSS_SHELL_PREFIX)):
+			out["boss_shell"] = arg.trim_prefix(BOSS_SHELL_PREFIX)
 	return out
 
 
 ## The attack flags of this run, once: later calls get none.
 static func take_attack_flags() -> Dictionary:
 	if _attack_flags_taken:
-		return {"boss_passive": false, "boss_attack": ""}
+		return {"boss_passive": false, "boss_attack": "", "boss_shell": ""}
 	_attack_flags_taken = true
 	return attack_flags(OS.get_cmdline_user_args(), OS.is_debug_build())
 
@@ -126,6 +131,8 @@ static func apply_attack_flags(state: GameStateScript, given: Dictionary) -> voi
 		state.debug_boss_passive = true
 	if String(given.get("boss_attack", "")) != "":
 		state.debug_boss_attack = String(given["boss_attack"])
+	if String(given.get("boss_shell", "")) != "":
+		state.debug_boss_shell = String(given["boss_shell"])
 
 
 ## Sets the session-only state the flags ask for (after `apply`, which resets the state).

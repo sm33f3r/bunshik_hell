@@ -1,0 +1,60 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/boss_shell_def.gd" id="1_def"]
+
+; Task 3d-5a: the cheese shell and the spare burner (hazards/boss_shell_def.gd). Every value is a guess (🟡) until a playtest; the hairline crack is a real size (🔍 0.15 cm).
+; MELTED 10 s, HARD 6 s, CRACKED 12 s; the re-melt leans 1.5 s, reaches 0.5 s, holds its cheese in the flame 2.0 s and comes back 0.5 s, then 2 teeth grow back (never above 16).
+
+[resource]
+script = ExtResource("1_def")
+melted_s = 10.0
+hard_s = 6.0
+cracked_s = 12.0
+telegraph_s = 1.5
+reach_s = 0.5
+hold_s = 2.0
+return_s = 0.5
+cancel_s = 0.3
+heal_teeth = 2
+heal_cap = 16
+attack_after_s = 0.8
+lean_deg = 9.0
+rope_segments = 16
+rope_thick_cm = 4.0
+rope_arc_m = 2.5
+rope_color = Color(0.99, 0.8, 0.3, 1)
+rope_tip_color = Color(1, 0.55, 0.12, 1)
+rope_tip_flicker_hz = 6.0
+wiggle_required = 12
+crack_sources = PackedStringArray("roll", "roll_in", "slam", "spit", "air_roll", "lid")
+crack_grace_s = 0.4
+stretch_s = 0.5
+stretch_hz = 3.0
+stretch_scale = Vector3(0.05, 0.06, 0.4)
+melted_wobble = 0.02
+melted_wobble_hz = 1.7
+seal_margin_cm = 1.0
+seal_depth_cm = 2.4
+seal_s = 0.5
+look_blend_s = 0.6
+melted_color = Color(0.98, 0.82, 0.4, 1)
+hard_color = Color(0.93, 0.91, 0.78, 1)
+cracked_color = Color(0.82, 0.76, 0.58, 1)
+melted_roughness = 0.16
+hard_roughness = 0.92
+melted_clearcoat = 0.7
+hard_clearcoat = 0.0
+crack_count = 44
+crack_hair_frac = 0.4
+crack_hair_cm = 0.15
+crack_wide_cm = 0.9
+crack_len_cm_min = 4.0
+crack_len_cm_max = 11.0
+crack_clear_cm = 3.0
+crack_color = Color(0.22, 0.15, 0.08, 1)
+crack_seed = 53
+chunk_count = 10
+chunk_cm = Vector2(1.2, 2.8)
+chunk_speed_m_s = 4.0
+chunk_gravity_m_s2 = 30.0
+chunk_life_s = 0.9

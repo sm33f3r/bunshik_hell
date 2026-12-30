@@ -19,6 +19,8 @@ const ArenaDefScript := preload("res://hazards/arena_def.gd")
 const BossScript := preload("res://hazards/boss_stand_in.gd")
 const GameplayInputScript := preload("res://systems/gameplay_input.gd")
 const ActionGlyphsScript := preload("res://systems/action_glyphs.gd")
+const WiggleScript := preload("res://systems/wiggle.gd")
+const PrologueUiScript := preload("res://prologue/prologue_ui.gd")
 
 ## Task 3d-2c: his first successful mid-air roll of the session (the process, not a life or a save) retires the jump-and-roll hint.
 static var attacked_this_session: bool = false
@@ -43,6 +45,10 @@ var fight: Object = null
 var _exit_wait: float = -1.0
 var _exit_side: float = -1.0
 var _hint: Label3D = null
+## Task 3d-5a (the cheese shell): sealed in (MELTED or HARD cheese), the roll does not take him out: the left-right wiggle does (the same count of alternations as the squirm: systems/wiggle.gd) and the existing
+## wiggle meter (prologue/prologue_ui.gd) shows it. None while he is not sealed.
+var _wiggle: WiggleScript = null
+var _wiggle_ui: Node = null
 
 var _arena: ArenaDefScript
 var _boss: BossScript
@@ -113,8 +119,8 @@ func _watch(body: Node3D) -> void:
 	var feet: float = body.global_position.y - float(body.get("body_half_height"))
 	if absf(feet - float(rim.get("top"))) > def.enter_rim_window_m:
 		return
-	if fight != null and bool(fight.call("is_clenched")):
-		# The mouth is clenched (he has just come out): the roll bounces off it, back up onto the rim. No entry, no tooth, no harm.
+	if fight != null and (String(fight.call("shell_roll_into")) == "bounce" or bool(fight.call("is_clenched"))):
+		# The mouth is clenched (he has just come out), or the cheese shell is HARD (it cracks) or re-melting: the roll bounces off it, back up onto the rim. No entry, no tooth, no harm.
 		if bool(body.call("toss", Vector2(from_side * def.clench_bounce_m_s.x, def.clench_bounce_m_s.y))):
 			bounced.emit(from_side)
 		return
@@ -160,6 +166,9 @@ func _step_inside(body: Node3D) -> void:
 	_refresh_hint(body)
 	if Engine.get_physics_frames() <= _enter_frame:
 		return
+	var sealed: bool = fight != null and bool(fight.call("shell_sealed"))
+	if _step_wiggle(body, sealed):
+		return
 	var rolled: bool = GameplayInputScript.just_pressed(&"roll")
 	if not airborne and GameplayInputScript.just_pressed(&"jump"):
 		airborne = true
@@ -170,7 +179,8 @@ func _step_inside(body: Node3D) -> void:
 	if _exit_wait >= 0.0:
 		_exit_wait -= delta
 		if _exit_wait < 0.0:
-			_leave(body, _exit_side)
+			if not sealed:
+				_leave(body, _exit_side)
 			return
 	if not rolled:
 		return
@@ -179,8 +189,8 @@ func _step_inside(body: Node3D) -> void:
 			air_rolling = true # the roll input in the air is the mid-air roll
 			air_roll_t = 0.0
 		return
-	if _exit_wait >= 0.0:
-		return
+	if _exit_wait >= 0.0 or sealed:
+		return # (sealed in cheese: the roll on the ground is no way out)
 	var out: float = side
 	var push: float = Input.get_axis(&"move_left", &"move_right")
 	if absf(push) > def.exit_deadzone:
@@ -189,6 +199,55 @@ func _step_inside(body: Node3D) -> void:
 	_exit_wait = maxf(def.roll_window_s, 0.0) # a jump inside this window makes it the mid-air roll; else it is the exit
 	if _exit_wait <= 0.0:
 		_leave(body, out)
+
+
+## Task 3d-5a: sealed in, the wiggle is the way out: out on the side the stick points to (else the side of his last press). True when he has left.
+func _step_wiggle(body: Node3D, sealed: bool) -> bool:
+	if not sealed:
+		_free_wiggle()
+		return false
+	if _wiggle == null:
+		_wiggle = WiggleScript.new(maxi(int(fight.call("wiggle_required")), 2))
+		_make_wiggle_ui()
+	if GameplayInputScript.just_pressed(&"move_left"):
+		_wiggle.press(-1)
+	if GameplayInputScript.just_pressed(&"move_right"):
+		_wiggle.press(1)
+	if _wiggle_ui != null:
+		_wiggle_ui.call("set_wiggle", true, _wiggle.progress(), 1.0)
+	if not _wiggle.done():
+		return false
+	var out: float = signf(float(_wiggle.last_dir)) if _wiggle.last_dir != 0 else side
+	var push: float = Input.get_axis(&"move_left", &"move_right")
+	if absf(push) > def.exit_deadzone:
+		out = signf(push)
+	_leave(body, out)
+	return true
+
+
+## How far the wiggle is (0..1; 0 when he is not sealed in), and whether its meter shows.
+func wiggle_progress() -> float:
+	return _wiggle.progress() if _wiggle != null else 0.0
+
+
+func wiggle_shown() -> bool:
+	return _wiggle_ui != null and bool(_wiggle_ui.call("wiggle_visible"))
+
+
+func _make_wiggle_ui() -> void:
+	if _wiggle_ui != null:
+		return
+	_wiggle_ui = PrologueUiScript.new()
+	_wiggle_ui.name = "WiggleMeter"
+	add_child(_wiggle_ui)
+
+
+func _free_wiggle() -> void:
+	_wiggle = null
+	if _wiggle_ui != null:
+		remove_child(_wiggle_ui)
+		_wiggle_ui.queue_free()
+		_wiggle_ui = null
 
 
 ## The exit: out on the range's top beside the pan, on the side `out`.
@@ -344,6 +403,7 @@ func _finish(release_him: bool) -> void:
 	squash_left = 0.0
 	_exit_wait = -1.0
 	_free_hint()
+	_free_wiggle()
 	if is_instance_valid(_body):
 		if hide_on_death:
 			_body.set_meta("boss_absorbed", true) # he stays out of sight until his next life (KitchenArena shows him again)

@@ -47,6 +47,9 @@ var order_def: Resource = null
 var order_hook: Callable = Callable()
 var order_running: bool = false
 var order_done: bool = false
+## Task 3d-5a (the cheese shell, hazards/boss_shell.gd; null = none): in phase 2 it decides what a hit does (MELTED: nothing is lost, the cheese stretches; HARD: it cracks; CRACKED: as in phase 1), whether a roll from
+## a rim lets him in, whether he is trapped inside, and (the re-melt) whether anything lands at all. Set by KitchenArena.
+var shell: Object = null
 
 var _arena: ArenaDefScript
 var _boss: BossScript
@@ -95,8 +98,13 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: DefScript, boss: 
 	var debug_teeth: int = int(game_state.get("debug_boss_teeth")) if game_state != null else -1
 	if debug_teeth >= 1:
 		teeth = mini(debug_teeth, def.teeth_total) # --boss-teeth=N (debug builds): the fight starts with N
+	# --boss-shell=<melted|hard|cracked> (debug builds, task 3d-5a): phase 2 from the start in that state; with no --boss-teeth it has the teeth phase 2 starts with (the trigger and those that grow back).
+	var shell_arg: String = String(game_state.get("debug_boss_shell")) if game_state != null else ""
+	var shell_forced: bool = order_def != null and def.shell != null and ["melted", "hard", "cracked"].has(shell_arg)
+	if shell_forced and debug_teeth < 1:
+		teeth = mini(int(order_def.get("teeth_trigger")) + int(order_def.get("teeth_regrow")), def.teeth_total)
 	_boss.set_teeth_left(teeth)
-	if debug_teeth >= 1 and order_def != null and teeth <= int(order_def.get("teeth_trigger")):
+	if order_def != null and (shell_forced or (debug_teeth >= 1 and teeth <= int(order_def.get("teeth_trigger")))):
 		order_done = true # --boss-teeth=N of the trigger or fewer: phase 2 from the start, the cheese on and fully melted, no scene
 		phase = int(order_def.get("phase_after"))
 		_boss.set_cheese_done(order_def) # (all poured and fully melted: the melt value is 1)
@@ -149,6 +157,17 @@ func hit(source: String, from_side: float) -> bool:
 	var grace: bool = source == "air_roll" and _entry_grace # the roll in's invulnerability does not stop the first mid-air roll
 	if not enabled or order_running or is_beaten() or (invulnerable_left > 0.0 and not grace) or teeth <= 0 or not is_instance_valid(_boss) or _boss.rise < 0.999:
 		return false
+	if is_instance_valid(shell):
+		# Task 3d-5a: the cheese shell decides first. A stretch (MELTED) and the re-melt take no tooth and do nothing else; a crack (HARD) takes none either, but the mouth cannot be hurt for a moment.
+		match String(shell.call("hit_result", source)):
+			"stretch", "none":
+				return false
+			"crack":
+				invulnerable_left = float(shell.call("crack_grace_s"))
+				_entry_grace = false
+				_boss.set_flash(true)
+				_boss.jolt()
+				return true
 	var per_hit: int = maxi(def.air_roll_teeth if source == "air_roll" else def.teeth_per_hit, 1)
 	if is_stunned():
 		per_hit *= maxi(int(stun.call("teeth_multiplier")), 1) # the lid's stun: double teeth (the mid-air roll 4)
@@ -213,6 +232,8 @@ func complete_order(regrown: int) -> void:
 func soak(seconds: float) -> void:
 	if not enabled or is_beaten() or not is_instance_valid(_boss) or _boss.rise < 0.999:
 		return
+	if is_instance_valid(shell):
+		shell.call("on_water") # task 3d-5a: water hardens a MELTED shell at once
 	limp_left = maxf(seconds, 0.0)
 	_boss.set_limp(limp_left > 0.0)
 	_end_clench()
@@ -227,6 +248,37 @@ func is_stunned() -> bool:
 	return stun != null and is_instance_valid(stun) and bool(stun.call("is_stunned"))
 
 
+## Task 3d-5a (the cheese shell): the state's name ("off" without a shell), whether he is sealed in if he is inside, whether the re-melt is on (no attack, nothing lands), what a roll into the mouth from a rim
+## does ("enter" or "bounce"; a HARD shell is cracked by it), the lid landing, and the teeth that grew back (never above `cap`).
+func shell_state() -> String:
+	return String(shell.call("state_name")) if is_instance_valid(shell) else "off"
+
+
+func shell_sealed() -> bool:
+	return is_instance_valid(shell) and bool(shell.call("is_sealed"))
+
+
+func is_remelting() -> bool:
+	return is_instance_valid(shell) and bool(shell.call("is_remelting"))
+
+
+func shell_roll_into() -> String:
+	return String(shell.call("roll_into")) if is_instance_valid(shell) else "enter"
+
+
+func wiggle_required() -> int:
+	return int(shell.call("wiggle_required")) if is_instance_valid(shell) else 0
+
+
+func on_lid_landed() -> void:
+	if is_instance_valid(shell):
+		shell.call("on_lid_landed")
+
+
+func regrown(count: int, cap: int) -> void:
+	teeth = mini(teeth + maxi(count, 0), maxi(cap, teeth))
+
+
 ## The mouth opens now, whatever it was doing (the lid came down).
 func end_clench() -> void:
 	_end_clench()
@@ -236,6 +288,8 @@ func end_clench() -> void:
 func _on_left(_side: float) -> void:
 	if limp_left > 0.0 or is_stunned():
 		return
+	if is_instance_valid(shell) and bool(shell.call("suppresses_clench")):
+		return # task 3d-5a: no clench while the shell is HARD
 	clench_left = def.clench_s
 	if is_instance_valid(_boss):
 		_boss.set_clench(true, false)

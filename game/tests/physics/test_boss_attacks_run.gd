@@ -61,7 +61,7 @@ func open_arena(attack: String = "", passive: bool = false, teeth: int = -1) -> 
 	await open_map()
 	DebugStartScript.apply(gs, flow, START_ID)
 	gs.set("game_seed", SEED)
-	DebugStartScript.apply_attack_flags(gs, {"boss_passive": passive, "boss_attack": attack})
+	DebugStartScript.apply_attack_flags(gs, {"boss_passive": passive, "boss_attack": attack, "boss_shell": "off"}) # (task 3d-5a: not about the cheese shell)
 	if teeth >= 1:
 		DebugStartScript.apply_flags(gs, {"boss_teeth": teeth})
 	gs.set("boss_emerge_played", true)

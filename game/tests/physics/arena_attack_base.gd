@@ -48,8 +48,9 @@ func open_map() -> void:
 	flow = map.get("flow")
 
 
-## The arena on its debug start with the stand-in risen. `attack` forces one attack, `passive` holds the scheduler (release it with `release()`), `play_emerge` plays the emerge, `teeth` the fight's start.
-func open_arena(attack: String = "", passive: bool = true, teeth: int = -1, play_emerge: bool = false) -> void:
+## The arena on its debug start with the stand-in risen. `attack` forces one attack, `passive` holds the scheduler (release it with `release()`), `play_emerge` plays the emerge, `teeth` the fight's start,
+## `shell` the cheese shell (task 3d-5a: "off" = phase 2 has no shell, as before it existed; "melted", "hard", "cracked" start phase 2 in that state; "" = it comes with the cheese order).
+func open_arena(attack: String = "", passive: bool = true, teeth: int = -1, play_emerge: bool = false, shell: String = "off") -> void:
 	saves = tree.root.get_node("SaveSystem")
 	real_path = saves.get("save_path")
 	saves.set("save_path", TEMP_SAVE)
@@ -60,7 +61,7 @@ func open_arena(attack: String = "", passive: bool = true, teeth: int = -1, play
 	await open_map()
 	DebugStartScript.apply(gs, flow, START_ID)
 	gs.set("game_seed", SEED)
-	DebugStartScript.apply_attack_flags(gs, {"boss_passive": passive, "boss_attack": attack})
+	DebugStartScript.apply_attack_flags(gs, {"boss_passive": passive, "boss_attack": attack, "boss_shell": shell})
 	if teeth >= 1:
 		DebugStartScript.apply_flags(gs, {"boss_teeth": teeth})
 	if play_emerge:

@@ -120,6 +120,8 @@ var debug_boss_teeth: int = -1
 ## DEBUG ONLY (--boss-passive): the boss makes no attacks. (--boss-attack=<id>): it makes only that attack ("" = not given). Never saved.
 var debug_boss_passive: bool = false
 var debug_boss_attack: String = ""
+## DEBUG ONLY (--boss-shell=<melted|hard|cracked|off>): phase 2 starts with the cheese shell in that state, or (off) has none ("" = not given: the shell comes with the cheese order). Never saved.
+var debug_boss_shell: String = ""
 ## True after a --start-at to a debug-only checkpoint (CheckpointDef.debug_only): never written to disk, never persisted.
 var debug_only_start: bool = false
 ## Id of the map he is in ("map01", "test_room"; see MapCatalog). Saved.
@@ -195,6 +197,7 @@ func reset() -> void:
 	debug_boss_teeth = -1
 	debug_boss_passive = false
 	debug_boss_attack = ""
+	debug_boss_shell = ""
 	reached_checkpoints = []
 	current_map = ""
 	tutorial_done = false
@@ -752,6 +755,7 @@ func from_dict(data: Dictionary) -> void:
 	debug_boss_teeth = -1
 	debug_boss_passive = false
 	debug_boss_attack = ""
+	debug_boss_shell = ""
 	hearts = clampi(_to_int(data.get("hearts"), START_HEARTS), 0, MAX_HEARTS)
 	sauce = clampi(_to_int(data.get("sauce"), START_SAUCE), 0, MAX_SAUCE)
 	sodium = clampi(_to_int(data.get("sodium"), START_SODIUM), 0, MAX_SODIUM)

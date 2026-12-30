@@ -206,6 +206,10 @@ func _physics_process(delta: float) -> void:
 		if phase != Phase.IDLE:
 			_finish(false) # the lid is on the mass: a running attack is cancelled, none starts
 		return
+	if _remelting():
+		if phase != Phase.IDLE:
+			_finish(false) # task 3d-5a: the re-melt at the spare burner: a running attack is cancelled and none starts while it lasts
+		return
 	if phase == Phase.IDLE and _lid_in_use():
 		return # the lid flies to the boss or back: no attack starts (the wait counts again once it has landed)
 	if current != null and current.needs_noodles and phase != Phase.IDLE and _limp_now():
@@ -326,6 +330,11 @@ func _beaten() -> bool:
 ## Task 3d-3a: the noodles hang limp (water): the lash is not picked, and one that runs is cancelled.
 func _limp_now() -> bool:
 	return _ctx != null and _ctx.fight != null and is_instance_valid(_ctx.fight) and bool(_ctx.fight.call("is_limp"))
+
+
+## Task 3d-5a: the boss is re-melting its cheese at the spare burner (the shell's cycle): no attack runs.
+func _remelting() -> bool:
+	return _ctx != null and _ctx.fight != null and is_instance_valid(_ctx.fight) and bool(_ctx.fight.call("is_remelting"))
 
 
 func _inside_now() -> bool:

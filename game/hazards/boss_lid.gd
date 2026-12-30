@@ -180,6 +180,7 @@ func _land_on_boss() -> void:
 	_boss.set_stunned(true, def.press_fraction)
 	if is_instance_valid(_fight):
 		_fight.end_clench()
+		_fight.on_lid_landed() # task 3d-5a: the lid landing cracks a HARD cheese shell (and the shell's clock stops while it stuns)
 	var attacks: Object = _attacks_fn.call() if _attacks_fn.is_valid() else null
 	if attacks != null and is_instance_valid(attacks):
 		attacks.call("cancel_all")

@@ -66,6 +66,8 @@ var _melt_running: bool = false
 var _regrow: Array[int] = []
 var _hold_strings: Dictionary = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Task 3d-5a: the lean (degrees to the right).
+var _lean_deg: float = 0.0
 
 
 ## Built once the section is out. Returns false when the pan is not there.
@@ -350,6 +352,34 @@ func held_teeth() -> Array[int]:
 	for index: int in _hold_strings.keys():
 		out.append(index)
 	return out
+
+
+## Task 3d-5a (the cheese shell): the mass's body node (the shell's seal and cracks are its children, so they move with the jolt and the lean), the mouth's place and size in that frame, and the rectangles
+## the cheese keeps clear of.
+func body_node() -> Node3D:
+	return _body
+
+
+func shell_blockers() -> Array[Dictionary]:
+	return _cheese_blockers()
+
+
+## {"at": the dark mouth's middle, "radii": its half sizes, "tooth_width": a tooth's width} in the body's frame ({} before it is built).
+func mouth_info() -> Dictionary:
+	if _mouth == null:
+		return {}
+	return {"at": _mouth.position, "radii": _mouth.scale, "tooth_width": _cm(def.tteok_diameter_cm)}
+
+
+## The upper mass leans to the right by `deg` (the re-melt's telegraph): a picture only, the block is as it was. The body turns about the pan's floor; 0 puts it back.
+func set_lean(deg: float) -> void:
+	_lean_deg = deg
+	if _body != null:
+		_body.rotation = Vector3(0.0, 0.0, -deg_to_rad(deg))
+
+
+func lean() -> float:
+	return _lean_deg
 
 
 ## Where the mouth is now (world): the dark patch's middle on the head's face.

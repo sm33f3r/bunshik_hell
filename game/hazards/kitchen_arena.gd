@@ -34,6 +34,7 @@ const LidStunScript := preload("res://hazards/boss_lid.gd")
 const SoyDripScript := preload("res://hazards/soy_drip.gd")
 const OrderScript := preload("res://hazards/boss_cheese_order.gd")
 const BackdropScript := preload("res://hazards/kitchen_backdrop.gd")
+const ShellScript := preload("res://hazards/boss_shell.gd")
 
 ## A cutscene is asked for by its data id ("boss_emerge", "delivery"). A real cutscene listens for this and sets `placeholder_cutscenes` false.
 signal cutscene_requested(cutscene_id: String)
@@ -71,6 +72,8 @@ var _lid: Node3D = null
 var _lid_stun: LidStunScript = null
 var _drip: SoyDripScript = null
 var _order: OrderScript = null
+## Task 3d-5a: the cheese shell and the spare burner's re-melt (null without its data, or with --boss-shell=off).
+var _shell: ShellScript = null
 ## Task 3d-4b: the kitchen seen behind the lane (a picture; null without its data).
 var _backdrop: BackdropScript = null
 ## The fight's pieces are held for the cheese order (they stay switched off whatever `set_enabled` says).
@@ -173,6 +176,8 @@ func set_enabled(on: bool) -> void:
 		_drip.set_enabled(on)
 	if _order != null:
 		_order.set_enabled(on)
+	if _shell != null:
+		_shell.set_enabled(on)
 	if _backdrop != null:
 		_backdrop.set_enabled(on)
 	if _order_hold:
@@ -239,6 +244,11 @@ func lid_stun() -> LidStunScript:
 ## The cheese order (null before the stand-in has risen, and without its data).
 func order() -> OrderScript:
 	return _order
+
+
+## The cheese shell (null before the stand-in has risen, without its data, and with --boss-shell=off).
+func shell() -> ShellScript:
+	return _shell
 
 
 ## The kitchen behind the arena (null without its data).
@@ -321,6 +331,9 @@ func _clear_boss() -> void:
 	if _order != null:
 		_order.queue_free() # (its exit lets go of him and the camera's tilt)
 		_order = null
+	if _shell != null:
+		_shell.queue_free() # (its exit puts the mass upright)
+		_shell = null
 	_free_inside()
 	_free_attacks()
 	if _lid_stun != null:
@@ -404,6 +417,7 @@ func _make_stand_in() -> void:
 		_attacks = null
 	_make_lid_stun()
 	_make_order()
+	_make_shell()
 
 
 ## The lid's steam stun (task 3d-3b): it comes with the stand-in, when the arena has a lid and the stun's data.
@@ -443,6 +457,40 @@ func _make_order() -> void:
 	_order.finished.connect(_on_order_finished)
 
 
+# --- The cheese shell (task 3d-5a) -------------------------------------------------------------------------------
+
+## The shell comes with the stand-in when the boss's data has it (and the debug option does not say off). In phase 2 already (a debug start) it starts at once, in the state --boss-shell asks for (MELTED
+## without it); else when the cheese order is over.
+func _make_shell() -> void:
+	if _shell != null or _fight == null or _boss == null or _inside == null or def.boss.shell == null or def.boss.cheese_order == null:
+		return
+	var arg: String = String(_game_state.get("debug_boss_shell")) if _game_state != null else ""
+	if arg == "off":
+		return
+	_shell = ShellScript.new()
+	_shell.name = "CheeseShell"
+	_shell.enabled = enabled and not _order_hold
+	add_child(_shell)
+	if not _shell.build(def.boss.shell, _boss, _fight, _inside, _builder, def, _game_state, Callable(self, "attacks"), Callable(self, "_burner_is_blocked")):
+		_shell.queue_free()
+		_shell = null
+		return
+	_fight.shell = _shell
+	if _fight.is_phase_two():
+		_shell.start(arg if ["melted", "hard", "cracked"].has(arg) else "melted")
+	else:
+		_fight.phase_changed.connect(_on_phase_changed)
+
+
+func _on_phase_changed(new_phase: int) -> void:
+	if _shell != null and new_phase >= 2:
+		_shell.start("forming")
+
+
+func _burner_is_blocked() -> bool:
+	return burner_blocked
+
+
 func _on_order_hit() -> void:
 	if _order != null:
 		_order.request()
@@ -479,7 +527,7 @@ func order_freeze(on: bool) -> void:
 
 
 func _hold_fight(hold: bool) -> void:
-	for node: Object in [_fight, _attacks, _spat, _sight, _puddles, _cup, _lid_stun, _inside]:
+	for node: Object in [_fight, _attacks, _spat, _sight, _puddles, _cup, _lid_stun, _inside, _shell]:
 		if node != null and is_instance_valid(node):
 			node.call("set_enabled", enabled and not hold)
 
@@ -816,6 +864,8 @@ func _flow_signal(signal_name: String, args: Array) -> void:
 ## The boss is beaten while the arena stands: the stand-in goes and the defeated picture shows.
 func _show_defeat_now() -> void:
 	_free_inside()
+	if _shell != null and is_instance_valid(_shell):
+		_shell.clear() # task 3d-5a: nothing of the shell is left
 	for node: Object in [_sight, _puddles, _cup]:
 		if node != null and is_instance_valid(node):
 			node.call("clear") # the eyes clear, the puddles and the cup gone (task 3d-3a)
