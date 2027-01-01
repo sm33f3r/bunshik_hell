@@ -1,6 +1,8 @@
 extends Node
 ## The boss's attack scheduler (task 3d-2a; data: BossStandInDef "Its attacks", one BossAttackDef per attack). It knows no attack by name: it picks a def from the boss's list and walks its runner
 ## (a child node, `def.runner`) through idle -> telegraph -> active -> recovery -> idle, one at a time.
+## - Task 3d-5b: in Phase 2 the idle gap is `phase2_idle_min_s`..`phase2_idle_max_s`, the four Phase 1 attacks run their telegraph and recovery at `phase2_time_mult` times their time, and the cheese attacks
+##   (`needs_melted`) are picked only while the shell is MELTED.
 ## - Idle gap: `idle_min_s`..`idle_max_s` (a seeded draw). The first attack comes `first_delay_s` after `arm()` (the emerge's end, or the start of a life where the emerge does not play).
 ## - The pick: weighted among the attacks usable at his distance from the pan; never the same attack more than `max_in_a_row` times running. Nothing usable: it waits and looks again.
 ## - Inside the boss no new attack starts and a running one is cancelled (its runner freed: no noodles, no waves); the gap restarts when he comes out.
@@ -44,6 +46,8 @@ var _inside: InsideScript
 var _game_state: Object = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _runner: RunnerScript = null
+## Task 3d-5b: the attack as it runs (Phase 2: its telegraph and recovery scaled, `AttackDefScript.timed`); `current` stays the data's own.
+var _live: AttackDefScript = null
 var _hurt_this_attack: bool = false
 var _was_inside: bool = false
 
@@ -61,6 +65,7 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: BossDefScript, bo
 	_ctx.arena = arena_def
 	_ctx.boss_def = boss_def
 	_ctx.boss = boss
+	_ctx.inside = inside_node
 	_ctx.cooking = cooking
 	_ctx.wall_l = builder.call("platform", arena_def.pan_wall_left_id)
 	_ctx.wall_r = builder.call("platform", arena_def.pan_wall_right_id)
@@ -135,13 +140,13 @@ func _player() -> Node3D:
 # --- The pick (static: the fast tests use it) --------------------------------------------------------------------
 
 ## The attack to run next, or null: of `attacks`, those usable at `distance_m` (and equal to `only` when it is given), minus the one that has run `max_in_a_row` times in a row at the end of
-## `past` (the repeat rule does not apply to a forced `only`); a weighted draw by `rng`.
-static func pick(attacks: Array, rng: RandomNumberGenerator, past: PackedStringArray, distance_m: float, max_in_a_row: int, only: String = "", limp: bool = false) -> AttackDefScript:
+## `past` (the repeat rule does not apply to a forced `only`); a weighted draw by `rng`. Task 3d-5b: a cheese attack (`needs_melted`) is in the draw only while the shell is `melted`, with `melted_mult` times its weight.
+static func pick(attacks: Array, rng: RandomNumberGenerator, past: PackedStringArray, distance_m: float, max_in_a_row: int, only: String = "", limp: bool = false, melted: bool = false, melted_mult: float = 2.0) -> AttackDefScript:
 	var pool: Array[AttackDefScript] = []
 	var total: float = 0.0
 	for entry: Variant in attacks:
 		var def: AttackDefScript = entry as AttackDefScript
-		if def == null or not def.usable_at(distance_m) or (limp and def.needs_noodles):
+		if def == null or not def.usable_at(distance_m) or (limp and def.needs_noodles) or def.weight_now(melted, melted_mult) <= 0.0:
 			continue
 		if only != "":
 			if def.id != only:
@@ -149,12 +154,12 @@ static func pick(attacks: Array, rng: RandomNumberGenerator, past: PackedStringA
 		elif _repeated(past, def.id, max_in_a_row):
 			continue
 		pool.append(def)
-		total += def.weight
+		total += def.weight_now(melted, melted_mult)
 	if pool.is_empty():
 		return null
 	var roll: float = rng.randf() * total
 	for def: AttackDefScript in pool:
-		roll -= def.weight
+		roll -= def.weight_now(melted, melted_mult)
 		if roll <= 0.0:
 			return def
 	return pool[pool.size() - 1]
@@ -214,6 +219,8 @@ func _physics_process(delta: float) -> void:
 		return # the lid flies to the boss or back: no attack starts (the wait counts again once it has landed)
 	if current != null and current.needs_noodles and phase != Phase.IDLE and _limp_now():
 		_finish(false) # the noodles hang limp: a running lash is cancelled (nothing of it is left)
+	if current != null and current.needs_melted and phase == Phase.TELEGRAPH and not _melted_now():
+		_finish(false) # task 3d-5b: the shell stopped being MELTED (water, time, the lid): a cheese attack still in its telegraph is cancelled (one already in the air finishes)
 	if passive or not armed:
 		return
 	match phase:
@@ -222,19 +229,19 @@ func _physics_process(delta: float) -> void:
 		Phase.TELEGRAPH:
 			phase_t += delta
 			_runner.step_telegraph(phase_t, delta)
-			if phase_t >= current.telegraph_s:
+			if phase_t >= _live.telegraph_s:
 				_enter(Phase.ACTIVE)
 				_runner.begin_active()
 		Phase.ACTIVE:
 			phase_t += delta
 			_runner.step_active(phase_t, delta)
-			if phase_t >= current.active_s and _runner.active_done():
+			if phase_t >= _live.active_s and _runner.active_done():
 				_enter(Phase.RECOVERY)
 				_runner.begin_recovery()
 		Phase.RECOVERY:
 			phase_t += delta
 			_runner.step_recovery(phase_t, delta)
-			if phase_t >= current.recovery_s:
+			if phase_t >= _live.recovery_s:
 				_finish(true)
 
 
@@ -242,15 +249,16 @@ func _step_idle(body: Node3D, delta: float) -> void:
 	idle_left -= delta
 	if idle_left > 0.0:
 		return
-	var picked: AttackDefScript = pick(_def.attacks, _rng, history, _ctx.reach_distance(body.global_position.x), _def.attack_max_in_a_row, only_id, _limp_now())
+	var picked: AttackDefScript = pick(_def.attacks, _rng, history, _ctx.reach_distance(body.global_position.x), _def.attack_max_in_a_row, only_id, _limp_now(), _melted_now(), _def.cheese_weight_mult)
 	if picked == null or picked.runner == null:
 		return # nothing can be used right now: it looks again next frame
 	current = picked
+	_live = (picked.timed(_def.phase2_time_mult) as AttackDefScript) if _phase_two() else picked # task 3d-5b: Phase 2 runs the Phase 1 attacks faster
 	_hurt_this_attack = false
 	_runner = picked.runner.new() as RunnerScript
 	_runner.name = "Run_" + picked.id
 	add_child(_runner)
-	_runner.setup(picked, _ctx)
+	_runner.setup(_live, _ctx)
 	_enter(Phase.TELEGRAPH)
 	_runner.begin_telegraph()
 	attack_started.emit(picked.id)
@@ -281,6 +289,7 @@ func _finish(completed: bool) -> void:
 	if completed and id != "":
 		history.append(id)
 	current = null
+	_live = null
 	phase = Phase.IDLE
 	phase_t = 0.0
 	idle_left = _gap()
@@ -320,7 +329,19 @@ func _gap_after_exit() -> float:
 
 
 func _gap() -> float:
+	if _phase_two():
+		return _rng.randf_range(_def.phase2_idle_min_s, maxf(_def.phase2_idle_max_s, _def.phase2_idle_min_s)) # task 3d-5b
 	return _rng.randf_range(_def.attack_idle_min_s, maxf(_def.attack_idle_max_s, _def.attack_idle_min_s))
+
+
+## Task 3d-5b: the fight is in Phase 2 (the cheese order is over).
+func _phase_two() -> bool:
+	return _ctx != null and _ctx.fight != null and is_instance_valid(_ctx.fight) and bool(_ctx.fight.call("is_phase_two"))
+
+
+## Task 3d-5b: the cheese shell is MELTED (no shell, or none yet: false).
+func _melted_now() -> bool:
+	return _ctx != null and _ctx.fight != null and is_instance_valid(_ctx.fight) and String(_ctx.fight.call("shell_state")) == "melted"
 
 
 func _beaten() -> bool:

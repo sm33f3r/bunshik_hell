@@ -240,6 +240,12 @@ const ShellDefScript := preload("res://hazards/boss_shell_def.gd")
 @export var attack_max_in_a_row: int = 2
 ## The scheduler's seed (added to the run's seed).
 @export var attack_seed: int = 31
+## Task 3d-5b (Phase 2, all 🟡): the four Phase 1 attacks run their telegraph and recovery at this many times their time, and the idle gap is a seeded draw of the two numbers below (Phase 1 keeps `attack_idle_*`).
+## The cheese attacks (needs_melted) have this many times their weight while the shell is MELTED, and are never picked in any other state.
+@export var phase2_time_mult: float = 0.8
+@export var phase2_idle_min_s: float = 1.2
+@export var phase2_idle_max_s: float = 2.0
+@export var cheese_weight_mult: float = 2.0
 
 @export_group("Colours")
 @export var mouth_color: Color = Color(0.20, 0.03, 0.03, 1)
@@ -277,3 +283,23 @@ const ShellDefScript := preload("res://hazards/boss_shell_def.gd")
 ## The rise's length: the cutscene's duration less the heave.
 func rise_s() -> float:
 	return maxf(emerge_cutscene.duration_s - heave_s, 0.1) if emerge_cutscene != null else 3.0
+
+
+## Task 3d-5b: is `id` a cheese attack of this boss (it needs the MELTED shell)?
+func is_cheese_attack(id: String) -> bool:
+	for def: AttackDefScript in attacks:
+		if def != null and def.id == id:
+			return def.needs_melted
+	return false
+
+
+## Task 3d-5b: the shell the debug start asks for. A forced cheese attack (--boss-attack=<id>) with no --boss-shell starts phase 2 with the shell MELTED, and holds it there (see `holds_melted`).
+func debug_shell(shell_arg: String, attack_id: String) -> String:
+	if shell_arg == "" and attack_id != "" and is_cheese_attack(attack_id):
+		return "melted"
+	return shell_arg
+
+
+## Task 3d-5b: --boss-attack=<cheese attack>: the shell's MELTED never times out (a hardened one comes back by the re-melt).
+func holds_melted(attack_id: String) -> bool:
+	return attack_id != "" and is_cheese_attack(attack_id)

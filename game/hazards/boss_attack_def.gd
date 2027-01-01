@@ -18,6 +18,11 @@ extends Resource
 @export var weight: float = 1.0
 ## Task 3d-3a: it uses the boss's noodles (the lash). While they hang limp (water on them) it is never picked, and one that runs is cancelled.
 @export var needs_noodles: bool = false
+## Task 3d-5b: a cheese attack: usable only while the cheese shell is MELTED (never picked in any other state; double weight while MELTED, `BossStandInDef.cheese_weight_mult`). One in its telegraph is cancelled
+## when the shell stops being MELTED (water, time, the lid); one already in the air finishes.
+@export var needs_melted: bool = false
+## Task 3d-5b: in Phase 2 its telegraph and recovery run at `BossStandInDef.phase2_time_mult` times their time (the four Phase 1 attacks; the cheese attacks are Phase 2's own and keep theirs).
+@export var phase2_speeds_up: bool = true
 ## The script that runs it (extends boss_attack_runner.gd).
 @export var runner: Script
 
@@ -25,3 +30,20 @@ extends Resource
 ## Can it be picked with him this far from the pan's outer wall?
 func usable_at(distance_m: float) -> bool:
 	return weight > 0.0 and (range_m <= 0.0 or distance_m <= range_m)
+
+
+## The weight in the draw: 0 for a cheese attack unless the shell is MELTED, then `melted_mult` times its weight (`needs_melted` false: its weight).
+func weight_now(melted: bool, melted_mult: float) -> float:
+	if needs_melted:
+		return weight * melted_mult if melted else 0.0
+	return weight
+
+
+## This attack as it runs in Phase 2: a copy whose telegraph and recovery are `mult` times as long (itself when it does not speed up or `mult` is 1). The active time and every other number stay.
+func timed(mult: float) -> Resource:
+	if not phase2_speeds_up or is_equal_approx(mult, 1.0):
+		return self
+	var copy: Resource = duplicate()
+	copy.set("telegraph_s", telegraph_s * mult)
+	copy.set("recovery_s", recovery_s * mult)
+	return copy

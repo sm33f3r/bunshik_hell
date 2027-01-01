@@ -464,7 +464,8 @@ func _make_order() -> void:
 func _make_shell() -> void:
 	if _shell != null or _fight == null or _boss == null or _inside == null or def.boss.shell == null or def.boss.cheese_order == null:
 		return
-	var arg: String = String(_game_state.get("debug_boss_shell")) if _game_state != null else ""
+	var attack_arg: String = String(_game_state.get("debug_boss_attack")) if _game_state != null else ""
+	var arg: String = def.boss.debug_shell(String(_game_state.get("debug_boss_shell")), attack_arg) if _game_state != null else ""
 	if arg == "off":
 		return
 	_shell = ShellScript.new()
@@ -476,6 +477,7 @@ func _make_shell() -> void:
 		_shell = null
 		return
 	_fight.shell = _shell
+	_shell.cycle.hold_melted = def.boss.holds_melted(attack_arg) # (task 3d-5b: --boss-attack=<cheese attack> keeps the shell MELTED)
 	if _fight.is_phase_two():
 		_shell.start(arg if ["melted", "hard", "cracked"].has(arg) else "melted")
 	else:

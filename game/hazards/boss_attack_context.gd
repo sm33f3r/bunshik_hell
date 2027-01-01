@@ -27,6 +27,8 @@ var hurt_fn: Callable = Callable()
 var step_one: Object = null
 var spat: Object = null
 var lid_fn: Callable = Callable()
+## Task 3d-5b: the way into the boss (boss_inside.gd; the cheese grab pulls him in by it).
+var inside: Object = null
 
 
 func player() -> Node3D:

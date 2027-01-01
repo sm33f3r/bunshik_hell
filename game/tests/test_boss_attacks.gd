@@ -52,7 +52,7 @@ func _plat(left: float, right: float, top: float) -> FakePlatform:
 func test_both_attacks_are_in_the_boss_data_with_positive_values() -> void:
 	var boss: BossDefScript = _boss_def()
 	check(boss != null, "the boss data loads")
-	check_eq(boss.attacks.size(), 4, "the boss lists four attacks (3d-2b added the spit and the slam to the lash and the wave)")
+	check_eq(boss.attacks.size(), 6, "the boss lists six attacks (3d-2b added the spit and the slam to the lash and the wave, 3d-5b the cheese grab and the blister pop)")
 	for id: String in [LASH_ID, WAVE_ID]:
 		var def: AttackDefScript = _attack(id)
 		check(def != null, id + " is listed")
@@ -65,7 +65,7 @@ func test_both_attacks_are_in_the_boss_data_with_positive_values() -> void:
 	check(boss.attack_first_delay_s == 2.0 and boss.attack_idle_min_s == 1.5 and boss.attack_idle_max_s == 2.5, "the scheduler: 2.0 s to the first attack, a 1.5 to 2.5 s gap")
 	check(boss.attack_idle_min_s <= boss.attack_idle_max_s and boss.attack_max_in_a_row == 2, "the gap is a range, and no attack runs three times running")
 	var arena: ArenaDefScript = load("res://data/arena/kitchen_arena.tres") as ArenaDefScript
-	check(arena.boss == boss or arena.boss.attacks.size() == 4, "the arena uses this boss data")
+	check(arena.boss == boss or arena.boss.attacks.size() == 6, "the arena uses this boss data")
 
 
 func test_the_noodle_lash_is_as_briefed() -> void:

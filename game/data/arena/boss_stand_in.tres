@@ -10,6 +10,8 @@
 [ext_resource type="Resource" path="res://data/arena/attacks/egg_slam.tres" id="8_slam"]
 [ext_resource type="Resource" path="res://data/arena/cheese_order.tres" id="9_order"]
 [ext_resource type="Resource" path="res://data/arena/boss_shell.tres" id="10_shell"]
+[ext_resource type="Resource" path="res://data/arena/attacks/cheese_grab.tres" id="11_grab"]
+[ext_resource type="Resource" path="res://data/arena/attacks/blister_pop.tres" id="12_blister"]
 
 ; Task 3c-iii-b2b-2: the boss's gray-box stand-in and its placeholder cutscenes (hazards/boss_stand_in_def.gd explains every field). Real sizes (real cm x 17.45 game m per real m):
 ; strand 20 x 0.2 cm, rice cake 5 x 1.5 cm, egg half 4 x 5.5 cm (2 cm deep), yolk 2.2 x 2.6 cm. Everything else is a guess until a playtest: the mass rises 45 cm over the pan's rim.
@@ -34,12 +36,18 @@ body_half_width_m = 0.48
 
 ; Task 3d-2a (all 🟡): the attacks it picks from and the scheduler's timing: the first attack 2.0 s after the emerge, 1.5 to 2.5 s between attacks (seeded), never one attack three times running.
 ; Task 3d-2b adds the rice-cake spit (any range) and the egg stare slam (within 9 m of the pan's outer wall, either side).
-attacks = Array[ExtResource("6_attack")]([ExtResource("4_lash"), ExtResource("5_wave"), ExtResource("7_spit"), ExtResource("8_slam")])
+attacks = Array[ExtResource("6_attack")]([ExtResource("4_lash"), ExtResource("5_wave"), ExtResource("7_spit"), ExtResource("8_slam"), ExtResource("11_grab"), ExtResource("12_blister")])
 attack_first_delay_s = 2.0
 attack_idle_min_s = 1.5
 attack_idle_max_s = 2.5
 attack_max_in_a_row = 2
 attack_seed = 31
+; Task 3d-5b (all 🟡 until a playtest): Phase 2. The four Phase 1 attacks run their telegraph and recovery at 0.8x their time and the idle gap is 1.2 to 2.0 s (the egg slam still locks its spot 0.6 s before
+; the impact). The cheese grab and the blister pop (cheese attacks) are picked only while the cheese shell is MELTED, with double weight.
+phase2_time_mult = 0.8
+phase2_idle_min_s = 1.2
+phase2_idle_max_s = 2.0
+cheese_weight_mult = 2.0
 
 ; Task 3d-2c (all 🟡 until a playtest): the attack inside. A mid-air roll knocks 2 teeth, a roll and a jump up to 0.15 s apart count as one, the meter fills in 5.0 s (drains 2x), the front of the mass turns see-through
 ; and his ghost bright and outlined, a hit jolts the teeth and the mass, and when he leaves the mouth clenches for 4.0 s (a roll in bounces him off), with its last 0.5 s a wobble, and the next attack comes 0.5 to 1.0 s after.

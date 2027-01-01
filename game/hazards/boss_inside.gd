@@ -33,6 +33,8 @@ var side: float = -1.0
 ## The fight has him: absorbed, melting. No input does anything, and when he dies he stays hidden until the next life (BossFight sets both).
 var locked: bool = false
 var hide_on_death: bool = false
+## Task 3d-5b: he came in pulled by the cheese grab, not by a roll (the fight takes no tooth for it). Set while `enter_by_grab` runs the entry's signal.
+var entry_by_grab: bool = false
 ## Hopping inside (task 3d-1): in the air. The mid-air roll (3d-1b): rolling, the seconds it has run, and the squash of its impact (seconds still to run).
 var airborne: bool = false
 var air_rolling: bool = false
@@ -125,6 +127,17 @@ func _watch(body: Node3D) -> void:
 			bounced.emit(from_side)
 		return
 	_enter(body, from_side)
+
+
+## Task 3d-5b: the cheese grab has pulled him to the pan: in, from the side he was on. The caller has let go of him (`release_grab`) first. No roll: no tooth, no crack; the absorb meter and the
+## sealed-in rules are the usual ones. False when he cannot be taken in (not risen, already in, held by something else, dead).
+func enter_by_grab(body: Node3D, from_side: float) -> bool:
+	if not enabled or inside or not is_instance_valid(_boss) or _boss.rise < 0.999:
+		return false
+	entry_by_grab = true
+	_enter(body, from_side)
+	entry_by_grab = false
+	return inside
 
 
 func _enter(body: Node3D, from_side: float) -> void:

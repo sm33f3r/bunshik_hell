@@ -24,6 +24,8 @@ var remelt_t: float = 0.0
 var from_state: State = State.OFF
 ## The tin has landed on the spare burner: no re-melt ever again.
 var blocked: bool = false
+## Task 3d-5b (--boss-attack=<cheese attack>, debug): MELTED never times out into HARD.
+var hold_melted: bool = false
 ## What has happened (tests): re-melts that ran to the end, re-melts cancelled, cracks.
 var remelts_done: int = 0
 var remelts_cancelled: int = 0
@@ -93,6 +95,8 @@ func step(delta: float, burner_blocked: bool, frozen: bool, formed: bool) -> voi
 			if formed:
 				_enter(State.MELTED)
 		State.MELTED:
+			if hold_melted:
+				return
 			t += delta
 			if t >= def.melted_s:
 				_enter(State.HARD)

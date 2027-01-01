@@ -1,0 +1,41 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/boss_cheese_grab_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/boss_cheese_grab.gd" id="2_run"]
+
+; Task 3d-5b: the cheese grab (Phase 2, a cheese attack: only while the shell is MELTED). Every number is 🟡 until a playtest; 🔍 marks a real size (real cm x 17.45 game m per real m).
+; Used only with him within 12 m of the pan's outer wall, either side. Telegraph 0.9 s (thick strands sway out of the mass toward him; the aim locks as it ends), the strands shoot at the locked point at 14 m/s
+; and snap back (28 m/s) if they miss. No heart damage (damage 0). A hit sticks to him and drags him toward the pan at 3 m/s, floating 0.3 m clear of the lid and the cup; 6 left-right presses break him free
+; (he drops where he is, 0.5 s of invulnerability); at the pan he is pulled inside (no tooth, the absorb meter starts, the melted shell traps him). Jump over it, roll through it, or be out of reach.
+; Strand 1.2 cm 🔍 (0.21 m); the tip's catch radius 0.5 m is 2.9 cm 🔍.
+
+[resource]
+script = ExtResource("1_def")
+id = "cheese_grab"
+telegraph_s = 0.9
+active_s = 0.2
+recovery_s = 0.5
+damage = 0
+range_m = 12.0
+weight = 1.0
+needs_melted = true
+phase2_speeds_up = false
+runner = ExtResource("2_run")
+strand_count = 5
+strand_thick_cm = 1.2
+segments = 10
+origin_frac = 0.8
+origin_height_frac = 0.55
+spread_m = 0.35
+sway_m = 0.6
+sway_hz = 2.0
+telegraph_out_m = 4.0
+tip_radius_m = 0.5
+shoot_m_s = 14.0
+retract_m_s = 28.0
+drag_m_s = 3.0
+lift_clear_m = 0.3
+lift_m_s = 6.0
+wiggle_required = 6
+strand_color = Color(0.99, 0.8, 0.3, 1)
+tip_color = Color(1, 0.62, 0.15, 1)

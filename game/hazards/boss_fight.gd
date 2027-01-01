@@ -99,7 +99,7 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: DefScript, boss: 
 	if debug_teeth >= 1:
 		teeth = mini(debug_teeth, def.teeth_total) # --boss-teeth=N (debug builds): the fight starts with N
 	# --boss-shell=<melted|hard|cracked> (debug builds, task 3d-5a): phase 2 from the start in that state; with no --boss-teeth it has the teeth phase 2 starts with (the trigger and those that grow back).
-	var shell_arg: String = String(game_state.get("debug_boss_shell")) if game_state != null else ""
+	var shell_arg: String = def.debug_shell(String(game_state.get("debug_boss_shell")), String(game_state.get("debug_boss_attack"))) if game_state != null else ""
 	var shell_forced: bool = order_def != null and def.shell != null and ["melted", "hard", "cracked"].has(shell_arg)
 	if shell_forced and debug_teeth < 1:
 		teeth = mini(int(order_def.get("teeth_trigger")) + int(order_def.get("teeth_regrow")), def.teeth_total)
@@ -302,6 +302,8 @@ func _end_clench() -> void:
 
 
 func _on_entered(side: float) -> void:
+	if is_instance_valid(_inside) and _inside.entry_by_grab:
+		return # task 3d-5b: pulled in by the cheese grab: no roll in, so no tooth and no crack
 	hit("roll_in", side)
 
 

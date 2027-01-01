@@ -1,0 +1,40 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/boss_blister_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/boss_blister_pop.gd" id="2_run"]
+
+; Task 3d-5b: the blister pop (Phase 2, a cheese attack: only while the shell is MELTED). Every number is 🟡 until a playtest. Usable at any range (range_m 0).
+; Telegraph 1.0 s (5 blisters swell on the melted cheese, 5 shadows mark the spots: one at his place, the others 3.0 m apart to both sides, on the fight level and the lid, never on the pan). Then the blisters pop
+; 0.2 s apart in a seeded random order; each throws a glob that lands 0.5 s later: a splash 0.8 m to each side, 0.6 m high, half a heart (damage 1). The splats are harmless and fade 1.0 s after they land
+; (recovery_s 1.0 lets the last one fade). The spacing is 3.0 m, not 2.5: at 2.5 m two splashes leave 0.9 m between them, less than his 0.96 m body (the fast test proves a gap fits).
+
+[resource]
+script = ExtResource("1_def")
+id = "blister_pop"
+telegraph_s = 1.0
+active_s = 0.8
+recovery_s = 1.0
+damage = 1
+range_m = 0.0
+weight = 1.0
+needs_melted = true
+phase2_speeds_up = false
+runner = ExtResource("2_run")
+blister_count = 5
+spacing_m = 3.0
+pop_interval_s = 0.2
+flight_s = 0.5
+arc_height_m = 3.0
+splash_half_m = 0.8
+splash_height_m = 0.6
+land_margin_m = 0.6
+splat_life_s = 1.0
+blister_radius_m = 0.7
+blister_span_frac = 0.75
+blister_height_frac = 0.6
+glob_radius_m = 0.3
+shadow_height_m = 0.06
+blister_color = Color(1, 0.72, 0.2, 1)
+glob_color = Color(1, 0.55, 0.1, 1)
+shadow_color = Color(0.6, 0.15, 0.02, 0.55)
+splat_color = Color(0.99, 0.75, 0.25, 0.9)
