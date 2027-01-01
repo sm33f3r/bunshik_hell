@@ -105,10 +105,10 @@ func test_cheese_attacks_have_double_weight_while_melted() -> void:
 	for i: int in draws:
 		var picked: AttackDefScript = AttacksScript.pick(boss.attacks, rng, past, 3.0, 0, "", false, true, boss.cheese_weight_mult)
 		counts[picked.id] = int(counts.get(picked.id, 0)) + 1
-	var unit: float = float(draws) / 8.0 # four of weight 1 and two of weight 2 (the lash needs 9 m or less: 3 m)
+	var unit: float = float(draws) / 14.0 # four of weight 1 and five of weight 2 (the lash needs 9 m or less: 3 m; 3d-5c added three cheese attacks)
 	for id: String in PHASE_ONE:
 		check(absf(float(counts.get(id, 0)) - unit) < unit * 0.12, "%s is drawn about once per unit weight (%d of %d)" % [id, int(counts.get(id, 0)), draws])
-	for id: String in [GRAB_ID, BLISTER_ID]:
+	for id: String in [GRAB_ID, BLISTER_ID, "cheese_curtain", "cheese_blanket", "tteok_sling"]:
 		check(absf(float(counts.get(id, 0)) - 2.0 * unit) < unit * 0.2, "%s is drawn about twice as often (%d of %d)" % [id, int(counts.get(id, 0)), draws])
 
 

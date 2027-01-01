@@ -50,12 +50,15 @@ var _runner: RunnerScript = null
 var _live: AttackDefScript = null
 var _hurt_this_attack: bool = false
 var _was_inside: bool = false
+## Task 3d-5c: he was stuck in cheese last frame; the next attack's wait (`cheese_stuck_wait_s`) is owed once the running one is over.
+var _was_stuck: bool = false
+var _owes_wait: bool = false
 
 
 ## Built with the fight. Returns false when the arena's parts are not there.
 ## `spat` is the pool of spat 떡 (boss_spat.gd) and `lid_fn` gives the arena's lid (both optional: the 떡 spit and the surfaces he stands on use them).
 func build(builder: Node, arena_def: ArenaDefScript, boss_def: BossDefScript, boss: BossScript, inside_node: InsideScript, cooking: Object, game_state: Object,
-		spat: Object = null, lid_fn: Callable = Callable(), fight: Object = null, sight: Object = null, puddles: Object = null, cup_span_fn: Callable = Callable()) -> bool:
+		spat: Object = null, lid_fn: Callable = Callable(), fight: Object = null, sight: Object = null, puddles: Object = null, cup_span_fn: Callable = Callable(), sheets: Object = null) -> bool:
 	_def = boss_def
 	_inside = inside_node
 	_game_state = game_state
@@ -87,6 +90,7 @@ func build(builder: Node, arena_def: ArenaDefScript, boss_def: BossDefScript, bo
 	_ctx.sight = sight
 	_ctx.puddles = puddles
 	_ctx.cup_span_fn = cup_span_fn
+	_ctx.sheets = sheets
 	_ctx.m = float(builder.get("m_per_cm"))
 	_ctx.depth = float(builder.get("depth_m"))
 	_ctx.player_fn = Callable(self, "_player")
@@ -215,6 +219,17 @@ func _physics_process(delta: float) -> void:
 		if phase != Phase.IDLE:
 			_finish(false) # task 3d-5a: the re-melt at the spare burner: a running attack is cancelled and none starts while it lasts
 		return
+	var stuck_now: bool = _stuck_in_cheese()
+	if stuck_now:
+		_was_stuck = true
+	elif _was_stuck:
+		_was_stuck = false # task 3d-5c: he is free: the next attack waits `cheese_stuck_wait_s`
+		if phase == Phase.IDLE:
+			idle_left = _def.cheese_stuck_wait_s
+		else:
+			_owes_wait = true
+	if phase == Phase.IDLE and stuck_now:
+		return # task 3d-5c: no new attack starts while he is stuck in cheese (the wait does not count)
 	if phase == Phase.IDLE and _lid_in_use():
 		return # the lid flies to the boss or back: no attack starts (the wait counts again once it has landed)
 	if current != null and current.needs_noodles and phase != Phase.IDLE and _limp_now():
@@ -293,6 +308,9 @@ func _finish(completed: bool) -> void:
 	phase = Phase.IDLE
 	phase_t = 0.0
 	idle_left = _gap()
+	if _owes_wait:
+		_owes_wait = false
+		idle_left = maxf(idle_left, _def.cheese_stuck_wait_s)
 	if id != "":
 		attack_ended.emit(id, completed)
 
@@ -356,6 +374,11 @@ func _limp_now() -> bool:
 ## Task 3d-5a: the boss is re-melting its cheese at the spare burner (the shell's cycle): no attack runs.
 func _remelting() -> bool:
 	return _ctx != null and _ctx.fight != null and is_instance_valid(_ctx.fight) and bool(_ctx.fight.call("is_remelting"))
+
+
+## Task 3d-5c: cheese holds him (a curtain's sheet or the blanket): BossCheeseSheets says so.
+func _stuck_in_cheese() -> bool:
+	return _ctx != null and _ctx.sheets != null and is_instance_valid(_ctx.sheets) and bool(_ctx.sheets.call("holds_him"))
 
 
 func _inside_now() -> bool:

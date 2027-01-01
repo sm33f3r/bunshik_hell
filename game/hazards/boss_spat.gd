@@ -75,7 +75,7 @@ func flying_count(owner_id: int = -1) -> int:
 func airborne_count() -> int:
 	var n: int = 0
 	for shot: Dictionary in _shots:
-		if ["flying", "knocked", "back"].has(String(shot["state"])):
+		if ["flying", "knocked", "back", "drop"].has(String(shot["state"])):
 			n += 1
 	return n
 
@@ -106,18 +106,36 @@ func launch(context: ContextScript, spit_def: SpitDefScript, from: Vector3, aim_
 	var land_x: float = ContextScript.landing_x(aim_x, context.landing_ranges(def.land_margin_m))
 	var land: Vector3 = Vector3(land_x, context.walk_top(land_x) + radius, 0.0)
 	var flight: float = clampf(absf(land.x - from.x) / maxf(def.speed_m_s, 0.1), def.min_flight_s, maxf(def.max_flight_s, def.min_flight_s))
+	return _new_shot(spit_def, from, land, land, flight, def.arc_height_m, owner_id, false, 0.0)
+
+
+## Task 3d-5c (the 떡 sling): one flies from `from` in a straight line at `aim` (the point the sling locked: his middle) at the def's speed, and from there falls `drop_s` onto the nearest place a 떡 may land.
+## In flight it burns him (`def.damage`, through the attack's one-hurt rule); landed, it is a spat 떡 like any: hot, then cool, counted in `max_lying`, knocked back by a roll.
+func launch_flat(context: ContextScript, sling_def: SpitDefScript, from: Vector3, aim: Vector3, owner_id: int) -> MeshInstance3D:
+	if def == null:
+		def = sling_def # (the pool's numbers are the spit's: the sling's data repeats them)
+	_ctx = context
+	var radius: float = radius_m()
+	var land_x: float = ContextScript.landing_x(aim.x, context.landing_ranges(sling_def.land_margin_m))
+	var land: Vector3 = Vector3(land_x, context.walk_top(land_x) + radius, 0.0)
+	var flight: float = from.distance_to(aim) / maxf(sling_def.speed_m_s, 0.1)
+	return _new_shot(sling_def, from, aim, land, maxf(flight, 0.02), 0.0, owner_id, true, float(sling_def.get("drop_s")))
+
+
+func _new_shot(spit_def: SpitDefScript, from: Vector3, to: Vector3, land: Vector3, flight: float, arc: float, owner_id: int, flat: bool, drop_s: float) -> MeshInstance3D:
+	var radius: float = radius_m()
 	var node: MeshInstance3D = MeshInstance3D.new()
 	node.name = "SpatTteok_%d" % _seq
 	var capsule: CapsuleMesh = CapsuleMesh.new()
 	capsule.radius = radius
-	capsule.height = def.tteok_length_cm * _m
+	capsule.height = spit_def.tteok_length_cm * _m
 	capsule.radial_segments = 10
 	capsule.rings = 4
 	node.mesh = capsule
-	var material: StandardMaterial3D = PrologueSetScript.material(def.hot_color)
+	var material: StandardMaterial3D = PrologueSetScript.material(spit_def.hot_color)
 	node.material_override = material
 	node.set_meta("kind", "spat_tteok")
-	node.set_meta("real_cm", Vector2(def.tteok_length_cm, def.tteok_diameter_cm))
+	node.set_meta("real_cm", Vector2(spit_def.tteok_length_cm, spit_def.tteok_diameter_cm))
 	add_child(node)
 	node.global_position = from
 	var steam: MeshInstance3D = MeshInstance3D.new()
@@ -128,14 +146,14 @@ func launch(context: ContextScript, spit_def: SpitDefScript, from: Vector3, aim_
 	sphere.radial_segments = 12
 	sphere.rings = 6
 	steam.mesh = sphere
-	var steam_mat: StandardMaterial3D = PrologueSetScript.material(def.steam_color)
+	var steam_mat: StandardMaterial3D = PrologueSetScript.material(spit_def.steam_color)
 	steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	steam.material_override = steam_mat
-	steam.scale = Vector3.ONE * def.steam_radius_m
+	steam.scale = Vector3.ONE * spit_def.steam_radius_m
 	add_child(steam)
-	var shot: Dictionary = {"node": node, "steam": steam, "state": "flying", "from": from, "to": land, "rest": land, "t": 0.0, "T": flight,
-		"arc": def.arc_height_m, "owner": owner_id, "age": 0.0, "order": _seq, "melt_t": 0.0, "side": 0.0}
+	var shot: Dictionary = {"node": node, "steam": steam, "state": "flying", "from": from, "to": to, "rest": land, "t": 0.0, "T": flight,
+		"arc": arc, "owner": owner_id, "age": 0.0, "order": _seq, "melt_t": 0.0, "side": 0.0, "flat": flat, "drop_s": drop_s, "damage": spit_def.damage}
 	_seq += 1
 	_shots.append(shot)
 	_set_look(shot)
@@ -170,14 +188,18 @@ func _step(shot: Dictionary, delta: float, body: Node3D) -> bool:
 	var node: MeshInstance3D = shot["node"]
 	var state: String = String(shot["state"])
 	match state:
-		"flying", "knocked", "back":
+		"flying", "knocked", "back", "drop":
 			var prev: Vector3 = node.global_position
 			var t: float = float(shot["t"]) + delta
 			shot["t"] = t
 			var u: float = clampf(t / maxf(float(shot["T"]), 0.01), 0.0, 1.0)
 			var at: Vector3 = arc_point(shot["from"], shot["to"], u, float(shot["arc"]))
 			node.global_position = at
-			node.rotation.z = (PI * 0.5) + 9.0 * t * (1.0 if float(shot["to"].x - shot["from"].x) >= 0.0 else -1.0)
+			if bool(shot["flat"]) and state == "flying":
+				var span: Vector3 = shot["to"] - shot["from"]
+				node.rotation.z = atan2(span.y, span.x) - PI * 0.5 # (a sling shot flies point first)
+			else:
+				node.rotation.z = (PI * 0.5) + 9.0 * t * (1.0 if float(shot["to"].x - shot["from"].x) >= 0.0 else -1.0)
 			_place_steam(shot)
 			if state == "flying":
 				_hit_him(shot, prev, at, body)
@@ -200,6 +222,15 @@ func _step(shot: Dictionary, delta: float, body: Node3D) -> bool:
 ## The end of a flight. Landing and returning are a landing; a knocked one meets the mouth.
 func _arrive(shot: Dictionary, state: String) -> bool:
 	var node: MeshInstance3D = shot["node"]
+	if state == "flying" and bool(shot["flat"]):
+		shot["state"] = "drop" # task 3d-5c: a sling shot has reached its locked point: it falls onto the surface
+		shot["from"] = node.global_position
+		shot["to"] = shot["rest"]
+		shot["t"] = 0.0
+		shot["T"] = maxf(float(shot["drop_s"]), 0.02)
+		shot["arc"] = 0.0
+		_set_look(shot)
+		return true
 	if state == "knocked":
 		var side: float = float(shot["side"])
 		if is_instance_valid(_fight) and _fight.hit("spit", side):
@@ -253,7 +284,7 @@ func _hit_him(shot: Dictionary, prev: Vector3, cur: Vector3, body: Node3D) -> vo
 	for i: int in range(1, steps + 1):
 		var p: Vector3 = prev.lerp(cur, float(i) / float(steps))
 		if absf(p.x - body.global_position.x) < half + r and absf(p.y - body.global_position.y) < half + r:
-			_ctx.hurt(def.damage, p.x)
+			_ctx.hurt(int(shot.get("damage", def.damage)), p.x)
 			return
 
 
@@ -297,7 +328,7 @@ func _watch_roll(body: Node3D) -> void:
 func _set_look(shot: Dictionary) -> void:
 	var node: MeshInstance3D = shot["node"]
 	var state: String = String(shot["state"])
-	var hot: bool = state == "flying" or (state == "landed" and float(shot["age"]) < def.hot_s)
+	var hot: bool = state == "flying" or state == "drop" or (state == "landed" and float(shot["age"]) < def.hot_s)
 	node.set_meta("state", state)
 	node.set_meta("hot", hot)
 	var material: StandardMaterial3D = node.material_override as StandardMaterial3D
@@ -332,7 +363,7 @@ func drop_flying(owner_id: int = -1) -> void:
 func drop_airborne() -> void:
 	var keep: Array[Dictionary] = []
 	for shot: Dictionary in _shots:
-		if ["flying", "knocked", "back"].has(String(shot["state"])):
+		if ["flying", "knocked", "back", "drop"].has(String(shot["state"])):
 			_free_shot(shot)
 		else:
 			keep.append(shot)

@@ -29,6 +29,8 @@ var spat: Object = null
 var lid_fn: Callable = Callable()
 ## Task 3d-5b: the way into the boss (boss_inside.gd; the cheese grab pulls him in by it).
 var inside: Object = null
+## Task 3d-5c: the cheese sheets and the cheese that sticks to him (boss_cheese_sheets.gd, null when there is none): the curtain pours its sheets into it, the blanket sticks him through it.
+var sheets: Object = null
 
 
 func player() -> Node3D:

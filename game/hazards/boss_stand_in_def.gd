@@ -246,6 +246,8 @@ const ShellDefScript := preload("res://hazards/boss_shell_def.gd")
 @export var phase2_idle_min_s: float = 1.2
 @export var phase2_idle_max_s: float = 2.0
 @export var cheese_weight_mult: float = 2.0
+## Task 3d-5c: while he is stuck in cheese (a curtain's sheet, the blanket) no new attack starts; the next one waits this long (s) after he is free.
+@export var cheese_stuck_wait_s: float = 1.0
 
 @export_group("Colours")
 @export var mouth_color: Color = Color(0.20, 0.03, 0.03, 1)

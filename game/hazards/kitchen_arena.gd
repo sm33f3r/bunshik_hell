@@ -27,6 +27,7 @@ const InsideScript := preload("res://hazards/boss_inside.gd")
 const FightScript := preload("res://hazards/boss_fight.gd")
 const AttacksScript := preload("res://hazards/boss_attacks.gd")
 const SpatScript := preload("res://hazards/boss_spat.gd")
+const SheetsScript := preload("res://hazards/boss_cheese_sheets.gd")
 const SightScript := preload("res://hazards/boss_sight.gd")
 const PuddlesScript := preload("res://hazards/boss_puddles.gd")
 const WaterCupScript := preload("res://hazards/boss_water_cup.gd")
@@ -65,6 +66,8 @@ var _inside: InsideScript = null
 var _fight: FightScript = null
 var _attacks: AttacksScript = null
 var _spat: SpatScript = null
+## Task 3d-5c: the cheese curtain's sheets and the cheese that sticks to him.
+var _sheets: SheetsScript = null
 var _sight: SightScript = null
 var _puddles: PuddlesScript = null
 var _cup: WaterCupScript = null
@@ -164,6 +167,8 @@ func set_enabled(on: bool) -> void:
 		_attacks.set_enabled(on)
 	if _spat != null:
 		_spat.set_enabled(on)
+	if _sheets != null:
+		_sheets.set_enabled(on)
 	if _sight != null:
 		_sight.set_enabled(on)
 	if _puddles != null:
@@ -215,6 +220,11 @@ func attacks() -> AttacksScript:
 ## The spat 떡 (null before the stand-in has risen).
 func spat() -> SpatScript:
 	return _spat
+
+
+## The cheese sheets (null before the stand-in has risen).
+func sheets() -> SheetsScript:
+	return _sheets
 
 
 ## The fight's core (null before the stand-in has risen; it stays after the boss is beaten, with the loose teeth).
@@ -349,6 +359,10 @@ func _clear_boss() -> void:
 		_spat.clear_all()
 		_spat.queue_free()
 		_spat = null
+	if _sheets != null:
+		_sheets.clear_all()
+		_sheets.queue_free()
+		_sheets = null
 	if _fight != null:
 		_fight.queue_free()
 		_fight = null
@@ -394,6 +408,11 @@ func _make_stand_in() -> void:
 	_spat.enabled = enabled
 	add_child(_spat)
 	_spat.build(_boss, _fight, _game_state, float(_builder.get("m_per_cm")))
+	_sheets = SheetsScript.new()
+	_sheets.name = "CheeseSheets"
+	_sheets.enabled = enabled
+	add_child(_sheets)
+	_sheets.build(_fight, _game_state, float(_builder.get("m_per_cm")), def.boss.body_half_width_m)
 	_sight = SightScript.new()
 	_sight.name = "Sight"
 	_sight.enabled = enabled
@@ -412,7 +431,7 @@ func _make_stand_in() -> void:
 	_attacks.name = "Attacks"
 	_attacks.enabled = enabled
 	add_child(_attacks)
-	if not _attacks.build(_builder, def, def.boss, _boss, _inside, _cooking, _game_state, _spat, Callable(self, "lid"), _fight, _sight, _puddles, Callable(self, "cup_span")):
+	if not _attacks.build(_builder, def, def.boss, _boss, _inside, _cooking, _game_state, _spat, Callable(self, "lid"), _fight, _sight, _puddles, Callable(self, "cup_span"), _sheets):
 		_attacks.queue_free()
 		_attacks = null
 	_make_lid_stun()
@@ -517,6 +536,8 @@ func order_freeze(on: bool) -> void:
 			_attacks.cancel_all()
 		if _spat != null:
 			_spat.drop_airborne()
+		if _sheets != null:
+			_sheets.clear_all()
 		if _lid_stun != null:
 			_lid_stun.send_home()
 		if _inside != null:
@@ -529,7 +550,7 @@ func order_freeze(on: bool) -> void:
 
 
 func _hold_fight(hold: bool) -> void:
-	for node: Object in [_fight, _attacks, _spat, _sight, _puddles, _cup, _lid_stun, _inside, _shell]:
+	for node: Object in [_fight, _attacks, _spat, _sheets, _sight, _puddles, _cup, _lid_stun, _inside, _shell]:
 		if node != null and is_instance_valid(node):
 			node.call("set_enabled", enabled and not hold)
 

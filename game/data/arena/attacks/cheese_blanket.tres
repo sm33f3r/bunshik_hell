@@ -1,0 +1,46 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://hazards/boss_cheese_blanket_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://hazards/boss_cheese_blanket.gd" id="2_run"]
+
+; Task 3d-5c: the cheese blanket (Phase 2, a cheese attack: only while the shell is MELTED). Every number is 🟡 until a playtest. Usable at any range (range_m 0).
+; Telegraph 1.5 s: a shadow 4.0 m wide with cheese strings dripping into it follows him for 0.7 s (a blind boss aims it at a spot, like its other aimed attacks), then stays put for 0.8 s. Active 0.2 s: a molten
+; sheet drops on it: 1 heart (damage 2) and he is stuck under it until 6 left-right presses (the existing wiggle hint). The sheet melts away in 1.0 s (recovery_s) and is harmless.
+; THE WAY OUT: the shadow is narrowed (down to 2.0 m) and, if that is not enough, shifted (up to 3.5 m) until a model of his walk (5.5 m/s, 0.1 s to start, a hop 0.4 s for a rise of up to 2.0 m, rises of 0.3 m or
+; less cost nothing) gets him clear of it in the 0.8 s it stays put. The hop and the walk numbers follow the movement tuning (max_speed 5.5, jump 2.2 m).
+
+[resource]
+script = ExtResource("1_def")
+id = "cheese_blanket"
+telegraph_s = 1.5
+active_s = 0.2
+recovery_s = 1.0
+damage = 2
+range_m = 0.0
+weight = 1.0
+needs_melted = true
+phase2_speeds_up = false
+runner = ExtResource("2_run")
+follow_s = 0.7
+width_m = 4.0
+min_width_m = 2.0
+width_step_m = 0.5
+shift_step_m = 0.5
+max_shift_m = 3.5
+walk_m_s = 5.5
+start_s = 0.1
+hop_s = 0.4
+hop_max_m = 2.0
+step_free_m = 0.3
+wiggle_required = 6
+enemy_hits_required = 3
+timeout_s = 10.0
+drop_height_m = 12.0
+sheet_thick_m = 0.6
+string_count = 5
+string_thick_m = 0.15
+shadow_height_m = 0.06
+shadow_depth_frac = 0.4
+sheet_color = Color(1, 0.62, 0.15, 0.9)
+string_color = Color(1, 0.72, 0.2, 1)
+shadow_color = Color(0.6, 0.15, 0.02, 0.55)
